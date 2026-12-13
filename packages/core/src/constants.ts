@@ -231,7 +231,7 @@ export const SUBSCRIPTION_STATUS_LABELS: Record<SubscriptionStatus, string> = {
 };
 
 /** Currencies offered in pickers; any ISO code still works via the API. */
-export const COMMON_CURRENCIES = ["BDT", "USD", "EUR", "GBP", "INR", "AED", "SAR", "SGD", "MYR", "CAD", "AUD", "JPY", "CNY"] as const;
+export const COMMON_CURRENCIES = ["BDT", "USD", "EUR", "GBP", "INR", "AED", "SAR", "ILS", "SGD", "MYR", "CAD", "AUD", "JPY", "CNY"] as const;
 
 /**
  * Digital currencies an account or transaction can hold. They are not ISO
