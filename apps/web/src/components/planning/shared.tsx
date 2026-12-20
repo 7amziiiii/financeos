@@ -1,6 +1,6 @@
 "use client";
 
-import { type CommitmentKind, DEFAULT_REMINDER_OFFSETS, formatDay, relativeDays } from "@financeos/core";
+import { type CommitmentKind, DEFAULT_REMINDER_OFFSETS, type Frequency, formatDay, relativeDays } from "@financeos/core";
 import {
   Banknote,
   BookOpen,
@@ -30,8 +30,22 @@ import type { Account, Category, Project } from "@/lib/api/types";
 import type { PriceChange, SubscriptionView } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
 import { useApi } from "@/lib/use-api";
+import { useLocale } from "@/lib/locale-context";
+import type { MessageKey } from "@/lib/i18n";
 
 export const NONE = "__none__";
+
+export const COMMITMENT_KIND_MESSAGE_KEYS: Record<CommitmentKind, MessageKey> = {
+  subscription: "planning.kinds.subscription", rent: "planning.kinds.rent", loan_payment: "planning.kinds.loan_payment",
+  insurance: "planning.kinds.insurance", tax: "planning.kinds.tax", utility: "planning.kinds.utility", domain: "planning.kinds.domain",
+  hosting: "planning.kinds.hosting", software: "planning.kinds.software", salary: "planning.kinds.salary", payroll: "planning.kinds.payroll",
+  contractor: "planning.kinds.contractor", education: "planning.kinds.education", income: "planning.kinds.income", custom: "planning.kinds.custom",
+};
+
+export const FREQUENCY_MESSAGE_KEYS: Record<Frequency, MessageKey> = {
+  once: "planning.schedule.once", weekly: "planning.schedule.weekly", monthly: "planning.schedule.monthly", quarterly: "planning.schedule.quarterly",
+  half_yearly: "planning.schedule.half_yearly", yearly: "planning.schedule.yearly", custom: "planning.schedule.custom",
+};
 
 /** URL-driven state for filters and tabs: updates the query and keeps the scroll. */
 export function useQueryNav() {
@@ -154,12 +168,13 @@ export const fromOption = (value: string) => (value === NONE ? null : value);
 
 /** "10 Oct 2027 · in 5 days". */
 export function DueDate({ date, today, className }: { date: string | null | undefined; today: string; className?: string }) {
+  const { t } = useLocale();
   if (!date) return <span className={cn("text-muted-foreground", className)}>—</span>;
   const overdue = date < today;
   return (
     <span className={cn("tabular-nums", className)}>
       {formatDay(date)}
-      <span className={cn("ms-1 text-xs", overdue ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>· {relativeDays(date, today)}</span>
+      <span className={cn("ms-1 text-xs", overdue ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>· {t(overdue ? "planning.shared.daysOverdue" : "planning.shared.daysFromNow", { count: Math.abs(Number(relativeDays(date, today).match(/\d+/)?.[0] ?? 0)) })}</span>
     </span>
   );
 }
@@ -171,34 +186,37 @@ export function DueDate({ date, today, className }: { date: string | null | unde
 export function renewalStatement(
   subscription: Pick<SubscriptionView, "autoRenew" | "nextRenewalDate" | "expiryDate" | "derivedStatus" | "amount" | "currency">,
   money: (minor: number, currency?: string) => string,
+  t: (key: import("@/lib/i18n").MessageKey, vars?: Record<string, string | number>) => string,
 ): { text: string; tone: "info" | "warn" | "muted" } {
   const amount = money(subscription.amount, subscription.currency);
   if (subscription.derivedStatus === "cancellation_pending" || subscription.derivedStatus === "cancelled") {
     return subscription.expiryDate
-      ? { text: `Cancelled — access ends on ${formatDay(subscription.expiryDate)}. No further renewals.`, tone: "muted" }
-      : { text: "Cancelled — no further renewals.", tone: "muted" };
+      ? { text: t("planning.shared.cancelledEnds", { date: formatDay(subscription.expiryDate) }), tone: "muted" }
+      : { text: t("planning.shared.cancelledNoRenewals"), tone: "muted" };
   }
   if (subscription.derivedStatus === "expired")
-    return { text: `Expired${subscription.expiryDate ? ` on ${formatDay(subscription.expiryDate)}` : ""}.`, tone: "warn" };
-  if (subscription.derivedStatus === "paused") return { text: "Paused — no reminders until you resume it.", tone: "muted" };
-  if (!subscription.nextRenewalDate) return { text: "No renewal scheduled.", tone: "muted" };
-  if (subscription.autoRenew) return { text: `Expected renewal payment: ${amount} on ${formatDay(subscription.nextRenewalDate)}`, tone: "info" };
+    return { text: t("planning.shared.expired", { date: subscription.expiryDate ? ` ${formatDay(subscription.expiryDate)}` : "" }), tone: "warn" };
+  if (subscription.derivedStatus === "paused") return { text: t("planning.shared.pausedReminders"), tone: "muted" };
+  if (!subscription.nextRenewalDate) return { text: t("planning.shared.noRenewal"), tone: "muted" };
+  if (subscription.autoRenew) return { text: t("planning.shared.expectedRenewal", { amount, date: formatDay(subscription.nextRenewalDate) }), tone: "info" };
   const deadline = subscription.expiryDate && subscription.expiryDate < subscription.nextRenewalDate ? subscription.expiryDate : subscription.nextRenewalDate;
-  return { text: `Manual renewal required before ${formatDay(deadline)} (${amount})`, tone: "warn" };
+  return { text: t("planning.shared.manualRenewal", { date: formatDay(deadline), amount }), tone: "warn" };
 }
 
 export function AutoRenewBadge({ autoRenew }: { autoRenew: boolean }) {
+  const { t } = useLocale();
   return (
     <Badge variant={autoRenew ? "success" : "warning"} size="sm">
-      Auto-renew {autoRenew ? "on" : "off"}
+      {t("planning.shared.autoRenew")} {autoRenew ? t("planning.shared.on") : t("planning.shared.off")}
     </Badge>
   );
 }
 
 /** "+22.2%" with the previous and new amounts on hover. */
 export function PriceChangeBadge({ change, money, currency }: { change: PriceChange; money: (minor: number, currency?: string) => string; currency: string }) {
+  const { t } = useLocale();
   const up = change.direction === "increase";
-  const text = change.percent === null ? (up ? "Price up" : "Price down") : `${up ? "+" : "−"}${Math.abs(change.percent)}%`;
+  const text = change.percent === null ? (up ? t("planning.shared.priceUp") : t("planning.shared.priceDown")) : `${up ? "+" : "−"}${Math.abs(change.percent)}%`;
   return (
     <span
       title={`${money(change.previous, currency)} → ${money(change.current, currency)}`}
@@ -258,6 +276,7 @@ export function ReminderOffsetsField({
   onChange: (value: number[] | null) => void;
   defaults?: number[];
 }) {
+  const { t } = useLocale();
   const workspaceDefault = defaults?.length ? defaults : DEFAULT_REMINDER_OFFSETS;
   const [custom, setCustom] = useState("");
   const own = value !== null;
@@ -273,14 +292,14 @@ export function ReminderOffsetsField({
     if (!chosen.includes(days)) onChange([...chosen, days].sort((a, b) => b - a));
     setCustom("");
   };
-  const label = (offset: number) => (offset === 0 ? "On the day" : offset === 1 ? "1 day before" : `${offset} days before`);
+  const label = (offset: number) => (offset === 0 ? t("planning.shared.onTheDay") : t("planning.shared.daysBefore", { count: offset }));
   return (
     <div className="space-y-2 rounded-lg border border-border p-3">
       <label className="flex items-center justify-between gap-3 text-sm">
         <span>
-          Custom reminders
+          {t("planning.shared.customReminders")}
           <span className="block text-xs text-muted-foreground">
-            {own ? "Only for this item." : `Using the workspace default: ${workspaceDefault.map((o) => (o === 0 ? "on the day" : `${o}d`)).join(", ")}.`}
+            {own ? t("planning.shared.onlyThisItem") : t("planning.shared.workspaceDefault", { days: workspaceDefault.map((o) => (o === 0 ? t("planning.shared.onTheDay") : `${o}d`)).join(", ") })}
           </span>
         </span>
         <Switch checked={own} onCheckedChange={(checked) => onChange(checked ? [...workspaceDefault] : null)} />
@@ -315,14 +334,14 @@ export function ReminderOffsetsField({
                   addCustom();
                 }
               }}
-              placeholder="Other: days before"
-              aria-label="Custom reminder, days before"
+              placeholder={t("planning.shared.otherDaysBefore")}
+              aria-label={t("planning.shared.customReminderDaysBefore")}
               className="w-40"
             />
             <button type="button" onClick={addCustom} className="text-xs text-muted-foreground hover:text-foreground">
-              Add
+              {t("planning.shared.add")}
             </button>
-            {chosen.length === 0 && <span className="text-xs text-amber-600 dark:text-amber-400">No reminders will be sent.</span>}
+            {chosen.length === 0 && <span className="text-xs text-amber-600 dark:text-amber-400">{t("planning.shared.noReminders")}</span>}
           </div>
         </>
       )}

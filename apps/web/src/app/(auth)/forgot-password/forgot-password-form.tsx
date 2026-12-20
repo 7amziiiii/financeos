@@ -9,8 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import { AuthHeader, AuthNotice, authErrorMessage } from "../auth-form";
+import { useLocale } from "@/lib/locale-context";
 
 export function ForgotPasswordForm() {
+  const { t } = useLocale();
   const id = useId();
   const params = useSearchParams();
   const [email, setEmail] = useState(params.get("email") ?? "");
@@ -24,7 +26,7 @@ export function ForgotPasswordForm() {
     setError(null);
     const result = await authClient.requestPasswordReset({ email, redirectTo: "/reset-password" });
     setBusy(false);
-    if (result.error) return setError(authErrorMessage(result.error, "Could not send the email. Try again shortly."));
+    if (result.error) return setError(authErrorMessage(result.error, t("public.auth.errorEmail"), t));
     setSentTo(email);
   };
 
@@ -35,15 +37,14 @@ export function ForgotPasswordForm() {
           <MailCheck className="size-5" />
         </span>
         <AuthHeader
-          title="Check your inbox"
+          title={t("public.auth.checkInbox")}
           description={
             <>
-              If an account exists for <span className="font-medium text-foreground">{sentTo}</span>, we sent it a link to choose a new password. The link works
-              once and expires in 1 hour.
+              {t("public.auth.sentReset", { email: sentTo })}
             </>
           }
         />
-        <p className="text-xs text-muted-foreground">Nothing after a few minutes? Check spam, or try another address you might have used.</p>
+        <p className="text-xs text-muted-foreground">{t("public.auth.spamHint")}</p>
         <div className="flex items-center justify-between text-sm">
           <button
             type="button"
@@ -52,10 +53,10 @@ export function ForgotPasswordForm() {
               setSentTo(null);
             }}
           >
-            Try another email
+            {t("public.auth.tryAnother")}
           </button>
           <Link href="/sign-in" className="text-foreground underline-offset-4 hover:underline">
-            Back to sign in
+            {t("public.auth.backSignIn")}
           </Link>
         </div>
       </div>
@@ -64,19 +65,19 @@ export function ForgotPasswordForm() {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <AuthHeader title="Forgot your password?" description="Enter the email you sign in with and we will send you a link to choose a new one." />
+      <AuthHeader title={t("public.auth.forgotTitle")} description={t("public.auth.forgotDescription")} />
       <div className="space-y-1">
-        <Label htmlFor={`${id}-email`}>Email</Label>
+        <Label htmlFor={`${id}-email`}>{t("public.auth.email")}</Label>
         <Input id={`${id}-email`} type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       {error && <AuthNotice tone="error">{error}</AuthNotice>}
       <Button type="submit" className="w-full" loading={busy}>
-        Send reset link
+        {t("public.auth.sendReset")}
       </Button>
       <p className="text-center text-sm text-muted-foreground">
-        Remembered it?{" "}
+        {t("public.auth.remembered")}{" "}
         <Link href="/sign-in" className="text-foreground underline-offset-4 hover:underline">
-          Sign in
+          {t("public.auth.signIn")}
         </Link>
       </p>
     </form>

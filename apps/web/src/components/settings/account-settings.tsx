@@ -17,6 +17,7 @@ import { authClient } from "@/lib/auth-client";
 import { formatDateTime } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { SettingsCard } from "./settings-page";
+import { useLocale } from "@/lib/locale-context";
 
 type SessionUserFlags = { emailVerified?: boolean; twoFactorEnabled?: boolean };
 
@@ -232,6 +233,7 @@ function setTheme(theme: "light" | "dark" | "system") {
 
 export function PreferencesSettings() {
   const { me } = useApp();
+  const { locale, setLocale, t } = useLocale();
   const router = useRouter();
   const [theme, setThemeValue] = useState(me.preferences.theme ?? "system");
   const [numberLocale, setNumberLocale] = useState(me.preferences.numberLocale ?? "en-IN");
@@ -241,9 +243,9 @@ export function PreferencesSettings() {
   const save = async () => {
     setSaving(true);
     try {
-      await clientApi("/me/preferences", { method: "PATCH", body: { theme, numberLocale, weekStartsOn: Number(weekStartsOn) } });
+      await clientApi("/me/preferences", { method: "PATCH", body: { locale, theme, numberLocale, weekStartsOn: Number(weekStartsOn) } });
       setTheme(theme);
-      toast.success("Preferences saved");
+      toast.success(t("preferences.language.saved"));
       router.refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -261,7 +263,18 @@ export function PreferencesSettings() {
         </Button>
       }
     >
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-1">
+          <Label>{t("preferences.language.label")}</Label>
+          <Select value={locale} onValueChange={(value) => typeof value === "string" && setLocale(value === "ar-PS" ? "ar-PS" : "en")}>
+            <SelectTrigger><SelectValue>{t(locale === "ar-PS" ? "common.language.arabic" : "common.language.english")}</SelectValue></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="en">{t("common.language.english")}</SelectItem>
+              <SelectItem value="ar-PS">{t("common.language.arabic")}</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{t("preferences.language.description")}</p>
+        </div>
         <div className="space-y-1">
           <Label>Theme</Label>
           <Select value={theme} onValueChange={(v) => typeof v === "string" && setThemeValue(v as typeof theme)}>

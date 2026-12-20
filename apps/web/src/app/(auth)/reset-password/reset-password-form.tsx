@@ -9,20 +9,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import { AuthHeader, AuthNotice, authErrorMessage } from "../auth-form";
+import { useLocale } from "@/lib/locale-context";
 
 function ExpiredLink() {
+  const { t } = useLocale();
   return (
     <div className="space-y-4">
       <span className="flex size-10 items-center justify-center rounded-xl bg-warning/10 text-warning-foreground">
         <Clock className="size-5" />
       </span>
-      <AuthHeader title="This link has expired" description="Reset links work once and only for an hour. Ask for a new one and use it straight away." />
+      <AuthHeader title={t("public.auth.expired")} description={t("public.auth.expiredDescription")} />
       <Button className="w-full" render={<Link href="/forgot-password" />}>
-        Send a new link
+        {t("public.auth.sendLink")}
       </Button>
       <p className="text-center text-sm text-muted-foreground">
         <Link href="/sign-in" className="text-foreground underline-offset-4 hover:underline">
-          Back to sign in
+          {t("public.auth.backSignIn")}
         </Link>
       </p>
     </div>
@@ -30,6 +32,7 @@ function ExpiredLink() {
 }
 
 export function ResetPasswordForm() {
+  const { t } = useLocale();
   const id = useId();
   const params = useSearchParams();
   const token = params.get("token");
@@ -42,15 +45,15 @@ export function ResetPasswordForm() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!token) return setState("expired");
-    if (password.length < 10) return setError("Use at least 10 characters.");
-    if (password !== confirm) return setError("The two passwords do not match.");
+    if (password.length < 10) return setError(t("public.auth.errorShort"));
+    if (password !== confirm) return setError(t("public.auth.passwordMismatch"));
     setBusy(true);
     setError(null);
     const result = await authClient.resetPassword({ newPassword: password, token });
     setBusy(false);
     if (result.error) {
       if (result.error.code === "INVALID_TOKEN") return setState("expired");
-      return setError(authErrorMessage(result.error, "Could not change the password. Try again."));
+      return setError(authErrorMessage(result.error, t("public.auth.errorReset"), t));
     }
     setState("done");
   };
@@ -63,10 +66,10 @@ export function ResetPasswordForm() {
         <span className="flex size-10 items-center justify-center rounded-xl bg-success/10 text-success-foreground">
           <CircleCheck className="size-5" />
         </span>
-        <AuthHeader title="Password changed" description="For your security, every device that was signed in has been signed out." />
+        <AuthHeader title={t("public.auth.changed")} description={t("public.auth.changedDescription")} />
         {/* ?expired clears any old session cookie before showing the sign-in form. */}
         <Button className="w-full" render={<a href="/sign-in?expired=1&reset=1" />}>
-          Sign in
+          {t("public.auth.signIn")}
         </Button>
       </div>
     );
@@ -74,9 +77,9 @@ export function ResetPasswordForm() {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <AuthHeader title="Choose a new password" description="At least 10 characters. Every device signed in to your account will be signed out." />
+      <AuthHeader title={t("public.auth.chooseNew")} description={t("public.auth.newPasswordDescription")} />
       <div className="space-y-1">
-        <Label htmlFor={`${id}-password`}>New password</Label>
+        <Label htmlFor={`${id}-password`}>{t("public.auth.newPassword")}</Label>
         <Input
           id={`${id}-password`}
           type="password"
@@ -90,7 +93,7 @@ export function ResetPasswordForm() {
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor={`${id}-confirm`}>Repeat it</Label>
+        <Label htmlFor={`${id}-confirm`}>{t("public.auth.repeat")}</Label>
         <Input
           id={`${id}-confirm`}
           type="password"
@@ -104,7 +107,7 @@ export function ResetPasswordForm() {
       </div>
       {error && <AuthNotice tone="error">{error}</AuthNotice>}
       <Button type="submit" className="w-full" loading={busy}>
-        Change password
+        {t("public.auth.changePassword")}
       </Button>
     </form>
   );

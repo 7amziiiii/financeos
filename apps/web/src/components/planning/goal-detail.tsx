@@ -16,12 +16,14 @@ import { cn } from "@/lib/cn";
 import { formatMonth } from "@/lib/format-client";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
-import { ContributionDialog, GOAL_KIND_LABELS, GoalFormDialog, PRIORITY_LABELS } from "./goal-form";
+import { useLocale } from "@/lib/locale-context";
+import { ContributionDialog, GOAL_KIND_MESSAGE_KEYS, GoalFormDialog } from "./goal-form";
 import { OnTrackBadge, paceStatement } from "./goals-view";
 import { ConfirmDialog } from "./occurrence-history";
 
 export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
   const { money, canWrite, locale } = useApp();
+  const { t } = useLocale();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [contributing, setContributing] = useState<"add" | "withdraw" | null>(null);
@@ -34,7 +36,7 @@ export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
     setBusy(true);
     try {
       await clientApi(`/goals/${g.id}/contributions/${removing.id}`, { method: "DELETE" });
-      toast.success(removing.transactionId ? "Contribution removed; its transfer was voided" : "Contribution removed");
+      toast.success(removing.transactionId ? t("planning.goalDetail.contributionRemovedVoided") : t("planning.goalDetail.contributionRemoved"));
       invalidateApiCache("/goals");
       setRemoving(null);
       router.refresh();
@@ -49,7 +51,7 @@ export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
     setBusy(true);
     try {
       const result = await clientApi<{ deleted: boolean; archived: boolean }>(`/goals/${g.id}`, { method: "DELETE" });
-      toast.success(result.deleted ? "Goal deleted" : "It has contributions, so it was archived");
+      toast.success(result.deleted ? t("planning.goalDetail.goalDeleted") : t("planning.goalDetail.archivedContributions"));
       invalidateApiCache("/goals");
       router.push(g.kind === "dream_asset" ? "/goals/dream-assets" : "/goals");
       router.refresh();
@@ -70,22 +72,22 @@ export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">
-                {GOAL_KIND_LABELS[g.kind]} · {PRIORITY_LABELS[g.priority]} priority
+                {t(GOAL_KIND_MESSAGE_KEYS[g.kind])} · {t("planning.goalView.priority", { priority: t(g.priority === "high" ? "planning.goalForm.high" : g.priority === "medium" ? "planning.goalForm.medium" : "planning.goalForm.low") })}
               </p>
               <p className="mt-1 text-3xl font-semibold tabular-nums">{money(g.current, g.currency)}</p>
               <p className="text-sm text-muted-foreground">
-                of {money(g.targetAmount, g.currency)} · {g.progress.progress}%
+                {t("planning.goalView.ofTarget", { amount: money(g.targetAmount, g.currency) })} · {g.progress.progress}%
               </p>
             </div>
             <OnTrackBadge goal={g} />
           </div>
           <ProgressBar value={g.progress.progress} tone={g.status === "achieved" ? "good" : g.progress.onTrack === false ? "warn" : "default"} />
           <p className={cn("rounded-lg px-3 py-2 text-sm", g.status === "achieved" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-muted")}>
-            {paceStatement(g, money)}
+            {paceStatement(g, money, t)}
           </p>
           {g.accountUnconverted && (
             <p className="text-xs text-amber-600 dark:text-amber-400">
-              The linked account is in another currency with no exchange rate; progress uses logged contributions.
+              {t("planning.goalDetail.accountUnconverted")}
             </p>
           )}
           {canWrite && (
@@ -93,23 +95,23 @@ export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
               {g.status !== "archived" && (
                 <>
                   <Button size="sm" onClick={() => setContributing("add")}>
-                    <Plus className="size-3.5" /> Add money
+                    <Plus className="size-3.5" /> {t("planning.goalDetail.addMoney")}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => setContributing("withdraw")}>
-                    <Minus className="size-3.5" /> Withdraw
+                    <Minus className="size-3.5" /> {t("planning.goalDetail.withdraw")}
                   </Button>
                 </>
               )}
               <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                <Pencil className="size-3.5" /> Edit
+                  <Pencil className="size-3.5" /> {t("planning.goalDetail.edit")}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setDeleting(true)}>
-                <Trash2 className="size-3.5" /> {g.contributions.length ? "Archive" : "Delete"}
+                  <Trash2 className="size-3.5" /> {g.contributions.length ? t("planning.goalDetail.archive") : t("planning.goalDetail.delete")}
               </Button>
             </div>
           )}
         </div>
-        <Section title="Details">
+        <Section title={t("planning.goalDetail.details")}>
           {g.imageFileId && (
             <a href={fileUrl(g.imageFileId)} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg border border-border">
               {/* biome-ignore lint/performance/noImgElement: authenticated file route, not a static asset */}
@@ -118,18 +120,18 @@ export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
           )}
           <Facts
             items={[
-              { label: "Target", value: <span className="tabular-nums">{money(g.targetAmount, g.currency)}</span> },
-              { label: "Target date", value: g.targetDate ? formatDay(g.targetDate) : "None" },
-              { label: "Progress from", value: g.currentSource === "account" ? `${g.linkedAccountName ?? "Account"} balance` : "Contributions you log" },
-              { label: "Starting amount", value: <span className="tabular-nums">{money(g.startingAmount, g.currency)}</span> },
-              { label: "Contributed", value: <span className="tabular-nums">{money(g.contributed, g.currency)}</span> },
-              g.monthlyPlan ? { label: "Monthly plan", value: <span className="tabular-nums">{money(g.monthlyPlan, g.currency)}</span> } : false,
+              { label: t("planning.goalDetail.target"), value: <span className="tabular-nums">{money(g.targetAmount, g.currency)}</span> },
+              { label: t("planning.goalDetail.targetDate"), value: g.targetDate ? formatDay(g.targetDate) : t("planning.goalDetail.none") },
+              { label: t("planning.goalDetail.progressFrom"), value: g.currentSource === "account" ? t("planning.goalDetail.accountBalance", { account: g.linkedAccountName ?? t("planning.goalForm.account") }) : t("planning.goalDetail.loggedContributions") },
+              { label: t("planning.goalDetail.startingAmount"), value: <span className="tabular-nums">{money(g.startingAmount, g.currency)}</span> },
+              { label: t("planning.goalDetail.contributed"), value: <span className="tabular-nums">{money(g.contributed, g.currency)}</span> },
+              g.monthlyPlan ? { label: t("planning.goalDetail.monthlyPlan"), value: <span className="tabular-nums">{money(g.monthlyPlan, g.currency)}</span> } : false,
               g.progress.requiredMonthly !== null
-                ? { label: "Needed per month", value: <span className="tabular-nums">{money(g.progress.requiredMonthly, g.currency)}</span> }
+                ? { label: t("planning.goalDetail.neededPerMonth"), value: <span className="tabular-nums">{money(g.progress.requiredMonthly, g.currency)}</span> }
                 : false,
-              g.progress.monthsLeft !== null ? { label: "Months left", value: g.progress.monthsLeft } : false,
-              g.progress.projectedCompletion ? { label: "Projected completion", value: formatDay(g.progress.projectedCompletion) } : false,
-              { label: "Status", value: g.status === "achieved" && g.achievedAt ? `Achieved ${formatDay(g.achievedAt.slice(0, 10))}` : g.status },
+              g.progress.monthsLeft !== null ? { label: t("planning.goalDetail.monthsLeft"), value: g.progress.monthsLeft } : false,
+              g.progress.projectedCompletion ? { label: t("planning.goalDetail.projectedCompletion"), value: formatDay(g.progress.projectedCompletion) } : false,
+              { label: t("planning.goalDetail.status"), value: g.status === "achieved" && g.achievedAt ? t("planning.goalDetail.achievedOn", { date: formatDay(g.achievedAt.slice(0, 10)) }) : t(g.status === "active" ? "planning.goalForm.active" : g.status === "paused" ? "planning.goalForm.paused" : g.status === "archived" ? "planning.goalForm.archived" : "planning.goalForm.achieved") },
             ]}
           />
           {g.notes && <p className="whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2 text-sm">{g.notes}</p>}
@@ -139,35 +141,35 @@ export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard
           icon={PiggyBank}
-          label="Saved"
+          label={t("planning.goalDetail.saved")}
           value={money(g.current, g.currency)}
           hint={g.currency !== g.baseCurrency && g.currentBase !== null ? `≈ ${money(g.currentBase)}` : `${g.progress.progress}% of target`}
         />
-        <StatCard icon={Target} label="Still to go" value={money(g.progress.remaining, g.currency)} tone={g.progress.remaining === 0 ? "good" : "default"} />
+        <StatCard icon={Target} label={t("planning.goalDetail.stillToGo")} value={money(g.progress.remaining, g.currency)} tone={g.progress.remaining === 0 ? "good" : "default"} />
         <StatCard
           icon={TrendingUp}
-          label="Needed per month"
+          label={t("planning.goalDetail.neededPerMonth")}
           value={g.progress.requiredMonthly !== null ? money(g.progress.requiredMonthly, g.currency) : "—"}
-          hint={g.targetDate ? `By ${formatDay(g.targetDate, "short")}` : "Set a target date"}
+          hint={g.targetDate ? t("planning.goalDetail.byDate", { date: formatDay(g.targetDate, "short") }) : t("planning.goalDetail.setTargetDate")}
         />
         <StatCard
           icon={CalendarClock}
-          label="Planned per month"
+          label={t("planning.goalDetail.plannedPerMonth")}
           value={plan ? money(plan, g.currency) : "—"}
-          hint={g.progress.onTrack === false ? "Below what is needed" : g.progress.onTrack ? "Enough to finish on time" : "No plan set"}
+          hint={g.progress.onTrack === false ? t("planning.goalDetail.belowNeeded") : g.progress.onTrack ? t("planning.goalDetail.enoughOnTime") : t("planning.goalDetail.noPlan")}
           tone={g.progress.onTrack === false ? "warn" : "default"}
         />
       </div>
 
-      <Section title={plan ? "Planned vs saved" : "Saved over time"} hint="By month">
+      <Section title={plan ? t("planning.goalDetail.plannedVsSaved") : t("planning.goalDetail.savedOverTime")} hint={t("planning.goalDetail.byMonth")}>
         {monthly.length === 0 ? (
-          <EmptyNote>No contributions yet.</EmptyNote>
+        <EmptyNote>{t("planning.goalDetail.noContributions")}</EmptyNote>
         ) : plan ? (
           <BarsChart
             data={monthly}
             series={[
-              { key: "planned", label: "Planned", color: SERIES.secondary },
-              { key: "actual", label: "Saved", color: SERIES.primary },
+          { key: "planned", label: t("planning.goalDetail.planned"), color: SERIES.secondary },
+          { key: "actual", label: t("planning.goalDetail.saved"), color: SERIES.primary },
             ]}
             format={(v) => money(v, g.currency)}
             axisFormat={(v) => formatMoney(v, g.currency, { locale, compact: true })}
@@ -178,7 +180,7 @@ export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
         ) : (
           <TrendChart
             data={monthly}
-            series={[{ key: "cumulative", label: "Saved", color: SERIES.primary }]}
+        series={[{ key: "cumulative", label: t("planning.goalDetail.saved"), color: SERIES.primary }]}
             format={(v) => money(v, g.currency)}
             axisFormat={(v) => formatMoney(v, g.currency, { locale, compact: true })}
             tickFormat={(label) => formatMonth(label, "en-GB", true)}
@@ -189,15 +191,15 @@ export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
       </Section>
 
       <Section
-        title="Contributions"
-        hint={g.currentSource === "account" ? "Logged here; progress itself follows the linked account's balance" : "Money added to and taken from this goal"}
+        title={t("planning.goalDetail.contributions")}
+        hint={g.currentSource === "account" ? t("planning.goalDetail.accountProgressHint") : t("planning.goalDetail.contributionsHint")}
       >
         {g.contributions.length === 0 ? (
           <EmptyNote
             action={
               canWrite && g.status !== "archived" ? (
                 <Button size="xs" variant="outline" onClick={() => setContributing("add")}>
-                  <Plus className="size-3.5" /> Add money
+            <Plus className="size-3.5" /> {t("planning.goalDetail.addMoney")}
                 </Button>
               ) : undefined
             }
@@ -209,10 +211,10 @@ export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-xs text-muted-foreground">
                 <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-                  <th>Date</th>
-                  <th className="hidden sm:table-cell">Note</th>
-                  <th className="hidden md:table-cell">Transfer</th>
-                  <th className="text-right!">Amount</th>
+                <th>{t("planning.goalDetail.date")}</th>
+                <th className="hidden sm:table-cell">{t("planning.goalDetail.note")}</th>
+                <th className="hidden md:table-cell">{t("planning.goalDetail.transfer")}</th>
+                <th className="text-right!">{t("planning.goalDetail.amount")}</th>
                   <th className="w-10" />
                 </tr>
               </thead>
@@ -224,7 +226,7 @@ export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
                     <td className="hidden px-3 py-2 md:table-cell">
                       {c.transactionHref ? (
                         <Link href={c.transactionHref} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-                          <ArrowRightLeft className="size-3" /> {c.transaction?.status === "void" ? "Voided transfer" : "Transfer"}
+                      <ArrowRightLeft className="size-3" /> {c.transaction?.status === "void" ? t("planning.goalDetail.voidedTransfer") : t("planning.goalDetail.transfer")}
                         </Link>
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
@@ -235,7 +237,7 @@ export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
                     </td>
                     <td className="px-2 py-2 text-right">
                       {canWrite && (
-                        <Button size="icon-xs" variant="ghost" aria-label="Remove contribution" onClick={() => setRemoving(c)}>
+                  <Button size="icon-xs" variant="ghost" aria-label={t("planning.goalDetail.removeContribution")} onClick={() => setRemoving(c)}>
                           <Trash2 className="size-3.5" />
                         </Button>
                       )}
@@ -253,24 +255,24 @@ export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
-        title="Remove this contribution?"
+        title={t("planning.goalDetail.removeTitle")}
         description={
-          removing?.transactionId ? "The transfer recorded with it is voided too, so the account balances go back." : "Only the goal's progress changes."
+          removing?.transactionId ? t("planning.goalDetail.removeTransferDescription") : t("planning.goalDetail.removeOnlyDescription")
         }
-        confirmLabel="Remove"
+        confirmLabel={t("planning.goalDetail.remove")}
         busy={busy}
         onConfirm={() => void removeContribution()}
       />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`${g.contributions.length ? "Archive" : "Delete"} ${g.name}?`}
+        title={g.contributions.length ? t("planning.goalDetail.archiveTitle", { name: g.name }) : t("planning.goalDetail.deleteTitle", { name: g.name })}
         description={
           g.contributions.length
-            ? "It has contributions, so it is archived and kept. Transfers stay in your ledger."
-            : "It has no contributions, so it is removed completely."
+            ? t("planning.goalDetail.archiveDescription")
+            : t("planning.goalDetail.deleteDescription")
         }
-        confirmLabel={g.contributions.length ? "Archive" : "Delete"}
+        confirmLabel={g.contributions.length ? t("planning.goalDetail.archiveConfirm") : t("planning.goalDetail.deleteConfirm")}
         busy={busy}
         onConfirm={() => void remove()}
       />

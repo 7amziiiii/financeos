@@ -1,11 +1,17 @@
 import { PreferencesSettings } from "@/components/settings/account-settings";
 import { SettingsPage } from "@/components/settings/settings-page";
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate, type MessageKey } from "@/lib/i18n";
 
-export const metadata = { title: "Preferences" };
+export async function generateMetadata() {
+  return { title: translate(await getRequestLocale(), "settings.pages.preferences.title") };
+}
 
-export default function Page() {
+export default async function Page() {
+  const locale = await getRequestLocale();
+  const t = (key: string) => translate(locale, key as MessageKey);
   return (
-    <SettingsPage title="Preferences" description="Theme, number format and calendar.">
+    <SettingsPage title={t("settings.pages.preferences.title")} description={t("settings.pages.preferences.description")}>
       <PreferencesSettings />
     </SettingsPage>
   );

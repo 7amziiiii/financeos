@@ -1,16 +1,17 @@
 import type { ReactNode } from "react";
 import { SiteSection } from "@/components/marketing/site-chrome";
+import { translate, type Locale } from "@/lib/i18n";
 
 export type LegalSection = { id: string; title: string; body: ReactNode };
 
 /** A long-form legal document: title, date, a table of contents and numbered sections. */
-export function LegalPage({ title, updated, intro, sections }: { title: string; updated: string; intro: ReactNode; sections: LegalSection[] }) {
+export function LegalPage({ title, updated, intro, sections, locale = "en" }: { title: string; updated: string; intro: ReactNode; sections: LegalSection[]; locale?: Locale }) {
   return (
     <SiteSection className="py-14 md:py-20">
       <div className="grid gap-10 lg:grid-cols-[14rem_1fr]">
-        <nav aria-label="Contents" className="hidden lg:block">
+        <nav aria-label={translate(locale, "public.legal.contents")} className="hidden lg:block">
           <div className="sticky top-20 space-y-1 text-sm">
-            <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Contents</p>
+            <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{translate(locale, "public.legal.contents")}</p>
             {sections.map((section, index) => (
               <a key={section.id} href={`#${section.id}`} className="block text-muted-foreground transition-colors hover:text-foreground">
                 {index + 1}. {section.title}
@@ -20,7 +21,7 @@ export function LegalPage({ title, updated, intro, sections }: { title: string; 
         </nav>
         <article className="max-w-3xl">
           <h1 className="font-semibold text-3xl tracking-tight">{title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Last updated {updated}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{translate(locale, "public.legal.lastUpdated", { date: updated })}</p>
           <div className="mt-6 space-y-3 text-[15px] leading-relaxed text-foreground/90">{intro}</div>
           {sections.map((section, index) => (
             <section key={section.id} id={section.id} className="mt-10 scroll-mt-20">

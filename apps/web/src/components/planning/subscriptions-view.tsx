@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDay, SUBSCRIPTION_STATUS_LABELS, type SubscriptionStatus } from "@financeos/core";
+import { formatDay } from "@financeos/core";
 import { AlertTriangle, CalendarClock, CircleAlert, Plus, Repeat, Search, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { SubscriptionAnalytics, SubscriptionList, SubscriptionView } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 import { MarkPaidDialog, type PayTarget } from "./payment-dialogs";
 import { NONE, OptionSelect, renewalStatement, useQueryNav } from "./shared";
 import { SubscriptionFormDialog } from "./subscription-form";
@@ -18,14 +19,7 @@ import { StatusMenu, statusTone, TONES, type Tone } from "./subscription-status"
 
 export type SubscriptionFilters = { q?: string; status?: string; billingCycle?: string; sort?: string };
 
-const STATUS_FILTERS: Array<{ value: string; label: string }> = [
-  { value: NONE, label: "All subscriptions" },
-  { value: "trial,active,renewal_due,renewed", label: "Active only" },
-  ...(["renewal_due", "trial", "cancellation_pending", "cancelled", "expired", "paused"] as SubscriptionStatus[]).map((status) => ({
-    value: status,
-    label: SUBSCRIPTION_STATUS_LABELS[status],
-  })),
-];
+const FILTER_STATUSES = ["renewal_due", "trial", "cancellation_pending", "cancelled", "expired", "paused"] as const;
 
 /** Opens the create dialog when the URL says `?new=1`, and cleans the URL when it closes. */
 function useNewParam(): [boolean, (open: boolean) => void] {
@@ -48,13 +42,14 @@ function useNewParam(): [boolean, (open: boolean) => void] {
 
 export function AddSubscriptionButton() {
   const { canWrite } = useApp();
+  const { t } = useLocale();
   const [open, setOpen] = useNewParam();
   const router = useRouter();
   if (!canWrite) return null;
   return (
     <>
       <Button size="xs" onClick={() => setOpen(true)}>
-        <Plus className="size-3.5" /> Add subscription
+        <Plus className="size-3.5" /> {t("planning.subscriptionsView.add")}
       </Button>
       <SubscriptionFormDialog open={open} onOpenChange={setOpen} onSaved={(id) => router.push(`/subscriptions/${id}`)} />
     </>
@@ -73,6 +68,7 @@ export function SubscriptionsView({
   today: string;
 }) {
   const { money, canWrite, isBusiness } = useApp();
+  const { t } = useLocale();
   const { update, pending } = useQueryNav();
   const [query, setQuery] = useState(filters.q ?? "");
   const [creating, setCreating] = useState(false);
@@ -87,6 +83,11 @@ export function SubscriptionsView({
     return () => clearTimeout(timer);
   }, [query]);
 
+  const statusFilters = [
+    { value: NONE, label: t("planning.subscriptionsView.all") },
+    { value: "trial,active,renewal_due,renewed", label: t("planning.subscriptionsView.activeOnly") },
+    ...FILTER_STATUSES.map((status) => ({ value: status, label: t(`planning.subscriptionsView.statuses.${status}`) })),
+  ];
   const filtered = Boolean(filters.q || filters.status || filters.billingCycle);
 
   if (analytics.totalCount === 0) {
@@ -94,12 +95,12 @@ export function SubscriptionsView({
       <>
         <EmptyState
           icon={Repeat}
-          title="You're not tracking any subscriptions yet"
-          description="Add Netflix, Claude, your domain or hosting renewal. FinanceOS reminds you before each renewal, spots price changes and shows what they cost a year."
+          title={t("planning.subscriptionsView.emptyTitle")}
+          description={t("planning.subscriptionsView.emptyDescription")}
           action={
             canWrite ? (
               <Button size="sm" onClick={() => setCreating(true)}>
-                <Plus className="size-3.5" /> Add subscription
+                <Plus className="size-3.5" /> {t("planning.subscriptionsView.add")}
               </Button>
             ) : undefined
           }
@@ -117,28 +118,31 @@ export function SubscriptionsView({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           icon={Wallet}
-          label="You pay a month"
+          label={t("planning.subscriptionsView.monthlyTotal")}
           value={money(analytics.monthlyTotal)}
-          hint={`${money(analytics.annualTotal)} a year · ${analytics.activeCount} active`}
+          hint={t("planning.subscriptionsView.annualAndActive", { amount: money(analytics.annualTotal), count: analytics.activeCount })}
           href="/subscriptions?sort=monthly_desc"
         />
         <StatCard
           icon={CalendarClock}
-          label="Due in the next 30 days"
+          label={t("planning.subscriptionsView.dueSoon")}
           value={money(analytics.upcoming30.total)}
           hint={
             analytics.upcoming30.count
-              ? `${analytics.upcoming30.count} renewal${analytics.upcoming30.count === 1 ? "" : "s"}${unconvertedNote(analytics.upcoming30.unconverted)}`
-              : "Nothing renews soon"
+              ? t(analytics.upcoming30.count === 1 ? "planning.subscriptionsView.renewalOne" : "planning.subscriptionsView.renewalMany", {
+                  count: analytics.upcoming30.count,
+                  extra: unconvertedNote(analytics.upcoming30.unconverted),
+                })
+              : t("planning.subscriptionsView.noRenewalsSoon")
           }
           tone={analytics.upcoming30.count ? "info" : "default"}
           href="/commitments?tab=upcoming&kind=subscription&days=30"
         />
         <StatCard
           icon={AlertTriangle}
-          label="Not paid yet"
+          label={t("planning.subscriptionsView.unpaid")}
           value={analytics.overdue.count}
-          hint={analytics.overdue.count ? `${money(analytics.overdue.total)} past its renewal date` : "All renewals are recorded"}
+          hint={analytics.overdue.count ? t("planning.subscriptionsView.overdueTotal", { amount: money(analytics.overdue.total) }) : t("planning.subscriptionsView.allRecorded")}
           tone={analytics.overdue.count ? "danger" : "default"}
           href="/commitments?tab=upcoming&kind=subscription"
         />
@@ -147,7 +151,10 @@ export function SubscriptionsView({
       {analytics.unconverted.length > 0 && (
         <div className="flex flex-wrap gap-2">
           <Pill icon={CircleAlert} tone="warn" href="/settings/currency">
-            {analytics.unconverted.length} in {[...new Set(analytics.unconverted.map((u) => u.currency))].join(", ")} not in the totals — add an exchange rate
+            {t("planning.subscriptionsView.unconverted", {
+              count: analytics.unconverted.length,
+              currencies: [...new Set(analytics.unconverted.map((u) => u.currency))].join(", "),
+            })}
           </Pill>
         </div>
       )}
@@ -158,8 +165,8 @@ export function SubscriptionsView({
           className="w-44"
           value={filters.status ?? NONE}
           onChange={(v) => update({ status: v })}
-          options={STATUS_FILTERS}
-          placeholder="All subscriptions"
+          options={statusFilters}
+          placeholder={t("planning.subscriptionsView.all")}
         />
         {filtered && (
           <button
@@ -167,33 +174,33 @@ export function SubscriptionsView({
             onClick={() => update({ q: null, status: null, billingCycle: null })}
             className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs hover:bg-accent"
           >
-            Clear filters <X className="size-3" />
+            {t("planning.subscriptionsView.clearFilters")} <X className="size-3" />
           </button>
         )}
         <div className="relative ms-auto w-full sm:w-60">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input size="sm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" aria-label="Search subscriptions" className="pl-7" />
+          <Input size="sm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("planning.subscriptionsView.search")} aria-label={t("planning.subscriptionsView.searchLabel")} className="pl-7" />
         </div>
       </div>
 
       {list.items.length === 0 ? (
         <EmptyState
           icon={Search}
-          title="Nothing matches"
-          description="Try another filter, or clear the search."
+          title={t("planning.subscriptionsView.nothingMatches")}
+          description={t("planning.subscriptionsView.tryAnotherFilter")}
           action={
             <Button size="sm" variant="outline" render={<Link href="/subscriptions" />}>
-              Clear filters
+              {t("planning.subscriptionsView.clearFilters")}
             </Button>
           }
         />
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.6fr)_7rem] items-center gap-4 border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground md:grid">
-            <span>Subscription</span>
-            <span>Status</span>
-            <span>Next payment</span>
-            <span className="text-right">Cost</span>
+            <span>{t("planning.subscriptionsView.subscription")}</span>
+            <span>{t("planning.subscriptionsView.status")}</span>
+            <span>{t("planning.subscriptionsView.nextPayment")}</span>
+            <span className="text-right">{t("planning.subscriptionsView.cost")}</span>
           </div>
           <ul className="divide-y divide-border">
             {list.items.map((subscription) => (
@@ -226,10 +233,10 @@ export function SubscriptionsView({
         groups={[
           {
             key: "category",
-            label: "By category",
+            label: t("planning.subscriptionsView.byCategory"),
             rows: analytics.byCategory.map((g) => ({
               key: g.categoryId ?? "none",
-              label: g.categoryName ?? "Uncategorized",
+              label: g.categoryName ?? t("planning.subscriptionsView.uncategorized"),
               count: g.count,
               monthly: g.monthly,
               annual: g.annual,
@@ -239,10 +246,10 @@ export function SubscriptionsView({
             ? [
                 {
                   key: "project",
-                  label: "By project",
+                  label: t("planning.subscriptionsView.byProject"),
                   rows: analytics.byProject.map((g) => ({
                     key: g.projectId ?? "none",
-                    label: g.projectName ?? "No project",
+                    label: g.projectName ?? t("planning.subscriptionsView.noProject"),
                     count: g.count,
                     monthly: g.monthly,
                     annual: g.annual,
@@ -261,13 +268,28 @@ export function SubscriptionsView({
 /** "in 31 days" as a chip that warms up as the day gets close. */
 function Countdown({ days }: { days: number }) {
   const tone: Tone = days < 0 ? "red" : days <= 2 ? "red" : days <= 7 ? "amber" : "gray";
-  const text = days < 0 ? `${-days}d overdue` : days === 0 ? "Today" : days === 1 ? "Tomorrow" : `in ${days} days`;
+  const { t } = useLocale();
+  const text =
+    days < 0
+      ? t("planning.subscriptionsView.overdueDays", { days: -days })
+      : days === 0
+        ? t("planning.subscriptionsView.today")
+        : days === 1
+          ? t("planning.subscriptionsView.tomorrow")
+          : t("planning.subscriptionsView.inDays", { days });
   return <span className={cn("rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums whitespace-nowrap", TONES[tone].pill)}>{text}</span>;
 }
 
 function SubscriptionRow({ subscription: s, today, onPay }: { subscription: SubscriptionView; today: string; onPay?: () => void }) {
   const { money } = useApp();
-  const statement = renewalStatement(s, money);
+  const { locale, t } = useLocale();
+  const dateLocale = locale === "en" ? "en-GB" : locale;
+  const intervalUnit = s.intervalUnit ?? "month";
+  const billingLabel =
+    s.billingCycle === "custom"
+      ? t(`planning.subscriptionsView.${s.intervalCount === 1 ? "intervalOne" : "intervalMany"}.${intervalUnit}`, { count: s.intervalCount })
+      : t(`planning.subscriptionsView.cycles.${s.billingCycle}`);
+  const statement = renewalStatement(s, money, t);
   const ended = s.derivedStatus === "cancellation_pending" || s.derivedStatus === "cancelled" || s.derivedStatus === "expired" || s.derivedStatus === "paused";
   const tone = statusTone(s.derivedStatus);
   const next = ended ? (
@@ -275,13 +297,13 @@ function SubscriptionRow({ subscription: s, today, onPay }: { subscription: Subs
   ) : s.nextRenewalDate ? (
     <div className="min-w-0 space-y-0.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm tabular-nums">{formatDay(s.nextRenewalDate)}</span>
+        <span className="text-sm tabular-nums">{formatDay(s.nextRenewalDate, "medium", dateLocale)}</span>
         {s.daysUntilRenewal !== null && <Countdown days={s.daysUntilRenewal} />}
       </div>
       {s.cancellationDeadline && s.cancellationDeadline >= today && (
-        <span className="block text-xs text-muted-foreground">Cancel by {formatDay(s.cancellationDeadline)} to avoid paying</span>
+        <span className="block text-xs text-muted-foreground">{t("planning.subscriptionsView.cancelBy", { date: formatDay(s.cancellationDeadline, "medium", dateLocale) })}</span>
       )}
-      {!s.autoRenew && <span className="block text-xs text-amber-600 dark:text-amber-400">Pay it manually — doesn't auto-renew</span>}
+      {!s.autoRenew && <span className="block text-xs text-amber-600 dark:text-amber-400">{t("planning.subscriptionsView.manualPayment")}</span>}
     </div>
   ) : (
     <span className="text-xs text-muted-foreground">—</span>
@@ -311,13 +333,13 @@ function SubscriptionRow({ subscription: s, today, onPay }: { subscription: Subs
         <div className="text-right md:order-last">
           <div className="font-semibold tabular-nums">{money(s.amount, s.currency)}</div>
           <div className="text-xs text-muted-foreground">
-            {s.billingLabel}
+            {billingLabel}
             {s.currency !== s.baseCurrency && s.baseAmount !== null && <span className="block tabular-nums">≈ {money(s.baseAmount)}</span>}
           </div>
         </div>
 
         <div className="flex items-center md:order-none">
-          <StatusMenu subscription={s} today={today} />
+          <StatusMenu subscription={{ ...s, statusLabel: t(`planning.subscriptionsView.statuses.${s.derivedStatus}`) }} today={today} />
         </div>
 
         <div className="col-span-2 flex items-center justify-between gap-3 md:col-span-1">
@@ -332,7 +354,7 @@ function SubscriptionRow({ subscription: s, today, onPay }: { subscription: Subs
                 onPay();
               }}
             >
-              Mark paid
+              {t("planning.subscriptionsView.markPaid")}
             </Button>
           )}
         </div>
@@ -346,12 +368,13 @@ type BreakdownRow = { key: string; label: string; count: number; monthly: number
 /** Where the monthly cost goes, one grouping at a time. */
 function Breakdown({ groups }: { groups: Array<{ key: string; label: string; rows: BreakdownRow[] }> }) {
   const { money } = useApp();
+  const { t } = useLocale();
   const [active, setActive] = useState(groups[0]?.key);
   const group = groups.find((g) => g.key === active) ?? groups[0];
   if (!group) return null;
   const max = Math.max(1, ...group.rows.map((r) => r.monthly));
   return (
-    <Section title="Where the money goes" hint="What active subscriptions cost a month">
+    <Section title={t("planning.subscriptionsView.breakdownTitle")} hint={t("planning.subscriptionsView.breakdownHint")}>
       {groups.length > 1 && (
         <div className="mb-3 inline-flex rounded-lg bg-muted p-0.5 text-xs">
           {groups.map((g) => (
@@ -370,7 +393,7 @@ function Breakdown({ groups }: { groups: Array<{ key: string; label: string; row
         </div>
       )}
       {group.rows.length === 0 ? (
-        <EmptyNote>No active subscriptions.</EmptyNote>
+        <EmptyNote>{t("planning.subscriptionsView.noActive")}</EmptyNote>
       ) : (
         <ul className="grid gap-x-8 gap-y-2.5 md:grid-cols-2">
           {group.rows.map((row) => (
@@ -381,11 +404,11 @@ function Breakdown({ groups }: { groups: Array<{ key: string; label: string; row
                 </span>
                 <span className="shrink-0 font-medium tabular-nums">
                   {money(row.monthly)}
-                  <span className="text-xs font-normal text-muted-foreground">/mo</span>
+                  <span className="text-xs font-normal text-muted-foreground">{t("planning.subscriptionsView.perMonth")}</span>
                 </span>
               </div>
               <ProgressBar value={(row.monthly / max) * 100} className="mt-1" />
-              <div className="mt-0.5 text-right text-[11px] text-muted-foreground tabular-nums">{money(row.annual)} a year</div>
+              <div className="mt-0.5 text-right text-[11px] text-muted-foreground tabular-nums">{t("planning.subscriptionsView.perYear", { amount: money(row.annual) })}</div>
             </li>
           ))}
         </ul>

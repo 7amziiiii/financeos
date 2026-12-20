@@ -5,18 +5,20 @@ import Link from "next/link";
 import { useApp } from "@/components/app/app-context";
 import { SupportForm } from "@/components/marketing/support-form";
 import { Dialog, DialogDescription, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "@/components/ui/side-dialog";
+import { useLocale } from "@/lib/locale-context";
 
 /** Help & support from inside the app: a message to the team (with the account attached) and the useful links. */
 export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { me } = useApp();
+  const { t } = useLocale();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup className="w-full max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <LifeBuoy className="size-5" aria-hidden /> Help &amp; support
+            <LifeBuoy className="size-5" aria-hidden /> {t("shell.help.title")}
           </DialogTitle>
-          <DialogDescription>Write to the team. Your message arrives with your account, so you don't need to explain who you are.</DialogDescription>
+          <DialogDescription>{t("shell.help.teamDescription")}</DialogDescription>
         </DialogHeader>
         <DialogPanel className="space-y-5">
           <SupportForm defaultName={me.user.name} defaultEmail={me.user.email} />
@@ -26,13 +28,13 @@ export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange
               className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 hover:bg-accent/50"
               onClick={() => onOpenChange(false)}
             >
-              <BookOpen className="size-4 text-muted-foreground" aria-hidden /> Ask the copilot
+              <BookOpen className="size-4 text-muted-foreground" aria-hidden /> {t("shell.help.copilot")}
             </Link>
             <Link href="/terms" className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 hover:bg-accent/50" target="_blank">
-              <FileText className="size-4 text-muted-foreground" aria-hidden /> Terms
+              <FileText className="size-4 text-muted-foreground" aria-hidden /> {t("shell.help.terms")}
             </Link>
             <Link href="/privacy" className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 hover:bg-accent/50" target="_blank">
-              <ShieldCheck className="size-4 text-muted-foreground" aria-hidden /> Privacy
+              <ShieldCheck className="size-4 text-muted-foreground" aria-hidden /> {t("shell.help.privacy")}
             </Link>
           </div>
         </DialogPanel>

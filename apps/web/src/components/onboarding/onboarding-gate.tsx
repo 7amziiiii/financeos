@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { Spinner } from "@/components/ui/spinner";
+import { useLocale } from "@/lib/locale-context";
 
 /**
  * Until first-run setup is done, every app page leads to /onboarding, which
@@ -12,6 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 export function OnboardingGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { t } = useLocale();
   const onSetup = pathname === "/onboarding";
 
   useEffect(() => {
@@ -20,7 +22,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
 
   if (!onSetup) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-sidebar" role="status" aria-label="Opening setup">
+      <div className="flex min-h-dvh items-center justify-center bg-sidebar" role="status" aria-label={t("public.onboarding.opening")}>
         <Spinner className="size-5 text-muted-foreground" />
       </div>
     );

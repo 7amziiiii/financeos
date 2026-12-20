@@ -8,6 +8,7 @@ export type Me = {
   workspaces: Array<{ id: string; name: string; kind: WorkspaceKind; baseCurrency: string; role: MemberRole }>;
   activeWorkspaceId: string | null;
   preferences: {
+    locale?: "en" | "ar-PS";
     theme?: "system" | "light" | "dark";
     numberLocale?: "en-IN" | "en-US";
     weekStartsOn?: 0 | 1 | 6;

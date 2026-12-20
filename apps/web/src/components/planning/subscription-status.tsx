@@ -11,6 +11,7 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
+import { useLocale } from "@/lib/locale-context";
 import { ConfirmDialog } from "./occurrence-history";
 import { Field } from "./shared";
 
@@ -55,6 +56,7 @@ type StatusSubject = {
  */
 export function StatusMenu({ subscription: s, today }: { subscription: StatusSubject; today: string }) {
   const { canWrite } = useApp();
+  const { t } = useLocale();
   const router = useRouter();
   const id = useId();
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -83,7 +85,7 @@ export function StatusMenu({ subscription: s, today }: { subscription: StatusSub
   };
 
   const cancel = async () => {
-    if (await act("cancel", "Subscription cancelled; the history is kept", { effectiveDate: effectiveDate || null, reason: reason.trim() || null })) {
+    if (await act("cancel", t("planning.subscriptionStatus.cancelledToast"), { effectiveDate: effectiveDate || null, reason: reason.trim() || null })) {
       setCancelOpen(false);
     }
   };
@@ -105,7 +107,7 @@ export function StatusMenu({ subscription: s, today }: { subscription: StatusSub
           render={
             <button
               type="button"
-              aria-label={`Status: ${s.statusLabel}. Change status`}
+              aria-label={t("planning.subscriptionStatus.aria", { status: s.statusLabel })}
               className={cn(pillClass, "relative z-10 cursor-pointer transition hover:ring-2 hover:ring-current/20", busy && "opacity-60")}
               onClick={(e) => e.stopPropagation()}
             />
@@ -115,24 +117,24 @@ export function StatusMenu({ subscription: s, today }: { subscription: StatusSub
           <ChevronDown className="size-3 opacity-70" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-52">
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">Change status</p>
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("planning.subscriptionStatus.change")}</p>
           {paused || stopped ? (
-            <DropdownMenuItem onClick={() => void act("resume", stopped ? "Reactivated" : "Active again; reminders are back")}>
-              <Play className="size-3.5" /> {stopped ? "Reactivate" : "Active — resume"}
+            <DropdownMenuItem onClick={() => void act("resume", stopped ? t("planning.subscriptionStatus.reactivated") : t("planning.subscriptionStatus.activeAgain"))}>
+              <Play className="size-3.5" /> {stopped ? t("planning.subscriptionStatus.reactivate") : t("planning.subscriptionStatus.activeResume")}
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem disabled>
-              <Check className="size-3.5" /> Active
+              <Check className="size-3.5" /> {t("planning.subscriptionStatus.active")}
             </DropdownMenuItem>
           )}
           {!stopped && !paused && (
-            <DropdownMenuItem onClick={() => void act("pause", "Paused; reminders stop until you resume")}>
-              <Pause className="size-3.5" /> Pause — stop reminders for now
+            <DropdownMenuItem onClick={() => void act("pause", t("planning.subscriptionStatus.pausedToast"))}>
+              <Pause className="size-3.5" /> {t("planning.subscriptionStatus.pause")}
             </DropdownMenuItem>
           )}
           {!stopped && (
             <DropdownMenuItem onClick={() => setCancelOpen(true)}>
-              <Ban className="size-3.5" /> Cancel subscription…
+              <Ban className="size-3.5" /> {t("planning.subscriptionStatus.cancel")}
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
@@ -140,18 +142,18 @@ export function StatusMenu({ subscription: s, today }: { subscription: StatusSub
       <ConfirmDialog
         open={cancelOpen}
         onOpenChange={setCancelOpen}
-        title={`Cancel ${s.name}?`}
-        description="Renewals and reminders stop. You'll still get a notice before access ends, and the payment history stays."
-        confirmLabel="Cancel subscription"
+        title={t("planning.subscriptionStatus.cancelTitle", { name: s.name })}
+        description={t("planning.subscriptionStatus.cancelDescription")}
+        confirmLabel={t("planning.subscriptionStatus.cancelConfirm")}
         busy={busy}
         onConfirm={() => void cancel()}
       >
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Access ends" htmlFor={`${id}-effective`}>
+          <Field label={t("planning.subscriptionStatus.accessEnds")} htmlFor={`${id}-effective`}>
             <Input id={`${id}-effective`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
           </Field>
-          <Field label="Reason" htmlFor={`${id}-reason`}>
-            <Input id={`${id}-reason`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Optional" />
+          <Field label={t("planning.subscriptionStatus.reason")} htmlFor={`${id}-reason`}>
+            <Input id={`${id}-reason`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("planning.subscriptionStatus.optional")} />
           </Field>
         </div>
       </ConfirmDialog>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ACCOUNT_KIND_LABELS, formatMoney, minorToInput, parseMoneyInput, today } from "@financeos/core";
+import { formatMoney, minorToInput, parseMoneyInput, today } from "@financeos/core";
 import { Archive, Pencil, Scale } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
@@ -15,15 +15,19 @@ import { Switch } from "@/components/ui/switch";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { AccountDetail } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { formatMonth, timeAgo } from "@/lib/format-client";
+import { formatDay } from "@/lib/format";
+import { formatMonth } from "@/lib/format-client";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
+import { useLocale } from "@/lib/locale-context";
 import { AccountFormDialog } from "./account-form";
+import { relativeTime } from "./relative-time";
 
 type ReconcileResult = { bookBalance: number; statementBalance: number; difference: number; reconciled: boolean; adjustmentId: string | null };
 
 export function AccountHeader({ account }: { account: AccountDetail }) {
   const { money, canWrite, locale } = useApp();
+  const { t } = useLocale();
   const router = useRouter();
   const id = useId();
   const [editing, setEditing] = useState(false);
@@ -36,14 +40,14 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
 
   const reconcile = async () => {
     const statementBalance = parseMoneyInput(statement.replace(/^-/, ""), account.currency);
-    if (statementBalance === null) return toast.error("Enter the balance your bank or wallet shows");
+    if (statementBalance === null) return toast.error(t("money.accounts.detail.invalidStatement"));
     setBusy(true);
     try {
       const signed = statement.trim().startsWith("-") ? -statementBalance : statementBalance;
       const data = await clientApi<ReconcileResult>(`/accounts/${account.id}/reconcile`, { method: "POST", body: { statementBalance: signed, asOf, adjust } });
       setResult(data);
       if (data.reconciled) {
-        toast.success(data.adjustmentId ? "Adjustment posted; the books now match" : "The books match the statement");
+        toast.success(data.adjustmentId ? t("money.accounts.detail.updated") : t("money.accounts.detail.alreadyMatches"));
         invalidateApiCache("/accounts");
         router.refresh();
       }
@@ -57,7 +61,7 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
   const archive = async () => {
     try {
       const outcome = await clientApi<{ archived?: boolean; deleted?: boolean }>(`/accounts/${account.id}`, { method: "DELETE" });
-      toast.success(outcome.deleted ? "Account deleted" : "Account archived; its history is kept");
+      toast.success(outcome.deleted ? t("money.accounts.detail.deleted") : t("money.accounts.detail.archivedToast"));
       invalidateApiCache("/accounts");
       router.push("/accounts");
       router.refresh();
@@ -74,7 +78,7 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
         <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4">
           <div>
             <p className="text-xs text-muted-foreground">
-              {ACCOUNT_KIND_LABELS[account.kind]} · {account.currency}
+              {t(`money.accounts.kind.${account.kind}` as never)} · {account.currency}
               {account.mask ? ` · •••• ${account.mask}` : ""}
             </p>
             <p className={cn("mt-1 text-3xl font-semibold", account.balance < 0 && "text-red-600 dark:text-red-400")}>
@@ -84,12 +88,12 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
               <p className="text-sm text-muted-foreground">≈ {money(account.baseBalance)}</p>
             )}
             <p className="mt-2 text-xs text-muted-foreground">
-              Opening {formatMoney(account.openingBalance, account.currency, { locale })} on {account.openingDate} · {account.entryCount} transactions
+              {t("money.accounts.detail.opening", { amount: formatMoney(account.openingBalance, account.currency, { locale }), date: formatDay(account.openingDate, "medium", locale), count: account.entryCount })}
             </p>
             <p className="text-xs text-muted-foreground">
               {account.lastReconciledAt
-                ? `Reconciled ${timeAgo(account.lastReconciledAt)} at ${money(account.lastReconciledBalance ?? 0, account.currency)}`
-                : "Never reconciled against a statement"}
+                ? `${t("money.accounts.reconciled", { when: relativeTime(account.lastReconciledAt, locale) })} (${money(account.lastReconciledBalance ?? 0, account.currency)})`
+                : t("money.accounts.detail.neverReconciled")}
             </p>
           </div>
           {canWrite && (
@@ -101,25 +105,25 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
                   setReconciling(true);
                 }}
               >
-                <Scale className="size-3.5" /> Reconcile
+                <Scale className="size-3.5" /> {t("money.accounts.detail.reconcile")}
               </Button>
               <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                <Pencil className="size-3.5" /> Edit
+                <Pencil className="size-3.5" /> {t("money.accounts.detail.edit")}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => void archive()}>
-                <Archive className="size-3.5" /> {account.entryCount ? "Archive" : "Delete"}
+                <Archive className="size-3.5" /> {account.entryCount ? t("money.accounts.detail.archive") : t("money.accounts.detail.delete")}
               </Button>
             </div>
           )}
         </div>
-        <Section title="Balance" hint="Month-end balance, last 12 months">
+        <Section title={t("money.accounts.detail.balance")} hint={t("money.accounts.detail.chartHint")}>
           <TrendChart
             data={chart}
-            series={[{ key: "balance", label: "Balance", color: SERIES.primary }]}
+            series={[{ key: "balance", label: t("money.accounts.detail.balance"), color: SERIES.primary }]}
             format={(v) => money(v, account.currency)}
             axisFormat={(v) => formatMoney(v, account.currency, { locale, compact: true })}
-            tickFormat={(label) => formatMonth(label, "en-GB", true)}
-            labelFormat={(label) => formatMonth(label)}
+            tickFormat={(label) => formatMonth(label, locale, true)}
+            labelFormat={(label) => formatMonth(label, locale)}
             height={180}
             zeroLine
           />
@@ -131,26 +135,26 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
       <Dialog open={reconciling} onOpenChange={setReconciling}>
         <DialogPopup className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Reconcile {account.name}</DialogTitle>
+            <DialogTitle>{t("money.accounts.detail.reconcileTitle", { name: account.name })}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Enter the balance your bank app, bKash or statement shows. Differences point to missing, duplicated or mistyped transactions.
+              {t("money.accounts.detail.reconcileHelp")}
             </p>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor={`${id}-statement`}>Statement balance ({account.currency})</Label>
+                <Label htmlFor={`${id}-statement`}>{t("money.accounts.detail.statementBalance", { currency: account.currency })}</Label>
                 <Input id={`${id}-statement`} inputMode="decimal" value={statement} onChange={(e) => setStatement(e.target.value)} />
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`${id}-asof`}>As of</Label>
+                <Label htmlFor={`${id}-asof`}>{t("money.accounts.detail.asOf")}</Label>
                 <Input id={`${id}-asof`} type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
               </div>
             </div>
             <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
               <span>
-                Post the difference as an adjustment
-                <span className="block text-xs text-muted-foreground">Only once you are sure nothing is missing.</span>
+                {t("money.accounts.detail.postAdjustment")}
+                <span className="block text-xs text-muted-foreground">{t("money.accounts.detail.adjustmentHelp")}</span>
               </span>
               <Switch checked={adjust} onCheckedChange={setAdjust} />
             </label>
@@ -161,19 +165,19 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
                   result.difference === 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
                 )}
               >
-                Books {money(result.bookBalance, account.currency)} · Statement {money(result.statementBalance, account.currency)} ·{" "}
+                {t("money.accounts.detail.books")} {money(result.bookBalance, account.currency)} · {t("money.accounts.detail.statement")} {money(result.statementBalance, account.currency)} ·{" "}
                 {result.difference === 0
-                  ? "They match."
-                  : `Difference ${money(result.difference, account.currency, { signed: true })}${result.adjustmentId ? " — adjusted." : "."}`}
+                  ? t("money.accounts.detail.match")
+                  : `${t("money.accounts.detail.difference", { amount: money(result.difference, account.currency, { signed: true }) })}${result.adjustmentId ? t("money.accounts.detail.adjusted") : "."}`}
               </div>
             )}
           </DialogPanel>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => setReconciling(false)}>
-              Close
+              {t("money.accounts.detail.close")}
             </Button>
             <Button size="sm" loading={busy} onClick={() => void reconcile()}>
-              Compare
+              {t("money.accounts.detail.compare")}
             </Button>
           </DialogFooter>
         </DialogPopup>

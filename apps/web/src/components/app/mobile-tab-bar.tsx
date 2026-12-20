@@ -8,11 +8,12 @@ import { openAddTransaction } from "@/components/app/global-actions";
 import { Sheet, SheetHeader, SheetPanel, SheetPopup, SheetTitle } from "@/components/ui/sheet";
 import { useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 
 const TABS = [
-  { href: "/", label: "Overview", icon: LayoutDashboard },
-  { href: "/transactions", label: "Activity", icon: ArrowLeftRight },
-  { href: "/ai/inbox", label: "Inbox", icon: Inbox, badge: true },
+  { href: "/", label: "overview", icon: LayoutDashboard },
+  { href: "/transactions", label: "transactions", icon: ArrowLeftRight },
+  { href: "/ai/inbox", label: "aiInbox", icon: Inbox, badge: true },
 ];
 
 /**
@@ -20,6 +21,7 @@ const TABS = [
  * open → + → screenshot → confirm → done.
  */
 export function MobileTabBar({ inboxCount }: { inboxCount: number }) {
+  const { t } = useLocale();
   const pathname = usePathname();
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
@@ -48,7 +50,7 @@ export function MobileTabBar({ inboxCount }: { inboxCount: number }) {
             </span>
           )}
         </span>
-        <span className={cn("max-w-full truncate px-0.5 text-[10px] leading-tight", active && "font-medium")}>{item.label}</span>
+        <span className={cn("max-w-full truncate px-0.5 text-[10px] leading-tight", active && "font-medium")}>{t(`shell.nav.${item.label}` as never)}</span>
       </Link>
     );
   };
@@ -61,7 +63,7 @@ export function MobileTabBar({ inboxCount }: { inboxCount: number }) {
   return (
     <>
       <nav
-        aria-label="Main"
+        aria-label={t("shell.nav.home")}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-safe backdrop-blur-lg in-data-keyboard-open:hidden md:hidden"
       >
         <div className="flex h-(--tab-bar-height) items-stretch px-safe">
@@ -70,7 +72,7 @@ export function MobileTabBar({ inboxCount }: { inboxCount: number }) {
           <div className="flex flex-1 items-center justify-center">
             <button
               type="button"
-              aria-label="Add or capture"
+              aria-label={t("shell.actions.capture")}
               onClick={() => setCaptureOpen(true)}
               className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform active:scale-95"
             >
@@ -86,7 +88,7 @@ export function MobileTabBar({ inboxCount }: { inboxCount: number }) {
             <span className="flex h-6 items-center">
               <Menu className="size-[22px]" />
             </span>
-            <span className="text-[10px] leading-tight">More</span>
+            <span className="text-[10px] leading-tight">{t("shell.actions.more")}</span>
           </button>
         </div>
       </nav>
@@ -94,7 +96,7 @@ export function MobileTabBar({ inboxCount }: { inboxCount: number }) {
       <Sheet open={captureOpen} onOpenChange={setCaptureOpen}>
         <SheetPopup side="bottom" className="pb-safe">
           <SheetHeader>
-            <SheetTitle>Add</SheetTitle>
+            <SheetTitle>{t("shell.actions.add")}</SheetTitle>
           </SheetHeader>
           <SheetPanel className="grid grid-cols-2 gap-2 pb-6">
             <button
@@ -104,15 +106,15 @@ export function MobileTabBar({ inboxCount }: { inboxCount: number }) {
             >
               <Camera className="size-6" />
               <span>
-                <span className="block font-medium">Scan screenshot</span>
-                <span className="block text-xs opacity-80">bKash, bank, receipt — AI fills it in</span>
+                <span className="block font-medium">{t("shell.actions.scanScreenshot")}</span>
+                <span className="block text-xs opacity-80">bKash، بنك، إيصال — يملأه الذكاء الاصطناعي</span>
               </span>
             </button>
             {[
-              { label: "Paste text", icon: ClipboardPaste, run: () => router.push("/capture?mode=text") },
-              { label: "Voice", icon: Mic, run: () => router.push("/capture?mode=voice") },
-              { label: "Expense", icon: Wallet, run: () => openAddTransaction("expense") },
-              { label: "Income", icon: Plus, run: () => openAddTransaction("income") },
+              { label: t("shell.actions.pasteText"), icon: ClipboardPaste, run: () => router.push("/capture?mode=text") },
+              { label: t("shell.actions.voice"), icon: Mic, run: () => router.push("/capture?mode=voice") },
+              { label: t("shell.actions.expense"), icon: Wallet, run: () => openAddTransaction("expense") },
+              { label: t("shell.actions.income"), icon: Plus, run: () => openAddTransaction("income") },
             ].map((option) => (
               <button
                 key={option.label}

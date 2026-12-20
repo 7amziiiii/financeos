@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthForm } from "../auth-form";
 import { getAuthOptions } from "../auth-options";
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Create account" };
+export async function generateMetadata(): Promise<Metadata> { return { title: translate(await getRequestLocale(), "public.auth.metadataSignUp") }; }
 
 export default async function SignUpPage() {
   const options = await getAuthOptions();

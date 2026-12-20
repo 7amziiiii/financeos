@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type AuthOptions, authClient, safeNext, signIn, signUp } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 
 const linkClass = "text-foreground underline-offset-4 hover:underline";
 
@@ -43,30 +44,31 @@ export function AuthNotice({ tone = "info", children, className }: { tone?: "inf
 }
 
 /** The user-facing version of a Better Auth error. */
-export function authErrorMessage(error: { code?: string; message?: string; status?: number } | null | undefined, fallback: string): string {
+export function authErrorMessage(error: { code?: string; message?: string; status?: number } | null | undefined, fallback: string, t?: (key: import("@/lib/i18n").MessageKey) => string): string {
   if (!error) return fallback;
-  if (error.status === 429) return "Too many attempts. Wait a minute, then try again.";
+  if (error.status === 429) return t?.("public.auth.errorTooMany") ?? "Too many attempts. Wait a minute, then try again.";
   switch (error.code) {
     case "INVALID_EMAIL_OR_PASSWORD":
-      return "That email and password do not match.";
+      return t?.("public.auth.errorMismatch") ?? "That email and password do not match.";
     case "USER_ALREADY_EXISTS":
     case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
-      return "An account with this email already exists. Sign in instead.";
+      return t?.("public.auth.errorExists") ?? "An account with this email already exists. Sign in instead.";
     case "PASSWORD_TOO_SHORT":
-      return "Use at least 10 characters.";
+      return t?.("public.auth.errorShort") ?? "Use at least 10 characters.";
     case "PASSWORD_TOO_LONG":
-      return "Use at most 128 characters.";
+      return t?.("public.auth.errorLong") ?? "Use at most 128 characters.";
     case "BANNED_USER":
-      return "This account is suspended. Contact support if you think this is a mistake.";
+      return t?.("public.auth.errorBanned") ?? "This account is suspended. Contact support if you think this is a mistake.";
     case "EMAIL_PASSWORD_SIGN_UP_DISABLED":
-      return "New sign-ups are closed on this server.";
+      return t?.("public.auth.errorClosed") ?? "New sign-ups are closed on this server.";
     default:
-      return error.message || fallback;
+      return fallback;
   }
 }
 
 /** "Send a new link" for an address that still needs verifying. */
 export function ResendVerification({ email, next, label = "Send a new link" }: { email: string; next?: string; label?: string }) {
+  const { t } = useLocale();
   const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
   const resend = async () => {
@@ -75,7 +77,7 @@ export function ResendVerification({ email, next, label = "Send a new link" }: {
     const result = await authClient.sendVerificationEmail({ email, callbackURL: next ?? "/" });
     if (result.error) {
       setState("idle");
-      setError(authErrorMessage(result.error, "Could not send the email. Try again shortly."));
+      setError(authErrorMessage(result.error, t("public.auth.errorEmail"), t));
       return;
     }
     setState("sent");
@@ -85,7 +87,7 @@ export function ResendVerification({ email, next, label = "Send a new link" }: {
       <Button type="button" variant="outline" className="w-full" loading={state === "busy"} disabled={state === "sent"} onClick={() => void resend()}>
         {state === "sent" ? (
           <>
-            <MailCheck className="size-4" /> Sent. Check your inbox
+            <MailCheck className="size-4" /> {t("public.auth.sentCheck")}
           </>
         ) : (
           label
@@ -112,6 +114,7 @@ function GoogleMark() {
 
 /** "Continue with Google": shown only when the server has Google credentials. */
 export function GoogleButton({ next, label = "Continue with Google" }: { next: string; label?: string }) {
+  const { t } = useLocale();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const start = async () => {
@@ -121,7 +124,7 @@ export function GoogleButton({ next, label = "Continue with Google" }: { next: s
     // On success the browser is already on its way to Google.
     if (result.error) {
       setBusy(false);
-      setError(authErrorMessage(result.error, "Google sign-in is not available right now."));
+      setError(authErrorMessage(result.error, t("public.auth.errorGoogle"), t));
     }
   };
   return (
@@ -135,24 +138,27 @@ export function GoogleButton({ next, label = "Continue with Google" }: { next: s
 }
 
 function OrDivider() {
+  const { t } = useLocale();
   return (
     <div className="flex items-center gap-3 text-xs text-muted-foreground">
       <span className="h-px flex-1 bg-border" />
-      or
+      {/** localized conjunction */}
+      {t("public.auth.or")}
       <span className="h-px flex-1 bg-border" />
     </div>
   );
 }
 
 // Messages for query parameters other screens send people here with.
-const SIGN_IN_NOTICES: Record<string, { tone: "info" | "success" | "error"; text: string }> = {
-  deleted: { tone: "info", text: "Your account was deleted. Thank you for using FinanceOS." },
-  reset: { tone: "success", text: "Password changed. Sign in with your new password." },
+const SIGN_IN_NOTICES: Record<string, { tone: "info" | "success" | "error"; textKey: "public.auth.deleted" | "public.auth.resetNotice" }> = {
+  deleted: { tone: "info", textKey: "public.auth.deleted" },
+  reset: { tone: "success", textKey: "public.auth.resetNotice" },
 };
 
 const DEFAULT_OPTIONS: AuthOptions = { signUpEnabled: true, googleEnabled: false, emailVerificationRequired: false };
 
 export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" | "sign-up"; options?: AuthOptions }) {
+  const { t } = useLocale();
   const id = useId();
   const router = useRouter();
   const params = useSearchParams();
@@ -178,7 +184,7 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
       setBusy(false);
       if (result.error) {
         if (result.error.code === "EMAIL_NOT_VERIFIED") return setPendingEmail(email);
-        return setError(authErrorMessage(result.error, "That did not work. Check your details and try again."));
+        return setError(authErrorMessage(result.error, t("public.auth.errorGeneric"), t));
       }
       if ((result.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) {
         router.push(`/two-factor?next=${encodeURIComponent(destination)}`);
@@ -187,7 +193,7 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
     } else {
       const result = await signUp.email({ name: name.trim() || email.split("@")[0] || "You", email, password, callbackURL: destination });
       setBusy(false);
-      if (result.error) return setError(authErrorMessage(result.error, "That did not work. Check your details and try again."));
+      if (result.error) return setError(authErrorMessage(result.error, t("public.auth.errorGeneric"), t));
       // No session means the email has to be verified first.
       if (!result.data?.token) return setPendingEmail(email);
     }
@@ -202,18 +208,18 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
           <MailCheck className="size-5" />
         </span>
         <AuthHeader
-          title={mode === "sign-up" ? "Check your inbox" : "Verify your email first"}
+          title={mode === "sign-up" ? t("public.auth.checkInbox") : t("public.auth.verifyFirst")}
           description={
             <>
-              {mode === "sign-up" ? "We sent a verification link to " : "Your account is waiting for you to confirm "}
+              {mode === "sign-up" ? `${t("public.auth.verificationSent")} ` : `${t("public.auth.confirmEmail")} `}
               <span className="font-medium text-foreground">{pendingEmail}</span>.{" "}
-              {mode === "sign-up" ? "Open it to finish creating your account." : "Open the link we emailed you, or ask for a new one."}
+              {mode === "sign-up" ? t("public.auth.finishAccount") : t("public.auth.openLink")}
             </>
           }
         />
-        <ResendVerification email={pendingEmail} next={destination} label={mode === "sign-up" ? "Resend the email" : "Send a new link"} />
+        <ResendVerification email={pendingEmail} next={destination} label={mode === "sign-up" ? t("public.auth.resend") : t("public.auth.sendLink")} />
         <p className="text-xs text-muted-foreground">
-          Nothing after a few minutes? Check spam, or make sure the address is right. The link expires in 24 hours.
+          {t("public.auth.inboxHint")}
         </p>
         <button
           type="button"
@@ -223,7 +229,7 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
             setPassword("");
           }}
         >
-          {mode === "sign-up" ? "Use a different email" : "Back to sign in"}
+          {mode === "sign-up" ? t("public.auth.differentEmail") : t("public.auth.backSignIn")}
         </button>
       </div>
     );
@@ -232,11 +238,11 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
   if (mode === "sign-up" && !options.signUpEnabled) {
     return (
       <div className="space-y-4">
-        <AuthHeader title="Sign-ups are closed" description="This FinanceOS server is not accepting new accounts right now." />
+        <AuthHeader title={t("public.auth.closed")} description={t("public.auth.closedDescription")} />
         <p className="text-sm text-muted-foreground">
-          If someone invited you, open the link in your invitation email. Already have an account?{" "}
+          {t("public.auth.invited")}{" "}
           <Link href={withNext("/sign-in")} className={linkClass}>
-            Sign in
+            {t("public.auth.signIn")}
           </Link>
         </p>
       </div>
@@ -246,35 +252,35 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
   return (
     <form onSubmit={submit} className="space-y-4">
       <AuthHeader
-        title={mode === "sign-in" ? "Welcome back" : "Create your account"}
-        description={mode === "sign-in" ? "Sign in to your books." : "You get a personal and a business workspace to start."}
+        title={mode === "sign-in" ? t("public.auth.welcome") : t("public.auth.signUp")}
+        description={mode === "sign-in" ? t("public.auth.books") : t("public.auth.workspaceIntro")}
       />
-      {notice && <AuthNotice tone={notice.tone}>{notice.text}</AuthNotice>}
+      {notice && <AuthNotice tone={notice.tone}>{t(notice.textKey)}</AuthNotice>}
       {oauthError && (
-        <AuthNotice tone="error">Google sign-in did not work ({oauthError.replace(/_/g, " ").toLowerCase()}). Try again or use your email.</AuthNotice>
+        <AuthNotice tone="error">{t("public.auth.googleError", { error: oauthError.replace(/_/g, " ").toLowerCase() })}</AuthNotice>
       )}
       {options.googleEnabled && (
         <>
-          <GoogleButton next={destination} label={mode === "sign-up" ? "Sign up with Google" : "Continue with Google"} />
+          <GoogleButton next={destination} label={mode === "sign-up" ? t("public.auth.googleSignUp") : t("public.auth.googleContinue")} />
           <OrDivider />
         </>
       )}
       {mode === "sign-up" && (
         <div className="space-y-1">
-          <Label htmlFor={`${id}-name`}>Name</Label>
+          <Label htmlFor={`${id}-name`}>{t("public.auth.name")}</Label>
           <Input id={`${id}-name`} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
       )}
       <div className="space-y-1">
-        <Label htmlFor={`${id}-email`}>Email</Label>
+        <Label htmlFor={`${id}-email`}>{t("public.auth.email")}</Label>
         <Input id={`${id}-email`} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       <div className="space-y-1">
         <div className="flex items-baseline justify-between gap-2">
-          <Label htmlFor={`${id}-password`}>Password</Label>
+          <Label htmlFor={`${id}-password`}>{t("public.auth.password")}</Label>
           {mode === "sign-in" && (
             <Link href="/forgot-password" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-              Forgot password?
+              {t("public.auth.forgot")}
             </Link>
           )}
         </div>
@@ -288,21 +294,21 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        {mode === "sign-up" && <p className="text-xs text-muted-foreground">At least 10 characters.</p>}
+        {mode === "sign-up" && <p className="text-xs text-muted-foreground">{t("public.auth.minPassword")}</p>}
       </div>
       {error && <AuthNotice tone="error">{error}</AuthNotice>}
       <Button type="submit" className="w-full" loading={busy}>
-        {mode === "sign-in" ? "Sign in" : "Create account"}
+        {mode === "sign-in" ? t("public.auth.signIn") : t("public.auth.create")}
       </Button>
       {mode === "sign-up" && (
         <p className="text-center text-xs text-muted-foreground">
-          By creating an account you agree to the{" "}
+          {t("public.auth.termsLead")}{" "}
           <Link href="/terms" className={linkClass}>
-            Terms of Service
+            {t("public.auth.terms")}
           </Link>{" "}
-          and{" "}
+          {t("public.auth.and")}{" "}
           <Link href="/privacy" className={linkClass}>
-            Privacy Policy
+            {t("public.auth.privacy")}
           </Link>
           .
         </p>
@@ -311,26 +317,26 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
         {mode === "sign-in" ? (
           options.signUpEnabled ? (
             <>
-              New here?{" "}
+              {t("public.auth.newHere")}{" "}
               <Link href={withNext("/sign-up")} className={linkClass}>
-                Create an account
+                {t("public.auth.create")}
               </Link>
             </>
           ) : null
         ) : (
           <>
-            Already have an account?{" "}
+            {t("public.auth.already")}{" "}
             <Link href={withNext("/sign-in")} className={linkClass}>
-              Sign in
+              {t("public.auth.signIn")}
             </Link>
           </>
         )}
       </p>
       {mode === "sign-in" && (
         <p className="text-center text-xs text-muted-foreground">
-          Trouble signing in?{" "}
+          {t("public.auth.trouble")}{" "}
           <Link href="/contact" className={linkClass}>
-            Contact support
+            {t("public.auth.contactSupport")}
           </Link>
         </p>
       )}

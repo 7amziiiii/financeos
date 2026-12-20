@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/menu";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 
 type Crumb = { label: string; href?: string };
 
@@ -44,11 +45,12 @@ export function PageShell({ title, crumbs = [], actions, mobileActions, mobileMe
   const { workspace } = useApp();
   const router = useRouter();
   const pathname = usePathname();
+  const { t } = useLocale();
   // A sub-page of a parent page (Wealth → Assets) shows the parent's tabs and crumb.
   const section = sectionFor(pathname, workspace.kind);
   const settingsFrame = frame === "settings";
   const trail: Crumb[] = settingsFrame
-    ? [{ label: "Settings", href: "/settings" }, ...crumbs.filter((crumb) => crumb.label !== "Settings")]
+    ? [{ label: t("shell.nav.settings"), href: "/settings" }, ...crumbs.filter((crumb) => crumb.label !== "Settings")]
     : section && section.title !== title && !crumbs.some((crumb) => crumb.label === section.title)
       ? [{ label: section.title, href: section.tabs[0]?.href }, ...crumbs]
       : crumbs;
@@ -58,7 +60,7 @@ export function PageShell({ title, crumbs = [], actions, mobileActions, mobileMe
       <header className="sticky top-0 z-30 shrink-0 border-b border-border bg-card/95 pt-safe backdrop-blur-lg md:hidden" data-slot="mobile-app-bar">
         <div className="flex h-(--app-bar-height) items-center gap-1 px-bar">
           {backHref ? (
-            <Button aria-label="Back" className="size-10 shrink-0" size="icon" variant="ghost" onClick={() => router.push(backHref)}>
+            <Button aria-label={t("shell.actions.back")} className="size-10 shrink-0" size="icon" variant="ghost" onClick={() => router.push(backHref)}>
               <ChevronLeft className="size-5" />
             </Button>
           ) : (
@@ -73,7 +75,7 @@ export function PageShell({ title, crumbs = [], actions, mobileActions, mobileMe
             <GlobalActions compact />
             {mobileMenu && (
               <DropdownMenu>
-                <DropdownMenuTrigger render={<Button aria-label="More" className="size-10" size="icon" variant="ghost" />}>
+                <DropdownMenuTrigger render={<Button aria-label={t("shell.actions.more")} className="size-10" size="icon" variant="ghost" />}>
                   <MoreVertical className="size-5" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-52" side="bottom">
@@ -89,7 +91,7 @@ export function PageShell({ title, crumbs = [], actions, mobileActions, mobileMe
         <div className="flex w-full min-w-0 items-center gap-1">
           <SidebarTrigger className="-ml-1 h-6 w-6" />
           <div className="mx-1.5 h-4 w-px shrink-0 bg-border/80" />
-          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs">
+          <nav aria-label={t("shell.breadcrumb")} className="flex min-w-0 items-center gap-1.5 text-xs">
             <Link href="/" className="truncate text-card-foreground hover:text-foreground">
               {workspace.name}
             </Link>

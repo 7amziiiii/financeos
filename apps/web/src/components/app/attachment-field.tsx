@@ -7,6 +7,7 @@ import { ATTACHMENT_ACCEPT, attachmentProblem, deleteFile, fileUrl, IMAGE_ACCEPT
 import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format";
 import { toast } from "@/lib/toast";
+import { useLocale } from "@/lib/locale-context";
 
 /** A file attached to a record. `isNew` marks one uploaded in this form and not yet saved with it. */
 export type Attachment = { id: string; filename: string; contentType: string; size: number; isNew?: boolean; duplicateOf?: string | null };
@@ -29,8 +30,8 @@ export function AttachmentField({
   onChange,
   kind = "receipt",
   max = 10,
-  label = "Invoice or receipt",
-  hint = "Photos, screenshots or PDFs, up to 12 MB each. You can also paste a screenshot.",
+  label,
+  hint,
   disabled = false,
   pasteFromClipboard = true,
   imagesOnly = false,
@@ -51,6 +52,9 @@ export function AttachmentField({
   className?: string;
 }) {
   const id = useId();
+  const { t } = useLocale();
+  const fieldLabel = label ?? t("shell.form.invoiceReceipt");
+  const fieldHint = hint === undefined ? t("shell.form.attachmentHint") : hint;
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState<Array<{ key: string; name: string }>>([]);
   const [dragging, setDragging] = useState(false);
@@ -62,10 +66,10 @@ export function AttachmentField({
     if (disabled || !files.length) return;
     const room = max - current.current.length - uploading.length;
     if (room <= 0) {
-      toast.error(`At most ${max} files`);
+      toast.error(t("shell.attachments.atMost", { count: max }));
       return;
     }
-    if (files.length > room) toast.error(`Only the first ${room} file${room === 1 ? "" : "s"} were added (at most ${max})`);
+    if (files.length > room) toast.error(t("shell.attachments.onlyFirst", { count: room, max }));
     for (const file of files.slice(0, room)) {
       const problem = attachmentProblem(file, { imagesOnly });
       if (problem) {
@@ -112,9 +116,9 @@ export function AttachmentField({
     <div className={cn("min-w-0 space-y-1.5", className)}>
       <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={id} className="font-medium text-sm">
-          {label}
+          {fieldLabel}
         </label>
-        {value.length > 0 && <span className="text-xs text-muted-foreground tabular-nums">{value.length} attached</span>}
+        {value.length > 0 && <span className="text-xs text-muted-foreground tabular-nums">{t("shell.attachments.attached", { count: value.length })}</span>}
       </div>
 
       {(value.length > 0 || uploading.length > 0) && (
@@ -126,7 +130,7 @@ export function AttachmentField({
                 target="_blank"
                 rel="noreferrer"
                 className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground"
-                aria-label={`Open ${file.filename}`}
+                aria-label={t("shell.attachments.open", { name: file.filename })}
               >
                 {drawable(file.contentType) ? (
                   // biome-ignore lint/performance/noImgElement: authenticated file route, not a static asset
@@ -146,9 +150,9 @@ export function AttachmentField({
                   {file.duplicateOf && (
                     <span
                       className="ms-1 inline-flex items-center gap-0.5 text-amber-700 dark:text-amber-400"
-                      title="The same file was uploaded before: is this a duplicate?"
+                      title={t("shell.attachments.duplicateTitle")}
                     >
-                      <Copy className="size-3" aria-hidden /> uploaded before
+                      <Copy className="size-3" aria-hidden /> {t("shell.attachments.uploadedBefore")}
                     </span>
                   )}
                 </p>
@@ -158,7 +162,7 @@ export function AttachmentField({
                   type="button"
                   onClick={() => remove(file)}
                   className="absolute end-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                  aria-label={`Remove ${file.filename}`}
+                  aria-label={t("shell.attachments.remove", { name: file.filename })}
                 >
                   <X className="size-3.5" aria-hidden />
                 </button>
@@ -170,7 +174,7 @@ export function AttachmentField({
               <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted">
                 <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />
               </span>
-              <span className="min-w-0 truncate text-sm text-muted-foreground">Uploading {item.name}…</span>
+              <span className="min-w-0 truncate text-sm text-muted-foreground">{t("shell.attachments.uploading", { name: item.name })}</span>
             </li>
           ))}
         </ul>
@@ -196,7 +200,7 @@ export function AttachmentField({
           )}
         >
           <Paperclip className="size-4" aria-hidden />
-          {value.length ? "Attach another file" : "Attach a file — or drop it here"}
+          {value.length ? t("shell.attachments.attachAnother") : t("shell.attachments.attachOrDrop")}
         </button>
       )}
       <input
@@ -213,7 +217,7 @@ export function AttachmentField({
           void add(chosen);
         }}
       />
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {fieldHint && <p className="text-xs text-muted-foreground">{fieldHint}</p>}
     </div>
   );
 }

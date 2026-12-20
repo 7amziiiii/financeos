@@ -10,24 +10,25 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient, safeNext } from "@/lib/auth-client";
 import { AuthHeader, AuthNotice, authErrorMessage } from "../auth-form";
+import { useLocale } from "@/lib/locale-context";
 
 type Failure = { message: string; restart: boolean };
 
-function failureFor(error: { code?: string; message?: string; status?: number }, mode: "totp" | "backup"): Failure {
+function failureFor(error: { code?: string; message?: string; status?: number }, mode: "totp" | "backup", t: ReturnType<typeof useLocale>["t"]): Failure {
   switch (error.code) {
     case "INVALID_CODE":
-      return { message: "That code did not match. Codes change every 30 seconds; check the time on your phone is set automatically.", restart: false };
+      return { message: t("public.auth.invalidCode"), restart: false };
     case "INVALID_BACKUP_CODE":
-      return { message: "That backup code is not valid or was already used. Each one works once.", restart: false };
+      return { message: t("public.auth.invalidBackup"), restart: false };
     case "INVALID_TWO_FACTOR_COOKIE":
-      return { message: "This sign-in timed out. Sign in again to get a new chance.", restart: true };
+      return { message: t("public.auth.invalidCookie"), restart: true };
     case "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE":
-      return { message: "Too many wrong codes for this sign-in. Sign in again to try once more.", restart: true };
+      return { message: t("public.auth.tooManyCodes"), restart: true };
     case "ACCOUNT_TEMPORARILY_LOCKED":
-      return { message: "Too many failed attempts. Your account is locked for 15 minutes; try again after that.", restart: true };
+      return { message: t("public.auth.locked"), restart: true };
     default:
       return {
-        message: authErrorMessage(error, mode === "totp" ? "Could not check the code. Try again." : "Could not check the backup code. Try again."),
+        message: authErrorMessage(error, t(mode === "totp" ? "public.auth.errorCode" : "public.auth.errorBackup"), t),
         restart: false,
       };
   }
@@ -35,6 +36,7 @@ function failureFor(error: { code?: string; message?: string; status?: number },
 
 /** The second step of signing in: a code from the authenticator app, or a backup code. */
 export function TwoFactorForm() {
+  const { t } = useLocale();
   const id = useId();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
@@ -55,7 +57,7 @@ export function TwoFactorForm() {
         : await authClient.twoFactor.verifyBackupCode({ code: value, trustDevice });
     if (result.error) {
       setBusy(false);
-      setFailure(failureFor(result.error, mode));
+      setFailure(failureFor(result.error, mode, t));
       return;
     }
     // A full page load, so the app renders with the new session.
@@ -74,15 +76,15 @@ export function TwoFactorForm() {
         {mode === "totp" ? <ShieldCheck className="size-5" /> : <KeyRound className="size-5" />}
       </span>
       <AuthHeader
-        title="Two-step verification"
+        title={t("public.auth.twoFactor")}
         description={
           mode === "totp"
-            ? "Enter the 6-digit code from your authenticator app."
-            : "Enter one of the backup codes you saved when you turned on two-step verification. Each works once."
+            ? t("public.auth.totpDescription")
+            : t("public.auth.backupDescription")
         }
       />
       <div className="space-y-1">
-        <Label htmlFor={`${id}-code`}>{mode === "totp" ? "Code" : "Backup code"}</Label>
+        <Label htmlFor={`${id}-code`}>{mode === "totp" ? t("public.auth.code") : t("public.auth.backupCode")}</Label>
         {mode === "totp" ? (
           <Input
             id={`${id}-code`}
@@ -113,36 +115,36 @@ export function TwoFactorForm() {
       </div>
       <label className="flex items-center gap-2 text-sm">
         <Checkbox checked={trustDevice} onCheckedChange={(checked) => setTrustDevice(checked === true)} />
-        Trust this device for 30 days
+        {t("public.auth.trustDevice")}
       </label>
       {failure && (
         <AuthNotice tone="error">
           <p>{failure.message}</p>
           {failure.restart && (
             <Link href={`/sign-in?next=${encodeURIComponent(next)}`} className="font-medium underline underline-offset-4">
-              Sign in again
+              {t("public.auth.signInAgain")}
             </Link>
           )}
         </AuthNotice>
       )}
       <Button type="submit" className="w-full" loading={busy}>
-        Verify
+        {t("public.auth.verify")}
       </Button>
       <div className="flex items-center justify-between gap-2 text-sm">
         <button type="button" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={switchMode}>
-          {mode === "totp" ? "Use a backup code" : "Use the authenticator app"}
+          {mode === "totp" ? t("public.auth.useBackup") : t("public.auth.useAuthenticator")}
         </button>
         <Link
           href={next === "/" ? "/sign-in" : `/sign-in?next=${encodeURIComponent(next)}`}
           className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
-          Cancel
+          {t("public.auth.cancel")}
         </Link>
       </div>
       <p className="text-xs text-muted-foreground">
-        Lost your phone and your backup codes?{" "}
+        {t("public.auth.lostCodes")}{" "}
         <Link href="/contact" className="text-foreground underline-offset-4 hover:underline">
-          Contact support
+          {t("public.auth.contactSupport")}
         </Link>
         .
       </p>

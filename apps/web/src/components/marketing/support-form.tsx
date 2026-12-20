@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { clientApi, errorMessage } from "@/lib/api/client";
+import { clientApi } from "@/lib/api/client";
+import { useLocale } from "@/lib/locale-context";
 
 /**
  * Writes to the people running the service. Used on the public contact page
@@ -14,6 +15,7 @@ import { clientApi, errorMessage } from "@/lib/api/client";
  */
 export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { defaultName?: string; defaultEmail?: string; onSent?: () => void }) {
   const id = useId();
+  const { t } = useLocale();
   const [name, setName] = useState(defaultName);
   const [email, setEmail] = useState(defaultEmail);
   const [subject, setSubject] = useState("");
@@ -27,7 +29,7 @@ export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { d
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (message.trim().length < 10) return setError("Tell us a little more (at least 10 characters).");
+    if (message.trim().length < 10) return setError(t("public.support.more"));
     setBusy(true);
     try {
       const result = await clientApi<{ reference: string }>("/support", {
@@ -44,7 +46,7 @@ export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { d
       setSent(result.reference);
       onSent?.();
     } catch (err) {
-      setError(errorMessage(err));
+      setError(t("public.support.sendError"));
     } finally {
       setBusy(false);
     }
@@ -54,9 +56,9 @@ export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { d
     return (
       <div className="flex flex-col items-center gap-3 py-8 text-center" role="status">
         <CheckCircle2 className="size-10 text-emerald-600" aria-hidden />
-        <p className="font-semibold">Message sent</p>
+        <p className="font-semibold">{t("public.support.sent")}</p>
         <p className="max-w-sm text-sm text-muted-foreground">
-          We'll reply to {email}, usually within one working day. Your reference is <span className="font-mono">{sent}</span>.
+          {t("public.support.reply", { email, reference: sent })}
         </p>
       </div>
     );
@@ -66,16 +68,16 @@ export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { d
     <form onSubmit={submit} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor={`${id}-name`}>Name</Label>
+          <Label htmlFor={`${id}-name`}>{t("public.support.name")}</Label>
           <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={120} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={`${id}-email`}>Email</Label>
+          <Label htmlFor={`${id}-email`}>{t("public.support.email")}</Label>
           <Input id={`${id}-email`} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" maxLength={254} />
         </div>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor={`${id}-subject`}>Subject</Label>
+        <Label htmlFor={`${id}-subject`}>{t("public.support.subject")}</Label>
         <Input
           id={`${id}-subject`}
           required
@@ -83,11 +85,11 @@ export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { d
           maxLength={160}
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
-          placeholder="What's it about?"
+          placeholder={t("public.support.subjectPlaceholder")}
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor={`${id}-message`}>Message</Label>
+        <Label htmlFor={`${id}-message`}>{t("public.support.message")}</Label>
         <Textarea
           id={`${id}-message`}
           required
@@ -95,11 +97,11 @@ export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { d
           maxLength={5000}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="What happened, what you expected, and anything that helps us reproduce it."
+          placeholder={t("public.support.messagePlaceholder")}
         />
       </div>
       <div className="absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden>
-        <label htmlFor={`${id}-website`}>Website</label>
+        <label htmlFor={`${id}-website`}>{t("public.support.website")}</label>
         <input id={`${id}-website`} tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
       {error && (
@@ -108,7 +110,7 @@ export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { d
         </p>
       )}
       <Button type="submit" loading={busy}>
-        <Send aria-hidden /> Send message
+        <Send aria-hidden /> {t("public.support.send")}
       </Button>
     </form>
   );

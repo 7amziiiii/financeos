@@ -12,9 +12,11 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { GoalStatus, GoalView, Priority } from "@/lib/api/types/planning";
+import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache, useApi } from "@/lib/use-api";
+import { useLocale } from "@/lib/locale-context";
 import { accountOptions, Field, FormError, fromOption, NONE, OptionSelect, useCatalog } from "./shared";
 
 export const GOAL_KIND_LABELS: Record<GoalKind, string> = {
@@ -31,6 +33,13 @@ export const GOAL_KIND_LABELS: Record<GoalKind, string> = {
 
 export const PRIORITY_LABELS: Record<Priority, string> = { high: "High", medium: "Medium", low: "Low" };
 const STATUS_LABELS: Record<GoalStatus, string> = { active: "Active", paused: "Paused", achieved: "Achieved", archived: "Archived" };
+export const GOAL_KIND_MESSAGE_KEYS: Record<GoalKind, MessageKey> = {
+  savings: "planning.goalForm.savings", emergency_fund: "planning.goalForm.emergencyFund", asset_purchase: "planning.goalForm.assetPurchase",
+  business_capital: "planning.goalForm.businessCapital", travel: "planning.goalForm.travel", investment: "planning.goalForm.investment",
+  education: "planning.goalForm.education", dream_asset: "planning.goalForm.dreamAsset", custom: "planning.goalForm.other",
+};
+const PRIORITY_MESSAGE_KEYS: Record<Priority, MessageKey> = { high: "planning.goalForm.high", medium: "planning.goalForm.medium", low: "planning.goalForm.low" };
+const STATUS_MESSAGE_KEYS: Record<GoalStatus, MessageKey> = { active: "planning.goalForm.active", paused: "planning.goalForm.paused", achieved: "planning.goalForm.achieved", archived: "planning.goalForm.archived" };
 
 type Props = {
   open: boolean;
@@ -43,6 +52,7 @@ type Props = {
 /** Goals, dream assets (a price to reach) and savings plans (a monthly amount). */
 export function GoalFormDialog({ open, onOpenChange, goal, defaultKind = "savings", onSaved }: Props) {
   const id = useId();
+  const { t } = useLocale();
   const router = useRouter();
   const { workspace, isBusiness } = useApp();
   const { accounts } = useCatalog({ projects: isBusiness });
@@ -97,14 +107,14 @@ export function GoalFormDialog({ open, onOpenChange, goal, defaultKind = "saving
     event.preventDefault();
     setError(null);
     const targetAmount = parseMoneyInput(target, currency);
-    if (!targetAmount) return setError(dream ? "Enter the price of what you want" : "Enter the target amount");
+    if (!targetAmount) return setError(dream ? t("planning.goalForm.priceRequired") : t("planning.goalForm.targetRequired"));
     // An edit waits until the saved picture has loaded.
     const pictureKnown = !goal?.imageFileId || pictureTouched || Boolean(savedPicture.data || savedPicture.error);
-    if (pictureKnown && !picture.length) return setError("Add a picture. If it is still uploading, wait for it to finish.");
+    if (pictureKnown && !picture.length) return setError(t("planning.goalForm.pictureRequired"));
     const plan = monthlyPlan ? parseMoneyInput(monthlyPlan, currency) : null;
-    if (monthlyPlan && plan === null) return setError("Enter the monthly amount as a number");
+    if (monthlyPlan && plan === null) return setError(t("planning.goalForm.monthlyAmountInvalid"));
     const start = starting ? parseMoneyInput(starting, currency) : 0;
-    if (start === null) return setError("Enter what you have already saved as a number");
+    if (start === null) return setError(t("planning.goalForm.startingInvalid"));
     const body = {
       kind,
       name: name.trim() || GOAL_KIND_LABELS[kind],
@@ -124,8 +134,8 @@ export function GoalFormDialog({ open, onOpenChange, goal, defaultKind = "saving
       const saved = goal
         ? await clientApi<GoalView>(`/goals/${goal.id}`, { method: "PATCH", body })
         : await clientApi<GoalView>("/goals", { method: "POST", body });
-      toast.success(goal ? "Goal updated" : `${saved.name} added`);
-      if (!goal && saved.status === "achieved") toast.success("Already reached — congratulations!");
+      toast.success(goal ? t("planning.goalForm.updated") : t("planning.goalForm.added", { name: saved.name }));
+      if (!goal && saved.status === "achieved") toast.success(t("planning.goalForm.alreadyReached"));
       invalidateApiCache("/goals");
       setPicture([]);
       onOpenChange(false);
@@ -143,62 +153,62 @@ export function GoalFormDialog({ open, onOpenChange, goal, defaultKind = "saving
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{goal ? `Edit ${goal.name}` : dream ? "Add a dream asset" : "Set a goal"}</DialogTitle>
+            <DialogTitle>{goal ? t("planning.goalForm.edit", { name: goal.name }) : dream ? t("planning.goalForm.addDream") : t("planning.goalForm.setGoal")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-4">
             <div className="flex flex-wrap gap-1.5">
               {GOAL_KINDS.map((k) => (
                 <Button key={k} type="button" size="xs" variant={kind === k ? "default" : "outline"} onClick={() => setKind(k)}>
-                  {GOAL_KIND_LABELS[k]}
+                  {t(GOAL_KIND_MESSAGE_KEYS[k])}
                 </Button>
               ))}
             </div>
-            <Field label={dream ? "What is it?" : "Name"} htmlFor={`${id}-name`}>
+            <Field label={dream ? t("planning.goalForm.what") : t("planning.goalForm.name")} htmlFor={`${id}-name`}>
               <Input
                 id={`${id}-name`}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={dream ? "A car, a MacBook, a flat…" : "Emergency fund, Hajj, Bali trip…"}
+                placeholder={dream ? t("planning.goalForm.dreamPlaceholder") : t("planning.goalForm.goalPlaceholder")}
               />
             </Field>
             <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
-              <Field label={dream ? "Price" : "Target amount"} htmlFor={`${id}-target`}>
+              <Field label={dream ? t("planning.goalForm.price") : t("planning.goalForm.targetAmount")} htmlFor={`${id}-target`}>
                 <Input id={`${id}-target`} inputMode="decimal" required value={target} onChange={(e) => setTarget(e.target.value)} className="tabular-nums" />
               </Field>
-              <Field label="Currency" htmlFor={`${id}-currency`}>
+              <Field label={t("planning.goalForm.currency")} htmlFor={`${id}-currency`}>
                 <OptionSelect
                   id={`${id}-currency`}
                   value={currency}
                   onChange={setCurrency}
                   options={[...new Set([currency, ...COMMON_CURRENCIES])].map((code) => ({ value: code, label: code }))}
-                  placeholder="Currency"
+                  placeholder={t("planning.goalForm.currency")}
                 />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Target date" htmlFor={`${id}-date`} hint="Optional.">
+              <Field label={t("planning.goalForm.targetDate")} htmlFor={`${id}-date`} hint={t("planning.goalForm.optional")}>
                 <Input id={`${id}-date`} type="date" min={today(workspace.timezone)} value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
               </Field>
-              <Field label="Priority" htmlFor={`${id}-priority`}>
+              <Field label={t("planning.goalForm.priority")} htmlFor={`${id}-priority`}>
                 <OptionSelect
                   id={`${id}-priority`}
                   value={priority}
                   onChange={(v) => setPriority(v as Priority)}
-                  options={Object.entries(PRIORITY_LABELS).map(([value, label]) => ({ value, label }))}
-                  placeholder="Priority"
+                  options={(["high", "medium", "low"] as const).map((value) => ({ value, label: t(PRIORITY_MESSAGE_KEYS[value]) }))}
+                  placeholder={t("planning.goalForm.priority")}
                 />
               </Field>
-              <Field label="Saving each month" htmlFor={`${id}-plan`} hint="Makes it a savings plan.">
+              <Field label={t("planning.goalForm.savingEachMonth")} htmlFor={`${id}-plan`} hint={t("planning.goalForm.savingsPlanHint")}>
                 <Input
                   id={`${id}-plan`}
                   inputMode="decimal"
                   value={monthlyPlan}
                   onChange={(e) => setMonthlyPlan(e.target.value)}
-                  placeholder="Optional"
+                  placeholder={t("planning.goalForm.optional")}
                   className="tabular-nums"
                 />
               </Field>
-              <Field label="Already saved" htmlFor={`${id}-starting`}>
+              <Field label={t("planning.goalForm.alreadySaved")} htmlFor={`${id}-starting`}>
                 <Input
                   id={`${id}-starting`}
                   inputMode="decimal"
@@ -211,36 +221,36 @@ export function GoalFormDialog({ open, onOpenChange, goal, defaultKind = "saving
               </Field>
             </div>
             <Field
-              label="Track an account's balance"
+              label={t("planning.goalForm.accountBalance")}
               htmlFor={`${id}-account`}
-              hint="Progress follows that account (e.g. a savings account or DPS) instead of contributions you log."
+              hint={t("planning.goalForm.accountBalanceHint")}
             >
               <OptionSelect
                 id={`${id}-account`}
                 value={linkedAccountId ?? NONE}
                 onChange={(v) => setLinkedAccountId(fromOption(v))}
-                options={accountOptions(accounts, "No — I'll log contributions")}
-                placeholder="No account"
+                options={accountOptions(accounts, t("planning.goalForm.noAccountLog"))}
+                placeholder={t("planning.goalForm.noAccount")}
               />
             </Field>
             {goal && (
-              <Field label="Status" htmlFor={`${id}-status`}>
+              <Field label={t("planning.goalForm.status")} htmlFor={`${id}-status`}>
                 <OptionSelect
                   id={`${id}-status`}
                   value={status}
                   onChange={(v) => setStatus(v as GoalStatus)}
-                  options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
-                  placeholder="Status"
+                  options={(["active", "paused", "achieved", "archived"] as const).map((value) => ({ value, label: t(STATUS_MESSAGE_KEYS[value]) }))}
+                  placeholder={t("planning.goalForm.status")}
                 />
               </Field>
             )}
-            <Field label="Notes" htmlFor={`${id}-notes`}>
+            <Field label={t("planning.goalForm.notes")} htmlFor={`${id}-notes`}>
               <Textarea
                 id={`${id}-notes`}
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder={dream ? "Model, where to buy, why it matters…" : "Optional"}
+                placeholder={dream ? t("planning.goalForm.dreamNotesPlaceholder") : t("planning.goalForm.optional")}
               />
             </Field>
             <AttachmentField
@@ -252,18 +262,18 @@ export function GoalFormDialog({ open, onOpenChange, goal, defaultKind = "saving
               max={1}
               kind="other"
               imagesOnly
-              label="Picture (required)"
-              hint={dream ? "A photo of what you're saving for keeps it in sight." : null}
+              label={t("planning.goalForm.picture")}
+              hint={dream ? t("planning.goalForm.dreamPhotoHint") : null}
               disabled={Boolean(goal?.imageFileId && !savedPicture.data && !savedPicture.error && !pictureTouched)}
             />
             <FormError message={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => close(false)}>
-              Cancel
+              {t("planning.goalForm.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {goal ? "Save" : dream ? "Add dream asset" : "Add goal"}
+              {goal ? t("planning.goalForm.save") : dream ? t("planning.goalForm.addDream") : t("planning.goalForm.addGoal")}
             </Button>
           </DialogFooter>
         </form>
@@ -275,6 +285,7 @@ export function GoalFormDialog({ open, onOpenChange, goal, defaultKind = "saving
 /** Add money to a goal or take some out, optionally moving it between accounts. */
 export function ContributionDialog({ goal, mode, onClose }: { goal: GoalView | null; mode: "add" | "withdraw"; onClose: () => void }) {
   const id = useId();
+  const { t } = useLocale();
   const router = useRouter();
   const { money, workspace, isBusiness } = useApp();
   const { accounts } = useCatalog({ projects: isBusiness });
@@ -305,8 +316,8 @@ export function ContributionDialog({ goal, mode, onClose }: { goal: GoalView | n
     if (!goal) return;
     setError(null);
     const minor = parseMoneyInput(amount, goal.currency);
-    if (!minor) return setError("Enter an amount");
-    if (transfer && (!fromAccountId || !toAccountId)) return setError("Choose both accounts for the transfer");
+    if (!minor) return setError(t("planning.goalForm.enterAmount"));
+    if (transfer && (!fromAccountId || !toAccountId)) return setError(t("planning.goalForm.chooseBothAccounts"));
     setSaving(true);
     try {
       const result = await clientApi<{ achieved: boolean }>(`/goals/${goal.id}/contributions`, {
@@ -318,8 +329,8 @@ export function ContributionDialog({ goal, mode, onClose }: { goal: GoalView | n
           transfer: transfer ? { fromAccountId, toAccountId } : null,
         },
       });
-      toast.success(kind === "add" ? `${money(minor, goal.currency)} added to ${goal.name}` : `${money(minor, goal.currency)} taken from ${goal.name}`);
-      if (result.achieved) toast.success(`${goal.name} reached — well done!`);
+      toast.success(kind === "add" ? t("planning.goalForm.addedTo", { amount: money(minor, goal.currency), name: goal.name }) : t("planning.goalForm.takenFrom", { amount: money(minor, goal.currency), name: goal.name }));
+      if (result.achieved) toast.success(t("planning.goalForm.reached", { name: goal.name }));
       invalidateApiCache("/goals");
       onClose();
       router.refresh();
@@ -330,16 +341,16 @@ export function ContributionDialog({ goal, mode, onClose }: { goal: GoalView | n
     }
   };
 
-  const options = accountOptions(accounts, "Choose an account");
+  const options = accountOptions(accounts, t("planning.shared.chooseAccount"));
   return (
     <Dialog open={goal !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{goal ? `${kind === "add" ? "Add to" : "Withdraw from"} ${goal.name}` : "Contribution"}</DialogTitle>
+            <DialogTitle>{goal ? (kind === "add" ? t("planning.goalForm.addTo", { name: goal.name }) : t("planning.goalForm.withdrawFrom", { name: goal.name })) : t("planning.goalForm.contribution")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-4">
-            <div className="flex items-center gap-1 rounded-lg bg-muted/50 p-1" role="radiogroup" aria-label="Direction">
+            <div className="flex items-center gap-1 rounded-lg bg-muted/50 p-1" role="radiogroup" aria-label={t("planning.commitmentForm.direction")}>
               {(["add", "withdraw"] as const).map((value) => (
                 <button
                   key={value}
@@ -351,66 +362,66 @@ export function ContributionDialog({ goal, mode, onClose }: { goal: GoalView | n
                     kind === value ? "bg-background font-medium shadow-xs" : "text-muted-foreground",
                   )}
                 >
-                  {value === "add" ? "Add money" : "Withdraw"}
+                  {value === "add" ? t("planning.goalForm.addMoney") : t("planning.goalForm.withdraw")}
                 </button>
               ))}
             </div>
             {goal && (
               <p className="text-sm text-muted-foreground">
-                {money(goal.current, goal.currency)} of {money(goal.targetAmount, goal.currency)} saved
-                {goal.currentSource === "account" && goal.linkedAccountName ? ` (the balance of ${goal.linkedAccountName})` : ""}.
+                {t("planning.goalForm.savedOf", { current: money(goal.current, goal.currency), target: money(goal.targetAmount, goal.currency) })}
+                {goal.currentSource === "account" && goal.linkedAccountName ? t("planning.goalForm.accountBalanceNote", { account: goal.linkedAccountName }) : ""}.
               </p>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <Field label={`Amount (${goal?.currency ?? ""})`} htmlFor={`${id}-amount`}>
+              <Field label={`${t("planning.goalForm.amount")} (${goal?.currency ?? ""})`} htmlFor={`${id}-amount`}>
                 <Input id={`${id}-amount`} inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} className="tabular-nums" />
               </Field>
-              <Field label="Date" htmlFor={`${id}-date`}>
+              <Field label={t("planning.goalForm.date")} htmlFor={`${id}-date`}>
                 <Input id={`${id}-date`} type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
               </Field>
             </div>
             <div className="space-y-3 rounded-lg border border-border p-3">
               <label className="flex items-center justify-between gap-3 text-sm">
                 <span>
-                  Also move the money between accounts
-                  <span className="block text-xs text-muted-foreground">Records a transfer, e.g. from bKash to your savings account.</span>
+                  {t("planning.goalForm.transferToggle")}
+                  <span className="block text-xs text-muted-foreground">{t("planning.goalForm.transferHelp")}</span>
                 </span>
                 <Switch checked={transfer} onCheckedChange={setTransfer} />
               </label>
               {transfer && (
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="From" htmlFor={`${id}-from`}>
+                  <Field label={t("planning.goalForm.from")} htmlFor={`${id}-from`}>
                     <OptionSelect
                       id={`${id}-from`}
                       value={fromAccountId ?? NONE}
                       onChange={(v) => setFromAccountId(fromOption(v))}
                       options={options}
-                      placeholder="Account"
+                      placeholder={t("planning.goalForm.account")}
                     />
                   </Field>
-                  <Field label="To" htmlFor={`${id}-to`}>
+                  <Field label={t("planning.goalForm.to")} htmlFor={`${id}-to`}>
                     <OptionSelect
                       id={`${id}-to`}
                       value={toAccountId ?? NONE}
                       onChange={(v) => setToAccountId(fromOption(v))}
                       options={options}
-                      placeholder="Account"
+                      placeholder={t("planning.goalForm.account")}
                     />
                   </Field>
                 </div>
               )}
             </div>
-            <Field label="Note" htmlFor={`${id}-note`}>
-              <Input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
+            <Field label={t("planning.goalForm.note")} htmlFor={`${id}-note`}>
+              <Input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("planning.goalForm.optional")} />
             </Field>
             <FormError message={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              Cancel
+              {t("planning.goalForm.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {kind === "add" ? "Add money" : "Withdraw"}
+              {kind === "add" ? t("planning.goalForm.addMoney") : t("planning.goalForm.withdraw")}
             </Button>
           </DialogFooter>
         </form>

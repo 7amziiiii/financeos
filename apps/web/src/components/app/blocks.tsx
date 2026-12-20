@@ -59,6 +59,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 
 export type Tone = "default" | "good" | "warn" | "danger" | "info";
 
@@ -135,6 +136,7 @@ export function Section({
   children: ReactNode;
   className?: string;
 }) {
+  const { t } = useLocale();
   return (
     <section className={cn("flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4", className)}>
       <div className="flex items-start justify-between gap-2">
@@ -146,7 +148,7 @@ export function Section({
           {actions}
           {href && (
             <Link href={href} className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground">
-              {linkLabel}
+              {linkLabel === "View all" ? t("shell.overview.viewAll") : linkLabel}
               <ChevronRight className="size-3.5" />
             </Link>
           )}
@@ -384,9 +386,13 @@ const STATUS_VARIANT: Record<string, "success" | "warning" | "error" | "info" | 
 };
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
+  const { locale } = useLocale();
+  const statusLabels: Record<string, string> = {
+    posted: "منشور", draft: "مسودة", pending: "قيد الانتظار", void: "ملغى", active: "نشط", paid: "مدفوع", overdue: "متأخر", partially_paid: "مدفوع جزئياً", cancelled: "ملغي", failed: "فشل", succeeded: "ناجح", partial: "جزئي", running: "قيد التشغيل", connected: "متصل", error: "خطأ", needs_attention: "بحاجة إلى انتباه", disconnected: "غير متصل", syncing: "جارٍ المزامنة", trial: "تجريبي", renewal_due: "موعد التجديد", expired: "منتهي", paused: "متوقف مؤقتاً", scheduled: "مجدول",
+  };
   return (
     <Badge variant={STATUS_VARIANT[status] ?? "outline"} className="capitalize">
-      {label ?? status.replace(/_/g, " ")}
+      {label ?? (locale === "ar-PS" ? statusLabels[status] ?? status.replace(/_/g, " ") : status.replace(/_/g, " "))}
     </Badge>
   );
 }

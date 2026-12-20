@@ -24,6 +24,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 
 export function AppSidebar({ inboxCount }: { inboxCount: number }) {
   const { workspace, me } = useApp();
@@ -31,6 +32,11 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const groups = navFor(workspace.kind);
+  const { t } = useLocale();
+  const navLabel = (value: string) => {
+    const key: Record<string, string> = { Home: "home", Overview: "overview", "AI Inbox": "aiInbox", Insights: "insights", Money: "money", Transactions: "transactions", Accounts: "accounts", Planning: "planning", Business: "business", Grow: "grow", Wealth: "wealth", Goals: "goals" };
+    return key[value] ? t(`shell.nav.${key[value]}` as never) : value;
+  };
   const active = activeHref(pathname, groups);
 
   return (
@@ -46,7 +52,7 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
             className="flex h-8 w-full items-center gap-2 rounded-lg border border-sidebar-border bg-background/60 px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <Search className="size-3.5" />
-            <span className="flex-1 text-left">Search or ask…</span>
+            <span className="flex-1 text-left">{t("shell.nav.search")}</span>
             <Kbd>⌘K</Kbd>
           </button>
         </div>
@@ -58,7 +64,7 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
                   className="data-panel-open:[&_svg]:rotate-90"
                   render={<SidebarGroupLabel className="h-7 cursor-pointer justify-between px-0 text-sidebar-accent-foreground" />}
                 >
-                  <span>{group.title}</span>
+                  <span>{navLabel(group.title)}</span>
                   <ChevronRight className="h-3.5 w-3.5 text-sidebar-foreground/60 transition-transform duration-200" />
                 </CollapsibleTrigger>
               )}
@@ -71,7 +77,7 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
                       return (
                         <SidebarMenuItem key={`${group.id}:${item.href}`}>
                           <SidebarMenuButton
-                            tooltip={item.title}
+                            tooltip={navLabel(item.title)}
                             isActive={isActive}
                             className={cn(
                               "gap-2.5 ps-3 text-sm hover:bg-transparent hover:text-sidebar-accent-foreground active:bg-transparent [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-foreground/60 data-[active=true]:[&>svg]:text-sidebar-accent-foreground",
@@ -80,7 +86,7 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
                             render={<Link href={item.href} onClick={() => isMobile && setOpenMobile(false)} />}
                           >
                             <item.icon aria-hidden />
-                            <span>{item.title}</span>
+                            <span>{navLabel(item.title)}</span>
                             {badge !== null && (
                               <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-sm border border-sidebar-border/60 px-1 text-[11px] font-medium text-sidebar-foreground/80 tabular-nums">
                                 {badge > 99 ? "99+" : badge}
@@ -107,7 +113,7 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
                 render={<Link href="/admin" />}
               >
                 <Shield aria-hidden />
-                <span>Admin</span>
+                <span>{t("shell.nav.admin")}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}
@@ -118,7 +124,7 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
               render={<Link href="/settings" />}
             >
               <Settings aria-hidden />
-              <span>Settings</span>
+              <span>{t("shell.nav.settings")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
@@ -130,7 +136,7 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
               }}
             >
               <LifeBuoy aria-hidden />
-              <span>Help &amp; support</span>
+              <span>{t("shell.nav.helpSupport")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

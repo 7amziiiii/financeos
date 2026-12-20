@@ -31,14 +31,8 @@ import type { Account, CurrentWorkspace, Me, TransactionPage } from "@/lib/api/t
 import { cn } from "@/lib/cn";
 import { formatDay, timeAgo } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
+import { useLocale } from "@/lib/locale-context";
 import type { OverviewData } from "./types";
-
-function greeting(hour: number) {
-  if (hour < 5) return "Good night";
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
 
 export function OverviewView({
   me,
@@ -58,6 +52,7 @@ export function OverviewView({
   today: string;
 }) {
   const { money, locale, isBusiness, canWrite } = useApp();
+  const { t } = useLocale();
   const compact = (v: number) => formatMoney(v, workspace.baseCurrency, { locale, compact: true });
   const cash = overview?.cash.total ?? accounts.reduce((sum, a) => sum + Math.max(0, a.baseBalance ?? 0), 0);
   const income = overview?.month.income ?? monthTotals.income;
@@ -75,18 +70,18 @@ export function OverviewView({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">
-            {greeting(hour)}, {firstName}
+            {t(hour < 5 ? "shell.overview.goodNight" : hour < 12 ? "shell.overview.goodMorning" : hour < 17 ? "shell.overview.goodAfternoon" : "shell.overview.goodEvening")}, {firstName}
           </h1>
           <p className="text-sm text-muted-foreground">
             {formatDay(today, "long")} · {workspace.name}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" render={<Link href="/capture?mode=screenshot" />}>
-            <Camera className="size-3.5" /> Scan
+            <Button size="sm" variant="outline" render={<Link href="/capture?mode=screenshot" />}>
+            <Camera className="size-3.5" /> {t("shell.overview.scan")}
           </Button>
           <Button size="sm" onClick={() => openAddTransaction("expense")}>
-            <ArrowUpRight className="size-3.5" /> Add expense
+            <ArrowUpRight className="size-3.5" /> {t("shell.overview.addExpense")}
           </Button>
         </div>
       </div>
@@ -97,18 +92,17 @@ export function OverviewView({
             <Sparkles className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-medium">Start with one transaction</p>
+            <p className="font-medium">{t("shell.overview.startWithTransaction")}</p>
             <p className="text-sm text-muted-foreground">
-              Scan a bKash or bank screenshot, type “আজকে ৫০০ টাকার বাজার”, import a CSV statement, or connect{" "}
-              {isBusiness ? "Stripe or your own app" : "a bank feed"}.
+              {t("shell.overview.welcomeText", { source: t(isBusiness ? "shell.overview.businessSource" : "shell.overview.bankFeed") })}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" render={<Link href="/accounts" />} variant="outline">
-              <Wallet className="size-3.5" /> Add accounts
+              <Wallet className="size-3.5" /> {t("shell.overview.addAccounts")}
             </Button>
             <Button size="sm" render={<Link href="/integrations" />}>
-              <Plug className="size-3.5" /> Connect an app
+              <Plug className="size-3.5" /> {t("shell.overview.connectApp")}
             </Button>
           </div>
         </div>
@@ -117,43 +111,43 @@ export function OverviewView({
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard
           icon={Scale}
-          label="Net worth"
+          label={t("shell.overview.netWorth")}
           value={overview?.netWorth ? compact(overview.netWorth.value) : "—"}
           hint={
             overview?.netWorth ? (
               <span className="inline-flex items-center gap-1.5">
-                <Delta value={overview.netWorth.changePct} /> vs last month
-                {!overview.netWorth.complete && <CircleAlert className="size-3 text-amber-500" aria-label="Incomplete" />}
+                <Delta value={overview.netWorth.changePct} /> {t("shell.overview.vsLastMonth")}
+                {!overview.netWorth.complete && <CircleAlert className="size-3 text-amber-500" aria-label={t("shell.overview.incomplete")} />}
               </span>
             ) : (
-              "Add assets and debts to see it"
+              t("shell.overview.addAssetsDebts")
             )
           }
           href="/wealth/net-worth"
         />
-        <StatCard icon={Wallet} label="Cash position" value={compact(cash)} hint={`${accounts.length} accounts`} href="/accounts" tone="good" />
+        <StatCard icon={Wallet} label={t("shell.overview.cashPosition")} value={compact(cash)} hint={t("shell.overview.accountsCount", { count: accounts.length })} href="/accounts" tone="good" />
         <StatCard
           icon={ArrowDownLeft}
-          label={isBusiness ? "Revenue this month" : "Income this month"}
+          label={t(isBusiness ? "shell.overview.revenueMonth" : "shell.overview.incomeMonth")}
           value={compact(income)}
           hint={<Delta value={overview?.month.incomeChangePct} />}
           href={monthHref("income")}
         />
         <StatCard
           icon={ArrowUpRight}
-          label="Spent this month"
+          label={t("shell.overview.spentMonth")}
           value={compact(expenses)}
           hint={<Delta value={overview?.month.expenseChangePct} goodWhen="down" />}
           href={monthHref("expense")}
         />
         <StatCard
           icon={TrendingUp}
-          label="Net cash flow"
+          label={t("shell.overview.netCashFlow")}
           value={formatMoney(net, workspace.baseCurrency, { locale, compact: true, signed: true })}
           hint={
             overview?.month.savingsRate !== null && overview?.month.savingsRate !== undefined
-              ? `${overview.month.savingsRate}% ${isBusiness ? "margin" : "saved"}`
-              : "This month"
+              ? `${overview.month.savingsRate}% ${t(isBusiness ? "shell.overview.margin" : "shell.overview.saved")}`
+              : t("shell.overview.thisMonth")
           }
           tone={net < 0 ? "danger" : "default"}
           href="/reports?tab=cash-flow"
@@ -161,18 +155,18 @@ export function OverviewView({
         {isBusiness ? (
           <StatCard
             icon={Flame}
-            label="Monthly burn"
+            label={t("shell.overview.monthlyBurn")}
             value={overview?.business ? compact(overview.business.burn) : "—"}
-            hint="Average of 3 months"
+            hint={t("shell.overview.averageThreeMonths")}
             href="/business/projects"
             tone="warn"
           />
         ) : (
           <StatCard
             icon={HandCoins}
-            label="Owed to you"
+            label={t("shell.overview.owedToYou")}
             value={overview ? compact(overview.receivables.outstanding) : "—"}
-            hint={overview?.receivables.overdue ? `${compact(overview.receivables.overdue)} overdue` : "Receivables"}
+            hint={overview?.receivables.overdue ? `${compact(overview.receivables.overdue)} ${t("shell.overview.overdue")}` : t("shell.nav.receivables")}
             href="/wealth/receivables"
             tone={overview?.receivables.overdue ? "warn" : "default"}
           />
@@ -183,50 +177,50 @@ export function OverviewView({
         <div className="flex flex-wrap gap-2">
           {attention.drafts > 0 && (
             <Pill icon={Inbox} href="/ai/inbox" tone="warn">
-              {attention.drafts} {attention.drafts === 1 ? "transaction needs" : "transactions need"} review
+              {t("shell.overview.reviewDrafts", { count: attention.drafts })}
             </Pill>
           )}
           {attention.duplicates > 0 && (
             <Pill icon={AlertTriangle} href="/ai/inbox?kind=duplicate" tone="danger">
-              {attention.duplicates} possible {attention.duplicates === 1 ? "duplicate" : "duplicates"}
+              {t("shell.overview.possibleDuplicates", { count: attention.duplicates })}
             </Pill>
           )}
           {attention.uncategorized > 0 && (
             <Pill icon={Tags} href="/transactions?categoryId=none&period=last_90_days" tone="info">
-              {attention.uncategorized} uncategorized
+              {t("shell.overview.uncategorized", { count: attention.uncategorized })}
             </Pill>
           )}
           {attention.overdueCommitments > 0 && (
             <Pill icon={Repeat} href="/commitments" tone="danger">
-              {attention.overdueCommitments} payment{attention.overdueCommitments === 1 ? "" : "s"} not recorded
+              {t("shell.overview.paymentsNotRecorded", { count: attention.overdueCommitments })}
             </Pill>
           )}
           {attention.overdueReceivables > 0 && (
             <Pill icon={HandCoins} href="/wealth/receivables?status=overdue" tone="warn">
-              {attention.overdueReceivables} overdue receivable{attention.overdueReceivables === 1 ? "" : "s"}
+              {t("shell.overview.overdueReceivables", { count: attention.overdueReceivables })}
             </Pill>
           )}
           {overview?.integrations.failing ? (
             <Pill icon={Plug} href="/integrations" tone="danger">
-              {overview.integrations.failing} integration{overview.integrations.failing === 1 ? "" : "s"} failing
+              {t("shell.overview.integrationsFailing", { count: overview.integrations.failing })}
             </Pill>
           ) : null}
           {overview?.forecast?.belowThreshold && (
             <Pill icon={AlertTriangle} href="/ai/forecasts" tone="danger">
-              Cash may dip to {compact(overview.forecast.lowest.balance)} on {formatDay(overview.forecast.lowest.date, "short")}
+              {t("shell.overview.cashMayDip", { amount: compact(overview.forecast.lowest.balance), date: formatDay(overview.forecast.lowest.date, "short") })}
             </Pill>
           )}
         </div>
       )}
 
       <div className="columns-1 gap-4 lg:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
-        <Section title={isBusiness ? "Revenue and costs" : "Income and spending"} hint="Last 12 months" href="/reports">
+        <Section title={t(isBusiness ? "shell.overview.revenueCosts" : "shell.overview.incomeSpending")} hint={t("shell.overview.last12Months")} href="/reports">
           {overview?.series.length ? (
             <BarsChart
               data={overview.series.map((m) => ({ label: m.month, income: m.income, expenses: m.expenses }))}
               series={[
-                { key: "income", label: isBusiness ? "Revenue" : "Income", color: SERIES.primary },
-                { key: "expenses", label: isBusiness ? "Costs" : "Spending", color: SERIES.secondary },
+                { key: "income", label: t(isBusiness ? "shell.overview.revenue" : "shell.overview.income"), color: SERIES.primary },
+                { key: "expenses", label: t(isBusiness ? "shell.overview.costs" : "shell.overview.spending"), color: SERIES.secondary },
               ]}
               format={(v) => money(v)}
               axisFormat={compact}
@@ -235,11 +229,11 @@ export function OverviewView({
               height={200}
             />
           ) : (
-            <EmptyNote>Monthly totals appear once transactions are recorded.</EmptyNote>
+            <EmptyNote>{t("shell.overview.monthlyTotals")}</EmptyNote>
           )}
         </Section>
 
-        <Section title="Where the money went" hint="This month, by category" href={monthHref("expense")}>
+        <Section title={t("shell.overview.moneyWent")} hint={t("shell.overview.byCategory")} href={monthHref("expense")}>
           {overview?.topCategories.length ? (
             <ul className="space-y-1">
               {overview.topCategories.map((category) => (
@@ -266,16 +260,16 @@ export function OverviewView({
             <EmptyNote
               action={
                 <Button size="xs" variant="outline" onClick={() => openAddTransaction("expense")}>
-                  Add an expense
+                  {t("shell.overview.addAnExpense")}
                 </Button>
               }
             >
-              No spending recorded this month.
+              {t("shell.overview.noSpending")}
             </EmptyNote>
           )}
         </Section>
 
-        <Section title="Upcoming commitments" hint="Next 14 days" href="/commitments">
+        <Section title={t("shell.overview.upcomingCommitments")} hint={t("shell.overview.next14Days")} href="/commitments">
           {overview?.upcoming.length ? (
             <ul className="divide-y divide-border">
               {overview.upcoming.map((item) => (
@@ -285,7 +279,7 @@ export function OverviewView({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{item.name}</span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {item.overdue ? "Not recorded yet" : relativeDays(item.date, today)} · {item.autoPay ? "Auto-pay" : "Manual"}
+                        {item.overdue ? t("shell.overview.notRecorded") : relativeDays(item.date, today)} · {item.autoPay ? t("shell.overview.autoPay") : t("shell.overview.manual")}
                       </span>
                     </span>
                     <span
@@ -305,17 +299,17 @@ export function OverviewView({
             <EmptyNote
               action={
                 <Button size="xs" variant="outline" render={<Link href="/subscriptions?new=1" />}>
-                  Track a subscription
+                  {t("shell.overview.trackSubscription")}
                 </Button>
               }
             >
-              Rent, subscriptions, loan installments and salary will show up here before they are due.
+              {t("shell.overview.upcomingHint")}
             </EmptyNote>
           )}
         </Section>
 
         {isBusiness && (
-          <Section title="Project performance" hint="This month · revenue vs cost" href="/business/projects">
+          <Section title={t("shell.overview.projectPerformance")} hint={t("shell.overview.monthRevenueCost")} href="/business/projects">
             {overview?.business?.projects.length ? (
               <ul className="divide-y divide-border">
                 {overview.business.projects.map((project) => (
@@ -325,8 +319,8 @@ export function OverviewView({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{project.name}</span>
                         <span className="block text-xs text-muted-foreground tabular-nums">
-                          {money(project.revenue)} in · {money(project.cost)} out
-                          {project.budgetUsed !== null ? ` · ${project.budgetUsed}% of budget` : ""}
+                          {money(project.revenue)} {t("shell.overview.revenueIn")} · {money(project.cost)} {t("shell.overview.costOut")}
+                          {project.budgetUsed !== null ? ` · ${t("shell.overview.budgetPct", { percent: project.budgetUsed })}` : ""}
                         </span>
                       </span>
                       <span className={cn("shrink-0 text-sm font-medium tabular-nums", project.net >= 0 ? "text-money-in" : "text-red-600 dark:text-red-400")}>
@@ -337,12 +331,12 @@ export function OverviewView({
                 ))}
               </ul>
             ) : (
-              <EmptyNote>Assign transactions to projects to see what each one earns and costs.</EmptyNote>
+              <EmptyNote>{t("shell.overview.assignTransactions")}</EmptyNote>
             )}
           </Section>
         )}
 
-        <Section title="Accounts" hint="Current balances" href="/accounts">
+        <Section title={t("shell.nav.accounts")} hint={t("shell.overview.currentBalances")} href="/accounts">
           {accounts.length ? (
             <ul className="divide-y divide-border">
               {accounts.slice(0, 8).map((account) => (
@@ -363,33 +357,33 @@ export function OverviewView({
             <EmptyNote
               action={
                 <Button size="xs" variant="outline" render={<Link href="/accounts" />}>
-                  Add an account
+                  {t("shell.overview.addAccount")}
                 </Button>
               }
             >
-              No accounts yet.
+              {t("shell.overview.noAccounts")}
             </EmptyNote>
           )}
         </Section>
 
-        <Section title="Receivables and payables" href="/wealth/receivables">
+        <Section title={t("shell.overview.receivablesPayables")} href="/wealth/receivables">
           <div className="grid grid-cols-2 gap-3">
             <Link href="/wealth/receivables" className="rounded-lg border border-border p-3 hover:bg-accent/40">
-              <p className="text-xs text-muted-foreground">Owed to you</p>
+              <p className="text-xs text-muted-foreground">{t("shell.overview.owedToYou")}</p>
               <p className="text-lg font-semibold tabular-nums">{overview ? money(overview.receivables.outstanding) : "—"}</p>
               <p className="text-xs text-muted-foreground">
-                {overview?.receivables.overdue ? `${money(overview.receivables.overdue)} overdue` : `${overview?.receivables.count ?? 0} open`}
+                {overview?.receivables.overdue ? `${money(overview.receivables.overdue)} ${t("shell.overview.overdue")}` : `${overview?.receivables.count ?? 0} مفتوح`}
               </p>
             </Link>
             <Link href="/wealth/liabilities?view=payables" className="rounded-lg border border-border p-3 hover:bg-accent/40">
-              <p className="text-xs text-muted-foreground">You owe</p>
+              <p className="text-xs text-muted-foreground">{t("shell.overview.owedByYou")}</p>
               <p className="text-lg font-semibold tabular-nums">{overview ? money(overview.payables.outstanding) : "—"}</p>
-              <p className="text-xs text-muted-foreground">{overview?.payables.count ?? 0} open</p>
+              <p className="text-xs text-muted-foreground">{overview?.payables.count ?? 0} مفتوح</p>
             </Link>
           </div>
         </Section>
 
-        <Section title="Goals" href="/goals">
+        <Section title={t("shell.overview.goals")} href="/goals">
           {overview?.goals.length ? (
             <ul className="space-y-3">
               {overview.goals.map((goal) => (
@@ -413,16 +407,16 @@ export function OverviewView({
             <EmptyNote
               action={
                 <Button size="xs" variant="outline" render={<Link href="/goals?new=1" />}>
-                  Set a goal
+                  {t("shell.overview.setGoal")}
                 </Button>
               }
             >
-              {isBusiness ? "A cash reserve, new equipment, a hire — progress shows here." : "An emergency fund, a car, a trip — progress shows here."}
+              {t(isBusiness ? "shell.overview.businessGoalHint" : "shell.overview.personalGoalHint")}
             </EmptyNote>
           )}
         </Section>
 
-        <Section title="AI insights" hint="From your own numbers" href="/ai/insights">
+        <Section title={t("shell.overview.aiInsights")} hint={t("shell.overview.fromYourNumbers")} href="/ai/insights">
           {overview?.insights.length ? (
             <ul className="space-y-2">
               {overview.insights.map((insight) => (
@@ -438,7 +432,7 @@ export function OverviewView({
                     {insight.body && <p className="text-xs text-muted-foreground">{insight.body}</p>}
                     {insight.href && (
                       <Link href={insight.href} className="text-xs text-foreground underline-offset-4 hover:underline">
-                        View transactions
+                        {t("shell.overview.viewTransactions")}
                       </Link>
                     )}
                   </div>
@@ -446,11 +440,11 @@ export function OverviewView({
               ))}
             </ul>
           ) : (
-            <EmptyNote>Unusual spending, recurring charges and price changes will be flagged here, with the transactions behind them.</EmptyNote>
+            <EmptyNote>{t("shell.overview.insightEmpty")}</EmptyNote>
           )}
         </Section>
 
-        <Section title="Recent activity" href="/transactions">
+        <Section title={t("shell.overview.recentActivity")} href="/transactions">
           {recent.items.length ? (
             <ul className="divide-y divide-border">
               {recent.items.map((tx) => {
@@ -464,7 +458,7 @@ export function OverviewView({
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">{tx.categoryName ?? tx.accountName}</span>
                     </span>
-                    {tx.status !== "posted" && <StatusBadge status={tx.status} label={tx.status === "draft" ? "Review" : undefined} />}
+                    {tx.status !== "posted" && <StatusBadge status={tx.status} label={tx.status === "draft" ? t("shell.overview.review") : undefined} />}
                     <span className={cn("shrink-0 text-sm tabular-nums", incoming && "text-money-in")}>
                       {tx.type === "transfer" ? money(tx.amount, tx.currency) : money(incoming ? tx.amount : -tx.amount, tx.currency, { signed: incoming })}
                     </span>
@@ -477,17 +471,17 @@ export function OverviewView({
               action={
                 canWrite ? (
                   <Button size="sm" variant="outline" onClick={() => openAddTransaction("expense")}>
-                    Add a transaction
+                    {t("shell.overview.addTransaction")}
                   </Button>
                 ) : undefined
               }
             >
-              No transactions yet: add one, capture a receipt or import a statement.
+              {t("shell.overview.noTransactions")}
             </EmptyNote>
           )}
         </Section>
 
-        <Section title="Integration health" href="/integrations">
+        <Section title={t("shell.overview.integrationHealth")} href="/integrations">
           {overview?.integrations.total ? (
             <ul className="divide-y divide-border">
               {overview.integrations.items.map((item) => (
@@ -496,7 +490,7 @@ export function OverviewView({
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{item.name}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {item.lastSyncedAt ? `Synced ${timeAgo(item.lastSyncedAt)}` : "Not synced yet"}
+                        {item.lastSyncedAt ? t("shell.overview.synced", { timeAgo: timeAgo(item.lastSyncedAt) }) : t("shell.overview.notSynced")}
                       </span>
                     </span>
                     <StatusBadge status={item.status} />
@@ -508,11 +502,11 @@ export function OverviewView({
             <EmptyNote
               action={
                 <Button size="xs" variant="outline" render={<Link href="/integrations" />}>
-                  <Landmark className="size-3.5" /> Connect an app
+                  <Landmark className="size-3.5" /> {t("shell.overview.connectApp")}
                 </Button>
               }
             >
-              You haven&apos;t connected any financial sources yet.
+              {t("shell.overview.noSources")}
             </EmptyNote>
           )}
         </Section>

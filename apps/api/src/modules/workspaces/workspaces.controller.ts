@@ -17,6 +17,7 @@ import { createWorkspace } from "./provisioning.js";
 import { rememberActiveWorkspace, setWorkspaceCookie } from "./workspace-cookie.js";
 
 const preferencesInput = z.object({
+  locale: z.enum(["en", "ar-PS"]).optional(),
   theme: z.enum(["system", "light", "dark"]).optional(),
   numberLocale: z.enum(["en-IN", "en-US"]).optional(),
   weekStartsOn: z.union([z.literal(0), z.literal(1), z.literal(6)]).optional(),

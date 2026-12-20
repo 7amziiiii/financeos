@@ -1,16 +1,18 @@
 "use client";
 
-import { ACCOUNT_KIND_LABELS, type AccountKind } from "@financeos/core";
+import { type AccountKind } from "@financeos/core";
 import { Banknote, Bitcoin, CheckCircle2, CircleAlert, CreditCard, Landmark, Plus, Smartphone, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "@/components/app/app-context";
+import { useLocale } from "@/lib/locale-context";
 import { EmptyState, StatCard } from "@/components/app/blocks";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { formatDay, timeAgo } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import { AccountFormDialog } from "./account-form";
+import { relativeTime } from "./relative-time";
 
 const KIND_ICON: Partial<Record<AccountKind, typeof Wallet>> = {
   bank: Landmark,
@@ -23,7 +25,8 @@ const KIND_ICON: Partial<Record<AccountKind, typeof Wallet>> = {
 const ORDER: AccountKind[] = ["bank", "mobile_wallet", "cash", "digital_wallet", "payment_processor", "crypto_wallet", "savings", "card", "loan", "other"];
 
 export function AccountsView({ accounts }: { accounts: Account[] }) {
-  const { money, canWrite } = useApp();
+  const { money, canWrite, locale } = useApp();
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
 
   const assets = accounts.filter((a) => a.includeInNetWorth && (a.baseBalance ?? 0) >= 0);
@@ -38,12 +41,12 @@ export function AccountsView({ accounts }: { accounts: Account[] }) {
       <>
         <EmptyState
           icon={Wallet}
-          title="Add the places your money lives"
-          description="Bank accounts, bKash and Nagad wallets, cards, cash, Wise or Stripe. Balances then follow every transaction."
+          title={t("money.accounts.empty.title")}
+          description={t("money.accounts.empty.description")}
           action={
             canWrite ? (
               <Button size="sm" onClick={() => setOpen(true)}>
-                <Plus className="size-3.5" /> Add account
+                <Plus className="size-3.5" /> {t("money.accounts.add")}
               </Button>
             ) : undefined
           }
@@ -56,20 +59,20 @@ export function AccountsView({ accounts }: { accounts: Account[] }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Wallet} label="Cash position" value={money(cash)} hint={`${assets.length} accounts`} tone="good" />
+        <StatCard icon={Wallet} label={t("money.accounts.stats.cashPosition")} value={money(cash)} hint={t(assets.length === 1 ? "money.accounts.stats.oneAccount" : "money.accounts.stats.manyAccounts", { count: assets.length })} tone="good" />
         <StatCard
           icon={CreditCard}
-          label="Owed on accounts"
+          label={t("money.accounts.stats.owed")}
           value={money(debt)}
-          hint={owed.length ? `${owed.length} in debt` : "Nothing owed"}
+          hint={owed.length ? t("money.accounts.stats.inDebt", { count: owed.length }) : t("money.accounts.stats.nothingOwed")}
           tone={debt > 0 ? "warn" : "default"}
         />
-        <StatCard icon={Landmark} label="Net across accounts" value={money(cash - debt)} />
+        <StatCard icon={Landmark} label={t("money.accounts.stats.netAcross")} value={money(cash - debt)} />
         <StatCard
           icon={unconverted.length ? CircleAlert : CheckCircle2}
-          label="Currencies"
+          label={t("money.accounts.stats.currencies")}
           value={[...new Set(accounts.map((a) => a.currency))].join(" · ")}
-          hint={unconverted.length ? `${unconverted.length} without an exchange rate` : "All converted"}
+          hint={unconverted.length ? t("money.accounts.stats.withoutRate", { count: unconverted.length }) : t("money.accounts.stats.allConverted")}
           tone={unconverted.length ? "warn" : "default"}
           href={unconverted.length ? "/settings/currency" : undefined}
         />
@@ -77,7 +80,7 @@ export function AccountsView({ accounts }: { accounts: Account[] }) {
 
       {groups.map((group) => (
         <section key={group.kind} className="space-y-2">
-          <h2 className="px-1 text-xs font-medium text-muted-foreground">{ACCOUNT_KIND_LABELS[group.kind]}</h2>
+          <h2 className="px-1 text-xs font-medium text-muted-foreground">{t(`money.accounts.kind.${group.kind}` as never)}</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {group.items.map((account) => {
               const Icon = KIND_ICON[account.kind] ?? Wallet;
@@ -101,7 +104,7 @@ export function AccountsView({ accounts }: { accounts: Account[] }) {
                         </p>
                       </div>
                     </div>
-                    {account.status === "archived" && <span className="text-[11px] text-muted-foreground">Archived</span>}
+                    {account.status === "archived" && <span className="text-[11px] text-muted-foreground">{t("money.accounts.archived")}</span>}
                   </div>
                   <div className={cn("mt-3 text-xl font-semibold tabular-nums", negative && "text-red-600 dark:text-red-400")}>
                     {money(account.balance, account.currency)}
@@ -110,14 +113,14 @@ export function AccountsView({ accounts }: { accounts: Account[] }) {
                     <span className="truncate">
                       {account.baseBalance !== null && account.balance !== account.baseBalance
                         ? `≈ ${money(account.baseBalance)}`
-                        : `${account.entryCount} ${account.entryCount === 1 ? "transaction" : "transactions"}`}
+                        : `${account.entryCount} ${t(account.entryCount === 1 ? "money.accounts.transaction" : "money.accounts.transactions")}`}
                     </span>
                     <span className="shrink-0">
                       {account.lastReconciledAt
-                        ? `Reconciled ${timeAgo(account.lastReconciledAt)}`
+                        ? t("money.accounts.reconciled", { when: relativeTime(account.lastReconciledAt, locale) })
                         : account.lastActivity
-                          ? `Last used ${formatDay(account.lastActivity, "short")}`
-                          : "No activity yet"}
+                          ? t("money.accounts.lastUsed", { date: formatDay(account.lastActivity, "short", locale) })
+                          : t("money.accounts.noActivity")}
                     </span>
                   </div>
                   {utilization !== null && (
@@ -141,12 +144,13 @@ export function AccountsView({ accounts }: { accounts: Account[] }) {
 
 export function AddAccountButton() {
   const { canWrite } = useApp();
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   if (!canWrite) return null;
   return (
     <>
       <Button size="xs" onClick={() => setOpen(true)}>
-        <Plus className="size-3.5" /> Add account
+        <Plus className="size-3.5" /> {t("money.accounts.add")}
       </Button>
       <AccountFormDialog open={open} onOpenChange={setOpen} />
     </>

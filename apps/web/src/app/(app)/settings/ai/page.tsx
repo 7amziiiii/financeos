@@ -6,10 +6,16 @@ import { SettingsPage } from "@/components/settings/settings-page";
 import { api, apiOrNull } from "@/lib/api/server";
 import type { CurrentWorkspace } from "@/lib/api/types";
 import type { AiStatusView, AiUsageReportView } from "@/lib/api/types/ai";
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate, type MessageKey } from "@/lib/i18n";
 
-export const metadata = { title: "AI" };
+export async function generateMetadata() {
+  return { title: translate(await getRequestLocale(), "settings.pages.ai.title") };
+}
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+  const locale = await getRequestLocale();
+  const t = (key: string) => translate(locale, key as MessageKey);
   const { month } = await searchParams;
   const workspace = await api<CurrentWorkspace>("/workspaces/current");
   const currentMonth = monthKey(today(workspace.timezone));
@@ -22,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   // The settings form takes the budget as a plain number.
   const settingsStatus = status ? { ...status, budget: status.budget.limitUsd } : null;
   return (
-    <SettingsPage title="AI" description="AI suggests; the ledger decides. Control what it may do on its own.">
+    <SettingsPage title={t("settings.pages.ai.title")} description={t("settings.pages.ai.description")}>
       <AiSettings status={settingsStatus} usage={wanted === currentMonth ? usage : null} />
       <AgentMemorySettings items={memory ?? []} />
       {usage && <AiUsageReport usage={usage} currentMonth={currentMonth} />}

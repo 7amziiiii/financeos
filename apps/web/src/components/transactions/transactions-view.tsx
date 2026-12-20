@@ -1,6 +1,6 @@
 "use client";
 
-import { monthKey, TYPE_LABELS } from "@financeos/core";
+import { monthKey } from "@financeos/core";
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Paperclip, Plus, Search, Sparkles, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -15,6 +15,7 @@ import type { Account, Category, Project, TransactionListItem, TransactionPage }
 import { cn } from "@/lib/cn";
 import { formatDay } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
+import { useLocale } from "@/lib/locale-context";
 import { PERIODS, type TransactionFilters, TYPE_TABS } from "./filters";
 
 const ALL = "__all__";
@@ -43,6 +44,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "in
 
 export function TransactionsView({ page, filters, range, accounts, categories, projects, lockedTab, emptyTitle, emptyDescription }: TransactionsViewProps) {
   const { money, isBusiness, locale, canWrite } = useApp();
+  const { t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -75,24 +77,24 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
   const pages = Math.max(1, Math.ceil(page.total / page.pageSize));
   const net = page.totals.income - page.totals.expense;
   const activeChips: Array<{ key: string; label: string }> = [
-    filters.accountId ? { key: "accountId", label: `Account: ${accounts.find((a) => a.id === filters.accountId)?.name ?? "…"}` } : null,
+    filters.accountId ? { key: "accountId", label: `${t("money.transactions.filters.account")}: ${accounts.find((a) => a.id === filters.accountId)?.name ?? "…"}` } : null,
     filters.categoryId
-      ? { key: "categoryId", label: filters.categoryId === "none" ? "Uncategorized" : `Category: ${categoryName(filters.categoryId) ?? "…"}` }
+      ? { key: "categoryId", label: filters.categoryId === "none" ? t("money.transactions.filters.uncategorized") : `${t("money.transactions.filters.category")}: ${categoryName(filters.categoryId) ?? "…"}` }
       : null,
     filters.projectId
-      ? { key: "projectId", label: filters.projectId === "none" ? "No project" : `Project: ${projects.find((p) => p.id === filters.projectId)?.name ?? "…"}` }
+      ? { key: "projectId", label: filters.projectId === "none" ? t("money.transactions.filters.noProject") : `${t("money.transactions.filters.project")}: ${projects.find((p) => p.id === filters.projectId)?.name ?? "…"}` }
       : null,
-    filters.status ? { key: "status", label: `Status: ${filters.status}` } : null,
-    filters.source ? { key: "source", label: `Source: ${filters.source}` } : null,
-    filters.counterpartyId ? { key: "counterpartyId", label: "Merchant filter" } : null,
-    filters.commitmentId ? { key: "commitmentId", label: "Commitment payments" } : null,
-    filters.ids ? { key: "ids", label: `${filters.ids.split(",").length} selected records` } : null,
+    filters.status ? { key: "status", label: t("money.transactions.filters.status", { value: t(`money.transactions.statuses.${filters.status}` as never) }) } : null,
+    filters.source ? { key: "source", label: t("money.transactions.filters.source", { value: t(`money.transactions.sources.${filters.source}` as never) }) } : null,
+    filters.counterpartyId ? { key: "counterpartyId", label: t("money.transactions.filters.merchant") } : null,
+    filters.commitmentId ? { key: "commitmentId", label: t("money.transactions.filters.commitment") } : null,
+    filters.ids ? { key: "ids", label: t("money.transactions.filters.selected", { count: filters.ids.split(",").length }) } : null,
   ].filter((chip): chip is { key: string; label: string } => chip !== null);
 
   const periodLabel =
     filters.period === "custom"
-      ? `${range.from ? formatDay(range.from) : "…"} – ${range.to ? formatDay(range.to) : "…"}`
-      : (PERIODS.find((p) => p.value === filters.period)?.label ?? "This month");
+      ? `${range.from ? formatDay(range.from, "medium", locale) : "…"} – ${range.to ? formatDay(range.to, "medium", locale) : "…"}`
+      : t(`money.transactions.periods.${filters.period}` as never);
 
   return (
     <div className={cn("space-y-4 transition-opacity", pending && "opacity-70")}>
@@ -104,7 +106,7 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
           <SelectContent>
             {PERIODS.map((p) => (
               <SelectItem key={p.value} value={p.value}>
-                {p.label}
+                {t(`money.transactions.periods.${p.value}` as never)}
               </SelectItem>
             ))}
             {filters.period === "custom" && <SelectItem value="custom">{periodLabel}</SelectItem>}
@@ -112,10 +114,10 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
         </Select>
         <Select value={filters.accountId ?? ALL} onValueChange={(value) => typeof value === "string" && update({ accountId: value })}>
           <SelectTrigger size="sm" className="w-40">
-            <SelectValue>{filters.accountId ? (accounts.find((a) => a.id === filters.accountId)?.name ?? "Account") : "All accounts"}</SelectValue>
+          <SelectValue>{filters.accountId ? (accounts.find((a) => a.id === filters.accountId)?.name ?? t("money.transactions.filters.account")) : t("money.transactions.filters.allAccounts")}</SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>All accounts</SelectItem>
+            <SelectItem value={ALL}>{t("money.transactions.filters.allAccounts")}</SelectItem>
             {accounts.map((a) => (
               <SelectItem key={a.id} value={a.id}>
                 {a.name}
@@ -126,12 +128,12 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
         <Select value={filters.categoryId ?? ALL} onValueChange={(value) => typeof value === "string" && update({ categoryId: value })}>
           <SelectTrigger size="sm" className="w-44">
             <SelectValue>
-              {filters.categoryId ? (filters.categoryId === "none" ? "Uncategorized" : (categoryName(filters.categoryId) ?? "Category")) : "All categories"}
+              {filters.categoryId ? (filters.categoryId === "none" ? t("money.transactions.filters.uncategorized") : (categoryName(filters.categoryId) ?? t("money.transactions.filters.category"))) : t("money.transactions.filters.allCategories")}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>All categories</SelectItem>
-            <SelectItem value="none">Uncategorized</SelectItem>
+            <SelectItem value={ALL}>{t("money.transactions.filters.allCategories")}</SelectItem>
+            <SelectItem value="none">{t("money.transactions.filters.uncategorized")}</SelectItem>
             {categories
               .filter((c) => !c.archived)
               .map((c) => (
@@ -147,14 +149,14 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
               <SelectValue>
                 {filters.projectId
                   ? filters.projectId === "none"
-                    ? "No project"
-                    : (projects.find((p) => p.id === filters.projectId)?.name ?? "Project")
-                  : "All projects"}
+                    ? t("money.transactions.filters.noProject")
+                    : (projects.find((p) => p.id === filters.projectId)?.name ?? t("money.transactions.filters.project"))
+                  : t("money.transactions.filters.allProjects")}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>All projects</SelectItem>
-              <SelectItem value="none">No project</SelectItem>
+              <SelectItem value={ALL}>{t("money.transactions.filters.allProjects")}</SelectItem>
+              <SelectItem value="none">{t("money.transactions.filters.noProject")}</SelectItem>
               {projects.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
                   {p.name}
@@ -170,21 +172,21 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
             onClick={() => openAddTransaction(filters.tab === "income" ? "income" : filters.tab === "transfer" ? "transfer" : "expense")}
           >
             <Plus className="size-3.5" />
-            Add transaction
+            {t("money.transactions.add")}
           </Button>
         )}
       </div>
 
       <div className="grid grid-cols-2 divide-border rounded-lg border border-border sm:grid-cols-4 sm:divide-x">
-        <Stat label="Income" value={money(page.totals.income)} tone={page.totals.income > 0 ? "in" : undefined} />
-        <Stat label="Spending" value={money(page.totals.expense)} />
-        <Stat label="Net" value={money(net, undefined, { signed: true })} tone={net > 0 ? "in" : undefined} />
-        <Stat label="Transactions" value={page.total.toLocaleString(locale)} />
+        <Stat label={t("money.transactions.income")} value={money(page.totals.income)} tone={page.totals.income > 0 ? "in" : undefined} />
+        <Stat label={t("money.transactions.spending")} value={money(page.totals.expense)} />
+        <Stat label={t("money.transactions.net")} value={money(net, undefined, { signed: true })} tone={net > 0 ? "in" : undefined} />
+        <Stat label={t("money.transactions.count")} value={page.total.toLocaleString(locale)} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         {!lockedTab && (
-          <div role="tablist" aria-label="Type" className="flex flex-wrap items-center gap-1 rounded-lg bg-muted/50 p-1">
+          <div role="tablist" aria-label={t("money.transactions.type")} className="flex flex-wrap items-center gap-1 rounded-lg bg-muted/50 p-1">
             {TYPE_TABS.map((tab) => (
               <button
                 key={tab.value}
@@ -197,7 +199,7 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
                   filters.tab === tab.value ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {tab.label}
+                {t(`money.transactions.tabs.${tab.value === "expense" ? "expenses" : tab.value === "transfer" ? "transfers" : tab.value}` as never)}
               </button>
             ))}
           </div>
@@ -219,8 +221,8 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
             size="sm"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search merchant, note, TrxID…"
-            aria-label="Search transactions"
+            placeholder={t("money.transactions.search")}
+            aria-label={t("money.transactions.searchLabel")}
             className="pl-7"
           />
         </div>
@@ -229,21 +231,21 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
       {page.items.length === 0 ? (
         <EmptyState
           icon={ArrowLeftRight}
-          title={emptyTitle ?? (filters.q || activeChips.length ? "Nothing matches these filters" : "No transactions in this period")}
+          title={emptyTitle ?? (filters.q || activeChips.length ? t("money.transactions.empty.filtered") : t("money.transactions.empty.period"))}
           description={
             emptyDescription ??
             (filters.q || activeChips.length
-              ? "Try another period or clear a filter."
-              : "Add one by hand, scan a bKash or bank screenshot, or connect an app to import them.")
+              ? t("money.transactions.empty.tryAnother")
+              : t("money.transactions.empty.addHint"))
           }
           action={
             canWrite ? (
               <div className="flex flex-wrap justify-center gap-2">
                 <Button size="sm" onClick={() => openAddTransaction("expense")}>
-                  <Plus className="size-3.5" /> Add transaction
+                  <Plus className="size-3.5" /> {t("money.transactions.add")}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => router.push("/capture?mode=screenshot")}>
-                  <Sparkles className="size-3.5" /> Scan a screenshot
+                  <Sparkles className="size-3.5" /> {t("money.transactions.empty.scan")}
                 </Button>
               </div>
             ) : undefined
@@ -254,11 +256,11 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
           <table className="w-full text-sm md:min-w-[860px]">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
               <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-                <th className="hidden w-28 md:table-cell">Date</th>
-                <th>Description</th>
-                <th className="hidden w-40 md:table-cell">Account</th>
-                {isBusiness && <th className="hidden w-36 lg:table-cell">Project</th>}
-                <th className="w-36 text-right!">Amount</th>
+                <th className="hidden w-28 md:table-cell">{t("money.transactions.table.date")}</th>
+                <th>{t("money.transactions.table.description")}</th>
+                <th className="hidden w-40 md:table-cell">{t("money.transactions.table.account")}</th>
+                {isBusiness && <th className="hidden w-36 lg:table-cell">{t("money.transactions.table.project")}</th>}
+                <th className="w-36 text-right!">{t("money.transactions.table.amount")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -273,14 +275,14 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
       {pages > 1 && (
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span className="tabular-nums">
-            {(page.page - 1) * page.pageSize + 1}–{Math.min(page.total, page.page * page.pageSize)} of {page.total.toLocaleString(locale)}
+            {t("money.transactions.pagination.range", { start: (page.page - 1) * page.pageSize + 1, end: Math.min(page.total, page.page * page.pageSize), total: page.total.toLocaleString(locale) })}
           </span>
           <div className="flex items-center gap-1">
             <Button variant="outline" size="xs" disabled={page.page <= 1} onClick={() => update({ page: String(page.page - 1) }, false)}>
-              <ChevronLeft className="size-3.5" /> Previous
+              <ChevronLeft className="size-3.5" /> {t("money.transactions.pagination.previous")}
             </Button>
             <Button variant="outline" size="xs" disabled={page.page >= pages} onClick={() => update({ page: String(page.page + 1) }, false)}>
-              Next <ChevronRight className="size-3.5" />
+              {t("money.transactions.pagination.next")} <ChevronRight className="size-3.5" />
             </Button>
           </div>
         </div>
@@ -298,16 +300,17 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
 }
 
 function Row({ tx, isBusiness, onOpen }: { tx: TransactionListItem; isBusiness: boolean; onOpen: () => void }) {
-  const { money } = useApp();
+  const { money, locale } = useApp();
+  const { t } = useLocale();
   const incoming = tx.type !== "transfer" && tx.direction === "in";
   const title =
     tx.type === "transfer"
       ? `${tx.accountName ?? "?"} → ${tx.toAccountName ?? "?"}`
-      : (tx.counterpartyName ?? tx.merchant ?? tx.description ?? TYPE_LABELS[tx.type]);
+      : (tx.counterpartyName ?? tx.merchant ?? tx.description ?? t(`money.transactions.typeLabels.${tx.type}` as never));
   const secondary = tx.type === "transfer" ? tx.description : tx.counterpartyName || tx.merchant ? tx.description : null;
   const foreign = tx.baseCurrency && tx.currency !== tx.baseCurrency;
   // Income is entered per profit month, so it shows the month and year, not a day.
-  const when = tx.type === "income" ? formatMonth(monthKey(tx.date), "en-GB", true) : formatDay(tx.date);
+  const when = tx.type === "income" ? formatMonth(monthKey(tx.date), locale, true) : formatDay(tx.date, "medium", locale);
 
   return (
     <tr onClick={onOpen} className="cursor-pointer transition-colors hover:bg-accent/40 [&>td]:px-3 [&>td]:py-2">
@@ -321,18 +324,18 @@ function Row({ tx, isBusiness, onOpen }: { tx: TransactionListItem; isBusiness: 
           {tx.categoryName ? (
             <CategoryChip name={tx.categoryName} icon={tx.categoryIcon} />
           ) : ["expense", "income"].includes(tx.type) && tx.status === "posted" ? (
-            <span className="shrink-0 rounded-md border border-dashed border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">Uncategorized</span>
+            <span className="shrink-0 rounded-md border border-dashed border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">{t("money.transactions.filters.uncategorized")}</span>
           ) : (
             tx.type !== "expense" &&
-            tx.type !== "income" && <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{TYPE_LABELS[tx.type]}</span>
+            tx.type !== "income" && <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{t(`money.transactions.typeLabels.${tx.type}` as never)}</span>
           )}
-          {tx.status !== "posted" && <StatusBadge status={tx.status} label={tx.status === "draft" ? "Needs review" : undefined} />}
+          {tx.status !== "posted" && <StatusBadge status={tx.status} label={t(`money.transactions.statuses.${tx.status}` as never)} />}
           {tx.attachmentFileId && <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />}
           {tx.aiConfidence && tx.status !== "posted" && <ConfidenceMeter value={tx.aiConfidence.overall} className="hidden sm:inline-flex" />}
         </div>
         {secondary && <p className="truncate text-xs text-muted-foreground">{secondary}</p>}
       </td>
-      <td className="hidden max-w-0 truncate text-xs text-muted-foreground md:table-cell">{tx.type === "transfer" ? "Transfer" : tx.accountName}</td>
+      <td className="hidden max-w-0 truncate text-xs text-muted-foreground md:table-cell">{tx.type === "transfer" ? t("money.transactions.table.transfer") : tx.accountName}</td>
       {isBusiness && <td className="hidden max-w-0 truncate text-xs text-muted-foreground lg:table-cell">{tx.projectName ?? "—"}</td>}
       <td className="text-right">
         <div className={cn("font-medium tabular-nums", incoming && "text-money-in")}>

@@ -28,6 +28,7 @@ import { cn } from "@/lib/cn";
 import { formatMonth } from "@/lib/format-client";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache, useApi } from "@/lib/use-api";
+import { useLocale } from "@/lib/locale-context";
 
 const NONE = "__none__";
 const PRIMARY: TransactionType[] = ["expense", "income", "transfer"];
@@ -35,14 +36,7 @@ const PRIMARY: TransactionType[] = ["expense", "income", "transfer"];
 const NEEDS_PROOF: TransactionType[] = ["income", "expense"];
 const MORE: TransactionType[] = ["refund", "adjustment", "investment", "asset_purchase", "debt_payment", "loan", "equity"];
 
-const DIRECTION_LABELS: Partial<Record<TransactionType, { in: string; out: string }>> = {
-  refund: { in: "Refund received", out: "Refund issued to a customer" },
-  adjustment: { in: "Increase balance", out: "Decrease balance" },
-  investment: { in: "Withdrawal / sale proceeds", out: "Contribution" },
-  debt_payment: { in: "Repayment received", out: "Payment made" },
-  loan: { in: "Borrowed (money in)", out: "Lent (money out)" },
-  equity: { in: "Owner capital in", out: "Owner drawing out" },
-};
+const TYPE_KEYS: Record<TransactionType, string> = { expense: "expense", income: "income", transfer: "transfer", refund: "refund", adjustment: "adjustment", investment: "investment", asset_purchase: "assetPurchase", debt_payment: "debtPayment", loan: "loan", equity: "equity" };
 
 type FormState = {
   type: TransactionType;
@@ -133,6 +127,7 @@ export function TransactionFormDialog({
 }) {
   const id = useId();
   const router = useRouter();
+  const { t } = useLocale();
   const { workspace, isBusiness } = useApp();
   const accounts = useApi<Account[]>(open ? "/accounts" : null);
   const categories = useApi<Category[]>(open ? "/categories" : null);
@@ -198,14 +193,14 @@ export function TransactionFormDialog({
     event.preventDefault();
     setError(null);
     const amount = parseMoneyInput(form.amount, form.currency);
-    if (!amount) return setError(`Enter the amount in ${form.currency}, e.g. 1,500 or 1500.50`);
-    if (!form.accountId) return setError("Choose the account the money moved through");
-    if (form.type === "transfer" && !form.toAccountId) return setError("Choose the account the money went to");
+    if (!amount) return setError(`${t("shell.form.amountRequired")} (${form.currency})`);
+    if (!form.accountId) return setError(t("shell.form.accountRequired"));
+    if (form.type === "transfer" && !form.toAccountId) return setError(t("shell.form.destinationRequired"));
     // Income and expenses need their invoice, receipt or proof of payment. Edits wait until the saved files have loaded.
     const attachmentsKnown = !transaction || Boolean(savedAttachments || detail.data || attachmentsTouched);
     if (NEEDS_PROOF.includes(form.type) && attachmentsKnown && attachments.length === 0)
       return setError(
-        `Attach the ${form.type === "income" ? "invoice or proof of payment" : "invoice or receipt"}. If a file is still uploading, wait for it to finish.`,
+        t("shell.form.attachProof", { proof: t(form.type === "income" ? "shell.form.proof" : "shell.form.receipt") }),
       );
     const accountAmount = needsAccountAmount && form.accountAmount ? parseMoneyInput(form.accountAmount, account?.currency ?? form.currency) : null;
     const toAccountAmount = needsToAmount && form.toAccountAmount ? parseMoneyInput(form.toAccountAmount, toAccount?.currency ?? form.currency) : null;
@@ -233,7 +228,7 @@ export function TransactionFormDialog({
       const saved = transaction
         ? await clientApi<Transaction>(`/transactions/${transaction.id}`, { method: "PATCH", body })
         : await clientApi<Transaction>("/transactions", { method: "POST", body });
-      toast.success(transaction ? "Transaction updated" : `${TYPE_LABELS[form.type]} recorded`);
+      toast.success(transaction ? t("shell.form.transactionUpdated") : t("shell.form.transactionRecorded", { type: t(`shell.form.${TYPE_KEYS[form.type]}` as never) }));
       invalidateApiCache("/accounts");
       if (transaction) invalidateApiCache(`/transactions/${transaction.id}`);
       savedRef.current = true;
@@ -259,7 +254,7 @@ export function TransactionFormDialog({
         form.type === type ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
       )}
     >
-      {TYPE_LABELS[type]}
+      {t(`shell.form.${TYPE_KEYS[type]}` as never)}
     </button>
   );
 
@@ -269,7 +264,7 @@ export function TransactionFormDialog({
         <SelectValue>
           {(() => {
             const a = accounts.data?.find((x) => x.id === value);
-            return a ? `${a.name} · ${a.currency}` : accounts.loading ? "Loading…" : "Choose account";
+            return a ? `${a.name} · ${a.currency}` : accounts.loading ? t("shell.form.loading") : t("shell.form.chooseAccount");
           })()}
         </SelectValue>
       </SelectTrigger>
@@ -290,11 +285,11 @@ export function TransactionFormDialog({
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{transaction ? "Edit transaction" : "New transaction"}</DialogTitle>
+            <DialogTitle>{transaction ? t("shell.form.editTransaction") : t("shell.form.newTransaction")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-4">
             <div className="space-y-2">
-              <div role="tablist" aria-label="Type" className="flex items-center gap-1 rounded-lg bg-muted/50 p-1">
+              <div role="tablist" aria-label={t("shell.form.type")} className="flex items-center gap-1 rounded-lg bg-muted/50 p-1">
                 {PRIMARY.map(typeButton)}
                 <button
                   type="button"
@@ -304,15 +299,15 @@ export function TransactionFormDialog({
                     MORE.includes(form.type) && "bg-background font-medium text-foreground shadow-xs",
                   )}
                 >
-                  {MORE.includes(form.type) ? TYPE_LABELS[form.type] : "More"}
+                  {MORE.includes(form.type) ? t(`shell.form.${TYPE_KEYS[form.type]}` as never) : t("shell.form.more")}
                 </button>
               </div>
               {showMore && (
-                <div role="tablist" aria-label="More types" className="flex flex-wrap items-center gap-1 rounded-lg bg-muted/50 p-1">
+                <div role="tablist" aria-label={t("shell.form.moreTypes")} className="flex flex-wrap items-center gap-1 rounded-lg bg-muted/50 p-1">
                   {MORE.map(typeButton)}
                 </div>
               )}
-              {rules.directions.length > 1 && DIRECTION_LABELS[form.type] && (
+              {rules.directions.length > 1 && ["refund", "adjustment", "investment", "debt_payment", "loan", "equity"].includes(form.type) && (
                 <div className="flex gap-1">
                   {(["out", "in"] as const).map((direction) => (
                     <Button
@@ -322,7 +317,7 @@ export function TransactionFormDialog({
                       variant={form.direction === direction ? "default" : "outline"}
                       onClick={() => set("direction", direction)}
                     >
-                      {DIRECTION_LABELS[form.type]?.[direction]}
+                      {t(`shell.form.${({ refund: direction === "in" ? "refundReceived" : "refundIssued", adjustment: direction === "in" ? "increaseBalance" : "decreaseBalance", investment: direction === "in" ? "withdrawalSale" : "contribution", debt_payment: direction === "in" ? "repaymentReceived" : "paymentMade", loan: direction === "in" ? "borrowed" : "lent", equity: direction === "in" ? "ownerCapitalIn" : "ownerDrawingOut" } as Record<string, string>)[form.type]}` as never)}
                     </Button>
                   ))}
                 </div>
@@ -331,7 +326,7 @@ export function TransactionFormDialog({
 
             <div className="grid grid-cols-[1fr_7rem] gap-3">
               <div className="space-y-1">
-                <Label htmlFor={`${id}-amount`}>Amount</Label>
+                <Label htmlFor={`${id}-amount`}>{t("shell.form.amount")}</Label>
                 <Input
                   id={`${id}-amount`}
                   inputMode="decimal"
@@ -343,7 +338,7 @@ export function TransactionFormDialog({
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`${id}-currency`}>Currency</Label>
+                <Label htmlFor={`${id}-currency`}>{t("shell.form.currency")}</Label>
                 <Select value={form.currency} onValueChange={(v) => typeof v === "string" && set("currency", v)}>
                   <SelectTrigger id={`${id}-currency`}>
                     <SelectValue>{form.currency}</SelectValue>
@@ -362,13 +357,13 @@ export function TransactionFormDialog({
             <div className={cn("grid gap-3", form.type === "transfer" ? "grid-cols-2" : "grid-cols-1")}>
               <div className="space-y-1">
                 <Label htmlFor={`${id}-account`}>
-                  {form.type === "transfer" ? "From" : rules.directions.includes("in") && form.direction === "in" ? "Into account" : "Account"}
+                  {form.type === "transfer" ? t("shell.form.from") : rules.directions.includes("in") && form.direction === "in" ? t("shell.form.intoAccount") : t("shell.form.account")}
                 </Label>
                 {accountSelect(form.accountId, (v) => set("accountId", v), undefined, `${id}-account`)}
               </div>
               {form.type === "transfer" && (
                 <div className="space-y-1">
-                  <Label htmlFor={`${id}-to`}>To</Label>
+                  <Label htmlFor={`${id}-to`}>{t("shell.form.to")}</Label>
                   {accountSelect(form.toAccountId, (v) => set("toAccountId", v), form.accountId, `${id}-to`)}
                 </div>
               )}
@@ -377,27 +372,27 @@ export function TransactionFormDialog({
             {needsAccountAmount && account && (
               <div className="space-y-1">
                 <Label htmlFor={`${id}-charged`}>
-                  Charged to {account.name} ({account.currency})
+                  {t("shell.form.chargedTo", { name: account.name, currency: account.currency })}
                 </Label>
                 <Input
                   id={`${id}-charged`}
                   inputMode="decimal"
-                  placeholder="Leave empty to convert at your saved rate"
+                  placeholder={t("shell.form.chargedHint")}
                   value={form.accountAmount}
                   onChange={(e) => set("accountAmount", e.target.value)}
                 />
-                <p className="text-xs text-muted-foreground">What the statement shows is the most accurate conversion.</p>
+                <p className="text-xs text-muted-foreground">{t("shell.form.chargedHelp")}</p>
               </div>
             )}
             {needsToAmount && toAccount && (
               <div className="space-y-1">
                 <Label htmlFor={`${id}-received`}>
-                  Received in {toAccount.name} ({toAccount.currency})
+                  {t("shell.form.receivedIn", { name: toAccount.name, currency: toAccount.currency })}
                 </Label>
                 <Input
                   id={`${id}-received`}
                   inputMode="decimal"
-                  placeholder="Leave empty to convert"
+                  placeholder={t("shell.form.convertHint")}
                   value={form.toAccountAmount}
                   onChange={(e) => set("toAccountAmount", e.target.value)}
                 />
@@ -407,7 +402,7 @@ export function TransactionFormDialog({
             <div className="grid grid-cols-2 gap-3">
               {form.type === "income" ? (
                 <div className="space-y-1">
-                  <Label htmlFor={`${id}-month`}>Profit month</Label>
+                  <Label htmlFor={`${id}-month`}>{t("shell.form.profitMonth")}</Label>
                   <Input
                     id={`${id}-month`}
                     type="month"
@@ -418,38 +413,38 @@ export function TransactionFormDialog({
                 </div>
               ) : (
                 <div className="space-y-1">
-                  <Label htmlFor={`${id}-date`}>Date</Label>
+                  <Label htmlFor={`${id}-date`}>{t("shell.form.date")}</Label>
                   <Input id={`${id}-date`} type="date" value={form.date} onChange={(e) => set("date", e.target.value)} />
                 </div>
               )}
               {form.type !== "transfer" && (
                 <div className="space-y-1">
-                  <Label htmlFor={`${id}-merchant`}>{form.type === "income" ? "From" : "Merchant / payee"}</Label>
+                  <Label htmlFor={`${id}-merchant`}>{t(form.type === "income" ? "shell.form.from" : "shell.form.merchantPayee")}</Label>
                   <Input
                     id={`${id}-merchant`}
                     value={form.merchant}
                     onChange={(e) => set("merchant", e.target.value)}
-                    placeholder={form.type === "income" ? "Client, employer…" : "Shwapno, Uber…"}
+                    placeholder={t(form.type === "income" ? "shell.form.clientEmployer" : "shell.form.merchantExample")}
                   />
                 </div>
               )}
             </div>
             {form.type === "income" && (
               <p className="-mt-2 text-xs text-muted-foreground">
-                Counts toward {formatMonth(monthKey(form.date))} in profit and project reports.
-                {transaction ? "" : " The day you entered it is kept as the recorded date."}
+                {t("shell.form.monthReportHint", { month: formatMonth(monthKey(form.date)) })}
+                {transaction ? "" : t("shell.form.recordedDateHint")}
               </p>
             )}
 
             {usesCategory && (
               <div className="space-y-1">
-                <Label htmlFor={`${id}-category`}>Category</Label>
+                <Label htmlFor={`${id}-category`}>{t("shell.form.category")}</Label>
                 <Select value={form.categoryId} onValueChange={(v) => typeof v === "string" && set("categoryId", v)}>
                   <SelectTrigger id={`${id}-category`}>
-                    <SelectValue>{categoryOptions.find((c) => c.id === form.categoryId)?.name ?? "Uncategorized"}</SelectValue>
+                    <SelectValue>{categoryOptions.find((c) => c.id === form.categoryId)?.name ?? t("shell.form.uncategorized")}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NONE}>Uncategorized</SelectItem>
+                    <SelectItem value={NONE}>{t("shell.form.uncategorized")}</SelectItem>
                     {categoryOptions.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         <span className={cn(c.depth === 1 && "ps-4 text-muted-foreground")}>{c.name}</span>
@@ -462,13 +457,13 @@ export function TransactionFormDialog({
 
             {isBusiness && (
               <div className="space-y-1">
-                <Label htmlFor={`${id}-project`}>Project</Label>
+                <Label htmlFor={`${id}-project`}>{t("shell.form.project")}</Label>
                 <Select value={form.projectId} onValueChange={(v) => typeof v === "string" && set("projectId", v)}>
                   <SelectTrigger id={`${id}-project`}>
-                    <SelectValue>{projects.data?.find((p) => p.id === form.projectId)?.name ?? "No project"}</SelectValue>
+                    <SelectValue>{projects.data?.find((p) => p.id === form.projectId)?.name ?? t("shell.form.noProject")}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NONE}>No project</SelectItem>
+                    <SelectItem value={NONE}>{t("shell.form.noProject")}</SelectItem>
                     {(projects.data ?? []).map((p) => (
                       <SelectItem key={p.id} value={p.id}>
                         {p.name}
@@ -480,28 +475,28 @@ export function TransactionFormDialog({
             )}
 
             <div className="space-y-1">
-              <Label htmlFor={`${id}-description`}>Description</Label>
+              <Label htmlFor={`${id}-description`}>{t("shell.form.description")}</Label>
               <Input id={`${id}-description`} value={form.description} onChange={(e) => set("description", e.target.value)} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor={`${id}-reference`}>Reference</Label>
-                <Input id={`${id}-reference`} value={form.reference} onChange={(e) => set("reference", e.target.value)} placeholder="TrxID, invoice no." />
+                <Label htmlFor={`${id}-reference`}>{t("shell.form.reference")}</Label>
+                <Input id={`${id}-reference`} value={form.reference} onChange={(e) => set("reference", e.target.value)} placeholder={t("shell.form.referencePlaceholder")} />
               </div>
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`${id}-notes`}>Notes</Label>
+              <Label htmlFor={`${id}-notes`}>{t("shell.form.notes")}</Label>
               <Textarea id={`${id}-notes`} rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
             </div>
             <AttachmentField
               value={attachments}
               onChange={changeAttachments}
-              label={`${form.type === "income" ? "Invoice or proof of payment" : "Invoice or receipt"}${NEEDS_PROOF.includes(form.type) ? " (required)" : ""}`}
+              label={`${t(form.type === "income" ? "shell.form.invoiceProof" : "shell.form.invoiceReceipt")}${NEEDS_PROOF.includes(form.type) ? t("shell.form.required") : ""}`}
               disabled={Boolean(transaction && !savedAttachments && !detail.data && !attachmentsTouched)}
               hint={
                 transaction && !savedAttachments && !detail.data
-                  ? "Loading attachments…"
-                  : "Photos, screenshots or PDFs, up to 12 MB each. You can also paste a screenshot."
+                  ? t("shell.form.loadingAttachments")
+                  : t("shell.form.attachmentHint")
               }
             />
             {error && (
@@ -512,10 +507,10 @@ export function TransactionFormDialog({
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => close(false)}>
-              Cancel
+              {t("shell.form.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {transaction ? "Save changes" : "Save"}
+              {t(transaction ? "shell.form.saveChanges" : "shell.form.save")}
             </Button>
           </DialogFooter>
         </form>

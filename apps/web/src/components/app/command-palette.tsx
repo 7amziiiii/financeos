@@ -4,6 +4,7 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Camera, ClipboardPaste, ty
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/app/app-context";
+import { useLocale } from "@/lib/locale-context";
 import { openAddTransaction } from "@/components/app/global-actions";
 import { destinations } from "@/components/app/nav";
 import {
@@ -24,6 +25,11 @@ import {
 type PaletteItem = { id: string; label: string; hint?: string; icon: LucideIcon; run: () => void; keywords?: string };
 type PaletteGroup = { value: string; label: string; items: PaletteItem[] };
 
+function translateNav(value: string, t: ReturnType<typeof useLocale>["t"]) {
+  const keys: Record<string, string> = { Home: "home", Overview: "overview", "AI Inbox": "aiInbox", Insights: "insights", Money: "money", Transactions: "transactions", Accounts: "accounts", Planning: "planning", Business: "business", Grow: "grow", Wealth: "wealth", Goals: "goals" };
+  return keys[value] ? t(`shell.nav.${keys[value]}` as never) : value;
+}
+
 /**
  * ⌘K: go anywhere, record something, or ask the Copilot. A question goes to
  * the Copilot page, which answers only from the ledger.
@@ -31,6 +37,7 @@ type PaletteGroup = { value: string; label: string; items: PaletteItem[] };
 export function CommandPalette() {
   const router = useRouter();
   const { workspace } = useApp();
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -67,20 +74,20 @@ export function CommandPalette() {
       ? [
           {
             value: "ask",
-            label: "Ask AI",
+            label: t("shell.command.askAi"),
             items: [
               {
                 id: "ask",
-                label: `Ask: “${trimmed}”`,
-                hint: "Answered from your ledger",
+                label: t("shell.command.ask", { query: trimmed }),
+                hint: t("shell.command.ledgerHint"),
                 icon: Sparkles,
                 keywords: trimmed,
                 run: go(`/ai/copilot?q=${encodeURIComponent(trimmed)}`),
               },
               {
                 id: "capture",
-                label: `Record: “${trimmed}”`,
-                hint: "Turn this sentence into a transaction draft",
+                label: t("shell.command.record", { query: trimmed }),
+                hint: t("shell.command.draftHint"),
                 icon: ClipboardPaste,
                 keywords: trimmed,
                 run: go(`/capture?mode=text&text=${encodeURIComponent(trimmed)}`),
@@ -91,11 +98,11 @@ export function CommandPalette() {
       : [];
     const actions: PaletteGroup = {
       value: "actions",
-      label: "Actions",
+      label: t("shell.command.actions"),
       items: [
         {
           id: "a-expense",
-          label: "Add expense",
+          label: t("shell.command.addExpense"),
           icon: ArrowUpRight,
           run: () => {
             setOpen(false);
@@ -104,7 +111,7 @@ export function CommandPalette() {
         },
         {
           id: "a-income",
-          label: "Add income",
+          label: t("shell.command.addIncome"),
           icon: ArrowDownLeft,
           run: () => {
             setOpen(false);
@@ -113,38 +120,38 @@ export function CommandPalette() {
         },
         {
           id: "a-transfer",
-          label: "Add transfer",
+          label: t("shell.command.addTransfer"),
           icon: ArrowLeftRight,
           run: () => {
             setOpen(false);
             openAddTransaction("transfer");
           },
         },
-        { id: "a-scan", label: "Scan a screenshot or receipt", icon: Camera, run: go("/capture?mode=screenshot") },
-        { id: "a-voice", label: "Record by voice", icon: Mic, run: go("/capture?mode=voice") },
+        { id: "a-scan", label: t("shell.command.scan"), icon: Camera, run: go("/capture?mode=screenshot") },
+        { id: "a-voice", label: t("shell.command.voice"), icon: Mic, run: go("/capture?mode=voice") },
       ],
     };
     const pages: PaletteGroup = {
       value: "pages",
-      label: "Go to",
+      label: t("shell.command.goTo"),
       // Every tab too, so "assets" or "budgets" jumps straight there.
       items: [
-        ...destinations(workspace.kind).map((item) => ({ id: `p-${item.href}`, label: item.title, hint: item.group, icon: item.icon, run: go(item.href) })),
-        { id: "p-integrations", label: "Integrations", hint: "Settings", icon: Plug, run: go("/integrations") },
-        { id: "p-settings", label: "Settings", hint: "Workspace", icon: Settings, run: go("/settings") },
+        ...destinations(workspace.kind).map((item) => ({ id: `p-${item.href}`, label: translateNav(item.title, t), hint: translateNav(item.group, t), icon: item.icon, run: go(item.href) })),
+        { id: "p-integrations", label: t("shell.nav.integrations"), hint: t("shell.command.settings"), icon: Plug, run: go("/integrations") },
+        { id: "p-settings", label: t("shell.nav.settings"), hint: t("shell.command.workspace"), icon: Settings, run: go("/settings") },
       ],
     };
     return [...ask, actions, pages];
-  }, [query, workspace.kind]);
+  }, [query, workspace.kind, t]);
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
       <CommandDialogPopup instant>
         <Command items={groups}>
-          <CommandInput placeholder="Search pages, record something, or ask a question…" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <CommandInput placeholder={t("shell.command.search")} value={query} onChange={(event) => setQuery(event.target.value)} />
           <CommandPanel>
             <CommandEmpty>
-              <p className="py-6 text-center text-sm text-muted-foreground">Nothing matches. Press Enter on “Ask” to ask the Copilot.</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">{t("shell.command.empty")}</p>
             </CommandEmpty>
             <CommandList>
               {(group: PaletteGroup, index: number) => (

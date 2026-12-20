@@ -1,8 +1,11 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 
-export default function Loading() {
+export default async function Loading() {
+  const locale = await getRequestLocale();
   return (
-    <div className="space-y-5" role="status" aria-busy="true" aria-label="Loading invitation">
+    <div className="space-y-5" role="status" aria-busy="true" aria-label={translate(locale, "public.auth.loadingInvitation")}>
       <Skeleton className="size-10 rounded-xl" />
       <div className="space-y-2">
         <Skeleton className="h-5 w-4/5" />

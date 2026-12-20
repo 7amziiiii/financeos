@@ -23,6 +23,7 @@ export type WorkspaceSettings = {
 };
 
 export type UserPreferences = {
+  locale?: "en" | "ar-PS";
   theme?: "system" | "light" | "dark";
   /** `en-IN` groups as 1,00,000 (lakh); `en-US` as 100,000. */
   numberLocale?: "en-IN" | "en-US";

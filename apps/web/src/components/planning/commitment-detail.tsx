@@ -14,6 +14,7 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import type { CommitmentDetail, OccurrenceView } from "@/lib/api/types/planning";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
+import { useLocale } from "@/lib/locale-context";
 import { CommitmentFormDialog } from "./commitment-form";
 import { ConfirmDialog, OccurrenceTable } from "./occurrence-history";
 import { MarkPaidDialog, type PayTarget, SkipDialog, type SkipTarget, undoPayment } from "./payment-dialogs";
@@ -22,6 +23,7 @@ import { DueDate, KindIcon } from "./shared";
 /** One commitment: schedule, payment history, stats and every action on it. */
 export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const { money, canWrite, workspace, isBusiness } = useApp();
+  const { t } = useLocale();
   const router = useRouter();
   const day = today(workspace.timezone);
   const [detail, setDetail] = useState<CommitmentDetail | null>(null);
@@ -91,7 +93,7 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
       <Dialog open={Boolean(id)} onOpenChange={(open) => !open && onClose()}>
         <DialogPopup className="w-full max-w-xl">
           <DialogHeader>
-            <DialogTitle>{c?.name ?? "Commitment"}</DialogTitle>
+            <DialogTitle>{c?.name ?? t("planning.commitmentDetail.title")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-5">
             {error && <p className="text-sm text-destructive-foreground">{error}</p>}
@@ -115,20 +117,20 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                       {c.currency !== c.baseCurrency && c.baseAmount !== null ? ` · ≈ ${money(c.baseAmount)}` : ""}
                     </p>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <StatusBadge status={c.overdue ? "overdue" : c.status} label={c.overdue ? "Payment not recorded" : undefined} />
-                      {c.autoPay && <StatusBadge status="scheduled" label={c.direction === "in" ? "Arrives automatically" : "Auto-pay"} />}
+                      <StatusBadge status={c.overdue ? "overdue" : c.status} label={c.overdue ? t("planning.commitmentDetail.paymentNotRecorded") : undefined} />
+                      {c.autoPay && <StatusBadge status="scheduled" label={c.direction === "in" ? t("planning.commitmentForm.arrivesAutomatically") : t("planning.commitmentDetail.autoPay")} />}
                     </div>
                   </div>
                 </div>
 
                 {c.subscriptionId && (
                   <p className="flex items-center justify-between gap-2 rounded-lg bg-sky-500/10 px-3 py-2 text-sm text-sky-700 dark:text-sky-300">
-                    This is a subscription: plan, expiry and cancellation deadline live on its page.
+                    {t("planning.commitmentDetail.subscriptionNotice")}
                     <Link
                       href={`/subscriptions/${c.subscriptionId}`}
                       className="inline-flex shrink-0 items-center gap-1 font-medium underline-offset-4 hover:underline"
                     >
-                      Open <ExternalLink className="size-3.5" />
+                      {t("planning.commitmentDetail.open")} <ExternalLink className="size-3.5" />
                     </Link>
                   </p>
                 )}
@@ -143,12 +145,12 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                           if (occurrence) setPaying(payTarget(occurrence));
                         }}
                       >
-                        Mark {formatDay(c.nextOccurrence.dueDate, "short")} as {c.direction === "in" ? "received" : "paid"}
+                        {t("planning.commitmentDetail.markAs", { date: formatDay(c.nextOccurrence.dueDate, "short"), status: c.direction === "in" ? t("planning.commitmentDetail.received") : t("planning.commitmentDetail.paid") })}
                       </Button>
                     )}
                     {!c.subscriptionId && (
                       <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                        <Pencil className="size-3.5" /> Edit
+                        <Pencil className="size-3.5" /> {t("planning.commitmentDetail.edit")}
                       </Button>
                     )}
                     {c.status === "active" && (
@@ -156,9 +158,9 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                         size="sm"
                         variant="outline"
                         loading={busy === "pause"}
-                        onClick={() => void act("pause", `/commitments/${c.id}/pause`, "POST", "Paused; no reminders until you resume")}
+                        onClick={() => void act("pause", `/commitments/${c.id}/pause`, "POST", t("planning.commitmentDetail.pauseToast"))}
                       >
-                        <Pause className="size-3.5" /> Pause
+                        <Pause className="size-3.5" /> {t("planning.commitmentDetail.pause")}
                       </Button>
                     )}
                     {c.status !== "active" && (
@@ -166,18 +168,18 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                         size="sm"
                         variant="outline"
                         loading={busy === "resume"}
-                        onClick={() => void act("resume", `/commitments/${c.id}/resume`, "POST", "Resumed")}
+                        onClick={() => void act("resume", `/commitments/${c.id}/resume`, "POST", t("planning.commitmentDetail.resumed"))}
                       >
-                        <Play className="size-3.5" /> Resume
+                        <Play className="size-3.5" /> {t("planning.commitmentDetail.resume")}
                       </Button>
                     )}
                     {c.status !== "ended" && (
                       <Button size="sm" variant="ghost" onClick={() => setConfirm("end")}>
-                        <Square className="size-3.5" /> End
+                        <Square className="size-3.5" /> {t("planning.commitmentDetail.end")}
                       </Button>
                     )}
                     <Button size="sm" variant="ghost" onClick={() => setConfirm("delete")}>
-                      <Trash2 className="size-3.5" /> Delete
+                      <Trash2 className="size-3.5" /> {t("planning.commitmentDetail.delete")}
                     </Button>
                   </div>
                 )}
@@ -185,23 +187,23 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                 <Facts
                   items={[
                     {
-                      label: "Next due",
+                      label: t("planning.commitmentDetail.nextDue"),
                       value:
                         c.status === "active" ? (
                           <DueDate date={c.nextOccurrence?.dueDate ?? c.nextDueDate} today={day} />
                         ) : c.status === "paused" ? (
-                          "Paused"
+                          t("planning.commitmentDetail.paused")
                         ) : (
-                          "Ended"
+                          t("planning.commitmentDetail.ended")
                         ),
                     },
-                    { label: c.direction === "in" ? "From" : "Paid to", value: c.payee ?? c.counterpartyName ?? "—" },
-                    { label: c.direction === "in" ? "Into" : "Paid from", value: c.accountName ?? "—" },
-                    c.liabilityName ? { label: "Loan", value: c.liabilityName } : { label: "Category", value: c.categoryName ?? "Uncategorized" },
-                    isBusiness ? { label: "Project", value: c.projectName ?? "No project" } : false,
-                    { label: "Schedule", value: `${formatDay(c.startDate)}${c.endDate ? ` → ${formatDay(c.endDate)}` : ""}` },
+                    { label: c.direction === "in" ? t("planning.commitmentDetail.from") : t("planning.commitmentDetail.paidTo"), value: c.payee ?? c.counterpartyName ?? "—" },
+                    { label: c.direction === "in" ? t("planning.commitmentDetail.into") : t("planning.commitmentDetail.paidFrom"), value: c.accountName ?? "—" },
+                    c.liabilityName ? { label: t("planning.commitmentDetail.loan"), value: c.liabilityName } : { label: t("planning.commitmentDetail.category"), value: c.categoryName ?? t("planning.commitmentDetail.uncategorized") },
+                    isBusiness ? { label: t("planning.commitmentDetail.project"), value: c.projectName ?? t("planning.shared.noProject") } : false,
+                    { label: t("planning.commitmentDetail.schedule"), value: `${formatDay(c.startDate)}${c.endDate ? ` → ${formatDay(c.endDate)}` : ""}` },
                     {
-                      label: "Monthly equivalent",
+                      label: t("planning.commitmentDetail.monthlyEquivalent"),
                       value: (
                         <span className="tabular-nums">
                           {money(c.monthlyEquivalentBase ?? c.monthlyEquivalent, c.monthlyEquivalentBase !== null ? undefined : c.currency)}
@@ -209,21 +211,21 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                       ),
                     },
                     {
-                      label: "A year",
+                      label: t("planning.commitmentDetail.year"),
                       value: (
                         <span className="tabular-nums">{money(c.annualizedBase ?? c.annualized, c.annualizedBase !== null ? undefined : c.currency)}</span>
                       ),
                     },
-                    { label: "Reminders", value: c.effectiveReminderOffsets.map((o) => (o === 0 ? "on the day" : `${o}d`)).join(", ") || "None" },
+                    { label: t("planning.commitmentDetail.reminders"), value: c.effectiveReminderOffsets.map((o) => (o === 0 ? t("planning.commitmentDetail.onTheDay") : `${o}d`)).join(", ") || t("planning.commitmentDetail.none") },
                     {
-                      label: "Paid so far",
+                      label: t("planning.commitmentDetail.paidSoFar"),
                       value: c.stats.transactionsHref ? (
                         <Link
                           href={c.stats.transactionsHref}
                           className="tabular-nums hover:underline"
                         >{`${c.stats.paidCount} · ${money(c.stats.totalPaidBase)}`}</Link>
                       ) : (
-                        "Nothing yet"
+                        t("planning.commitmentDetail.nothingYet")
                       ),
                     },
                   ]}
@@ -232,7 +234,7 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
 
                 {c.upcoming.length > 0 && (
                   <div className="space-y-1.5">
-                    <p className="text-xs font-medium text-muted-foreground">Coming up</p>
+                    <p className="text-xs font-medium text-muted-foreground">{t("planning.commitmentDetail.comingUp")}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {c.upcoming.map((u) => (
                         <span key={u.date} className="rounded-md bg-muted px-2 py-1 text-xs tabular-nums">
@@ -244,7 +246,7 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                 )}
 
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-muted-foreground">History</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("planning.commitmentDetail.history")}</p>
                   <OccurrenceTable
                     occurrences={c.occurrences}
                     canWrite={canWrite}
@@ -259,7 +261,7 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
           </DialogPanel>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={onClose}>
-              Close
+              {t("planning.commitmentDetail.close")}
             </Button>
           </DialogFooter>
         </DialogPopup>
@@ -277,13 +279,13 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
       <ConfirmDialog
         open={undoing !== null}
         onOpenChange={(open) => !open && setUndoing(null)}
-        title="Undo this payment?"
+        title={t("planning.commitmentDetail.undoTitle")}
         description={
           undoing?.transaction?.createdByPayment
-            ? "It goes back to scheduled and the transaction recorded for it is voided."
-            : "It goes back to scheduled. A linked transaction stays in your ledger, unlinked."
+            ? t("planning.commitmentDetail.undoVoided")
+            : t("planning.commitmentDetail.undoUnlinked")
         }
-        confirmLabel="Undo payment"
+        confirmLabel={t("planning.commitmentDetail.undoPayment")}
         busy={busy === "undo"}
         onConfirm={async () => {
           if (!undoing) return;
@@ -298,25 +300,25 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
       <ConfirmDialog
         open={confirm === "end"}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title={`End ${c?.name ?? "this commitment"}?`}
-        description="No more payments are expected or reminded. Paid history stays; you can resume it later."
-        confirmLabel="End commitment"
+        title={t("planning.commitmentDetail.endTitle", { name: c?.name ?? t("planning.commitmentDetail.title") })}
+        description={t("planning.commitmentDetail.endDescription")}
+        confirmLabel={t("planning.commitmentDetail.endConfirm")}
         busy={busy === "end"}
-        onConfirm={() => c && void act("end", `/commitments/${c.id}/end`, "POST", "Ended; the history is kept")}
+        onConfirm={() => c && void act("end", `/commitments/${c.id}/end`, "POST", t("planning.commitmentDetail.endedToast"))}
       />
       <ConfirmDialog
         open={confirm === "delete"}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title={`Delete ${c?.name ?? "this commitment"}?`}
+        title={t("planning.commitmentDetail.deleteTitle", { name: c?.name ?? t("planning.commitmentDetail.title") })}
         description={
           c?.stats.paidCount
-            ? "It has payment history, so it will be ended and kept instead. Transactions are never removed."
-            : "It has no payments, so it is removed completely."
+            ? t("planning.commitmentDetail.deleteWithHistory")
+            : t("planning.commitmentDetail.deleteWithoutHistory")
         }
-        confirmLabel={c?.stats.paidCount ? "End and keep" : "Delete"}
+        confirmLabel={c?.stats.paidCount ? t("planning.commitmentDetail.endAndKeep") : t("planning.commitmentDetail.delete")}
         busy={busy === "delete"}
         onConfirm={() =>
-          c && void act("delete", `/commitments/${c.id}`, "DELETE", c.stats.paidCount ? "It has history, so it was ended and kept" : "Commitment deleted")
+          c && void act("delete", `/commitments/${c.id}`, "DELETE", c.stats.paidCount ? t("planning.commitmentDetail.keptToast") : t("planning.commitmentDetail.deletedToast"))
         }
       />
     </>

@@ -18,6 +18,7 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { initials } from "@/lib/format";
 import { toast } from "@/lib/toast";
+import { useLocale } from "@/lib/locale-context";
 
 /** A workspace reads as a mark before it reads as a name, as in TeamOS. */
 export function WorkspaceMark({ workspace, className }: { workspace: { id: string; name: string }; className?: string }) {
@@ -38,6 +39,7 @@ export function WorkspaceMark({ workspace, className }: { workspace: { id: strin
 
 export function WorkspaceSwitcher() {
   const { me, workspace } = useApp();
+  const { t } = useLocale();
   const router = useRouter();
   const [switchingTo, setSwitchingTo] = useState<string | null>(null);
 
@@ -64,14 +66,14 @@ export function WorkspaceSwitcher() {
             <span className="min-w-0 flex-1 truncate text-left">
               <span className="block truncate font-medium text-foreground text-sm leading-tight">{workspace.name}</span>
               <span className="block truncate text-[11px] text-muted-foreground leading-tight">
-                {workspace.kind === "business" ? "Business" : "Personal"} · {workspace.baseCurrency}
+                {t(workspace.kind === "business" ? "shell.workspace.business" : "shell.workspace.personal")} · {workspace.baseCurrency}
               </span>
             </span>
             <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:text-foreground" />
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-[max(16rem,var(--anchor-width))] p-1.5" align="start" side="bottom" sideOffset={6}>
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] uppercase tracking-wide">Workspaces</DropdownMenuLabel>
+              <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] uppercase tracking-wide">{t("shell.workspace.workspaces")}</DropdownMenuLabel>
               {me.workspaces.map((ws) => {
                 const current = ws.id === workspace.id;
                 return (
@@ -82,7 +84,7 @@ export function WorkspaceSwitcher() {
                   >
                     <WorkspaceMark workspace={ws} />
                     <span className="min-w-0 flex-1 truncate font-medium">{ws.name}</span>
-                    <span className="text-muted-foreground">{ws.kind === "business" ? <Briefcase className="size-3.5" /> : <User className="size-3.5" />}</span>
+                    <span className="text-muted-foreground" aria-label={t(ws.kind === "business" ? "shell.workspace.business" : "shell.workspace.personal")}>{ws.kind === "business" ? <Briefcase className="size-3.5" /> : <User className="size-3.5" />}</span>
                     {switchingTo === ws.id ? (
                       <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
                     ) : current ? (
@@ -97,7 +99,7 @@ export function WorkspaceSwitcher() {
               <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border border-dashed text-muted-foreground">
                 <Plus className="size-3.5" />
               </span>
-              <span className="truncate">Add workspace</span>
+              <span className="truncate">{t("shell.workspace.add")}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

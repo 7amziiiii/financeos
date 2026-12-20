@@ -13,6 +13,7 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import type { BudgetPeriod, BudgetView } from "@/lib/api/types/planning";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
+import { useLocale } from "@/lib/locale-context";
 import { categoryOptions, Field, FormError, fromOption, NONE, OptionSelect, projectOptions, useCatalog } from "./shared";
 
 export const PERIOD_LABELS: Record<BudgetPeriod, string> = {
@@ -36,6 +37,7 @@ export function BudgetFormDialog({
   onSaved?: (id: string) => void;
 }) {
   const id = useId();
+  const { t } = useLocale();
   const router = useRouter();
   const { workspace, isBusiness } = useApp();
   const { categories, projects } = useCatalog({ projects: isBusiness });
@@ -77,11 +79,11 @@ export function BudgetFormDialog({
     event.preventDefault();
     setError(null);
     const amountMinor = parseMoneyInput(amount, workspace.baseCurrency);
-    if (!amountMinor) return setError("Enter the budget amount, e.g. 15,000");
-    if (usesCategory && !categoryId) return setError("Choose the category to budget");
-    if (usesProject && !projectId) return setError("Choose the project to budget");
+    if (!amountMinor) return setError(t("planning.budget.invalidAmount"));
+    if (usesCategory && !categoryId) return setError(t("planning.budget.chooseCategoryError"));
+    if (usesProject && !projectId) return setError(t("planning.budget.chooseProjectError"));
     const alertThreshold = Number(threshold);
-    if (!Number.isInteger(alertThreshold) || alertThreshold < 1 || alertThreshold > 200) return setError("The warning threshold is a percentage from 1 to 200");
+    if (!Number.isInteger(alertThreshold) || alertThreshold < 1 || alertThreshold > 200) return setError(t("planning.budget.invalidThreshold"));
     const category = usesCategory ? categories.find((c) => c.id === categoryId) : null;
     const project = usesProject ? projects.find((p) => p.id === projectId) : null;
     const body = {
@@ -101,7 +103,7 @@ export function BudgetFormDialog({
       const saved = budget
         ? await clientApi<{ id: string }>(`/budgets/${budget.id}`, { method: "PATCH", body })
         : await clientApi<{ id: string }>("/budgets", { method: "POST", body });
-      toast.success(budget ? "Budget updated" : "Budget created");
+      toast.success(budget ? t("planning.budget.updated") : t("planning.budget.created"));
       invalidateApiCache("/budgets");
       onOpenChange(false);
       onSaved?.(saved.id);
@@ -114,12 +116,12 @@ export function BudgetFormDialog({
   };
 
   const scopes: Array<{ value: Scope; label: string }> = [
-    { value: "category", label: "A category (with subcategories)" },
-    { value: "workspace", label: "All spending" },
+    { value: "category", label: t("planning.budget.scopeCategory") },
+    { value: "workspace", label: t("planning.budget.scopeWorkspace") },
     ...(isBusiness
       ? [
-          { value: "project" as const, label: "A project" },
-          { value: "category_project" as const, label: "A category within a project" },
+          { value: "project" as const, label: t("planning.budget.scopeProject") },
+          { value: "category_project" as const, label: t("planning.budget.scopeCategoryProject") },
         ]
       : []),
   ];
@@ -129,62 +131,67 @@ export function BudgetFormDialog({
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{budget ? `Edit ${budget.name}` : "Create budget"}</DialogTitle>
+            <DialogTitle>{budget ? t("planning.budget.edit", { name: budget.name }) : t("planning.budget.create")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-4">
-            <Field label="What it covers" htmlFor={`${id}-scope`}>
-              <OptionSelect id={`${id}-scope`} value={scope} onChange={(v) => setScope(v as Scope)} options={scopes} placeholder="Scope" />
+            <Field label={t("planning.budget.covers")} htmlFor={`${id}-scope`}>
+              <OptionSelect id={`${id}-scope`} value={scope} onChange={(v) => setScope(v as Scope)} options={scopes} placeholder={t("planning.budget.scopePlaceholder")} />
             </Field>
             {usesCategory && (
-              <Field label="Category" htmlFor={`${id}-category`} hint="Spending in its subcategories counts too; refunds are subtracted.">
+              <Field label={t("planning.budget.category")} htmlFor={`${id}-category`} hint={t("planning.budget.categoryHint")}>
                 <OptionSelect
                   id={`${id}-category`}
                   value={categoryId ?? NONE}
                   onChange={(v) => setCategoryId(fromOption(v))}
-                  options={categoryOptions(categories, "expense", "Choose a category")}
-                  placeholder="Choose a category"
+                  options={categoryOptions(categories, "expense", t("planning.budget.categoryPlaceholder"))}
+                  placeholder={t("planning.budget.categoryPlaceholder")}
                 />
               </Field>
             )}
             {usesProject && (
-              <Field label="Project" htmlFor={`${id}-project`}>
+              <Field label={t("planning.budget.project")} htmlFor={`${id}-project`}>
                 <OptionSelect
                   id={`${id}-project`}
                   value={projectId ?? NONE}
                   onChange={(v) => setProjectId(fromOption(v))}
-                  options={projectOptions(projects, "Choose a project")}
-                  placeholder="Choose a project"
+                  options={projectOptions(projects, t("planning.budget.projectPlaceholder"))}
+                  placeholder={t("planning.budget.projectPlaceholder")}
                 />
               </Field>
             )}
-            <Field label="Name" htmlFor={`${id}-name`} hint="Leave empty to use the category or project name.">
-              <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder="Groceries, Marketing Q4…" />
+            <Field label={t("planning.budget.name")} htmlFor={`${id}-name`} hint={t("planning.budget.nameHint")}>
+              <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("planning.budget.namePlaceholder")} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Period" htmlFor={`${id}-period`}>
+              <Field label={t("planning.budget.period")} htmlFor={`${id}-period`}>
                 <OptionSelect
                   id={`${id}-period`}
                   value={period}
                   onChange={(v) => setPeriod(v as BudgetPeriod)}
-                  options={Object.entries(PERIOD_LABELS).map(([value, label]) => ({ value, label }))}
-                  placeholder="Period"
+                  options={[
+                    { value: "monthly", label: t("planning.budget.monthly") },
+                    { value: "quarterly", label: t("planning.budget.quarterly") },
+                    { value: "yearly", label: t("planning.budget.yearly") },
+                    { value: "total", label: t("planning.budget.total") },
+                  ]}
+                  placeholder={t("planning.budget.periodPlaceholder")}
                 />
               </Field>
               <Field
-                label={`Amount (${workspace.baseCurrency})`}
+                label={t("planning.budget.amount", { currency: workspace.baseCurrency })}
                 htmlFor={`${id}-amount`}
-                hint={period === "total" ? "For the whole span." : `Per ${period.replace("ly", "")}.`}
+                hint={period === "total" ? t("planning.budget.totalHint") : t("planning.budget.perPeriod", { period: period.replace("ly", "") })}
               >
                 <Input id={`${id}-amount`} inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} className="tabular-nums" />
               </Field>
-              <Field label="Starts" htmlFor={`${id}-start`}>
+              <Field label={t("planning.budget.starts")} htmlFor={`${id}-start`}>
                 <Input id={`${id}-start`} type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} />
               </Field>
-              <Field label="Ends" htmlFor={`${id}-end`} hint={period === "total" ? "Optional; open-ended if empty." : "Optional."}>
+              <Field label={t("planning.budget.ends")} htmlFor={`${id}-end`} hint={period === "total" ? t("planning.budget.optionalOpen") : t("planning.budget.optional")}>
                 <Input id={`${id}-end`} type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
               </Field>
             </div>
-            <Field label="Warn me at" htmlFor={`${id}-threshold`} hint="Percent of the budget. You are also told when it is used up.">
+            <Field label={t("planning.budget.warnAt")} htmlFor={`${id}-threshold`} hint={t("planning.budget.warnHint")}>
               <div className="flex items-center gap-2">
                 <Input
                   id={`${id}-threshold`}
@@ -199,23 +206,23 @@ export function BudgetFormDialog({
             {budget && (
               <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
                 <span>
-                  Active
-                  <span className="block text-xs text-muted-foreground">Inactive budgets keep their history but send no alerts.</span>
+                  {t("planning.budget.active")}
+                  <span className="block text-xs text-muted-foreground">{t("planning.budget.inactiveHelp")}</span>
                 </span>
                 <Switch checked={active} onCheckedChange={setActive} />
               </label>
             )}
-            <Field label="Notes" htmlFor={`${id}-notes`}>
+            <Field label={t("planning.budget.notes")} htmlFor={`${id}-notes`}>
               <Textarea id={`${id}-notes`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
             <FormError message={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("planning.budget.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {budget ? "Save" : "Create budget"}
+              {budget ? t("planning.budget.save") : t("planning.budget.createAction")}
             </Button>
           </DialogFooter>
         </form>

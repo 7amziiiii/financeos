@@ -21,12 +21,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteSection } from "@/components/marketing/site-chrome";
 import { Button } from "@/components/ui/button";
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate, type MessageKey } from "@/lib/i18n";
 
-export const metadata: Metadata = {
-  title: "FinanceOS — personal and business money in one ledger",
-  description:
-    "Capture receipts and screenshots, connect bKash, banks and apps, and ask in English or বাংলা. One clean ledger for your household and your company; AI does the typing, you stay in control.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getRequestLocale();
+  return { title: translate(locale, "public.welcome.metadataTitle"), description: translate(locale, "public.welcome.metadataDescription") };
+}
 
 const FEATURES: Array<{ icon: LucideIcon; title: string; body: string; tone: string }> = [
   {
@@ -126,41 +127,41 @@ const FAQ = [
   },
 ];
 
-function ProductPreview() {
+function ProductPreview({ t }: { t: (key: Parameters<typeof translate>[1]) => string }) {
   return (
     <div className="relative mx-auto w-full max-w-md" aria-hidden>
       <div className="absolute -inset-6 -z-10 rounded-[2rem] bg-gradient-to-br from-violet-500/15 via-sky-500/10 to-emerald-500/15 blur-2xl" />
       <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-lg/5">
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-xl border border-border p-3">
-            <p className="text-[11px] text-muted-foreground">Cash on hand</p>
+            <p className="text-[11px] text-muted-foreground">{t("public.welcome.cashOnHand")}</p>
             <p className="font-semibold tabular-nums">৳1,24,850.00</p>
           </div>
           <div className="rounded-xl border border-border p-3">
-            <p className="text-[11px] text-muted-foreground">Spent this month</p>
+            <p className="text-[11px] text-muted-foreground">{t("public.welcome.spentThisMonth")}</p>
             <p className="font-semibold tabular-nums">৳38,410.00</p>
           </div>
         </div>
         <div className="space-y-2 rounded-xl bg-muted/40 p-3">
-          <p className="ms-auto w-fit rounded-2xl rounded-br-md bg-primary px-3 py-1.5 text-xs text-primary-foreground">office rent 15000 bkash e dilam</p>
+          <p dir="auto" className="ms-auto w-fit rounded-2xl rounded-br-md bg-primary px-3 py-1.5 text-xs text-primary-foreground">{t("public.welcome.captureExample")}</p>
           <div className="rounded-xl border border-violet-500/30 bg-card p-2.5">
             <p className="flex items-center gap-1.5 text-xs font-medium">
-              <Sparkles className="size-3.5 text-violet-500" /> Record an expense
-              <span className="rounded-full bg-violet-500/10 px-1.5 text-[10px] font-normal text-violet-700 dark:text-violet-300">Not saved yet</span>
+              <Sparkles className="size-3.5 text-violet-500" /> {t("public.welcome.recordExpense")}
+              <span className="rounded-full bg-violet-500/10 px-1.5 text-[10px] font-normal text-violet-700 dark:text-violet-300">{t("public.welcome.notSaved")}</span>
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">৳15,000.00 · Office Rent · from bKash · today</p>
             <div className="mt-2 flex gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-0.5 text-[11px] text-primary-foreground">
-                <Check className="size-3" /> Confirm
+                <Check className="size-3" /> {t("public.welcome.confirm")}
               </span>
-              <span className="rounded-md px-2 py-0.5 text-[11px] text-muted-foreground">Discard</span>
+              <span className="rounded-md px-2 py-0.5 text-[11px] text-muted-foreground">{t("public.welcome.discard")}</span>
             </div>
           </div>
         </div>
         <div className="space-y-1.5">
           {[
-            ["Netflix renews in 3 days", "৳1,100.00"],
-            ["Internet bill due Friday", "৳1,500.00"],
+            [t("public.welcome.netflix"), "৳1,100.00"],
+            [t("public.welcome.internet"), "৳1,500.00"],
           ].map(([label, amount]) => (
             <div key={label} className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-xs">
               <span className="flex items-center gap-1.5">
@@ -175,30 +176,31 @@ function ProductPreview() {
   );
 }
 
-export default function WelcomePage() {
+export default async function WelcomePage() {
+  const locale = await getRequestLocale();
+  const t = (key: string) => translate(locale, key as MessageKey);
   return (
     <>
       <SiteSection className="grid items-center gap-12 py-16 md:py-24 lg:grid-cols-2">
         <div className="space-y-6">
           <p className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
-            <Sparkles className="size-3.5 text-violet-500" aria-hidden /> Personal and business money, one ledger
+            <Sparkles className="size-3.5 text-violet-500" aria-hidden /> {t("public.welcome.badge")}
           </p>
-          <h1 className="font-semibold text-4xl tracking-tight md:text-5xl">Know where every taka goes.</h1>
+          <h1 className="font-semibold text-4xl tracking-tight md:text-5xl">{t("public.welcome.headline")}</h1>
           <p className="max-w-xl text-lg text-muted-foreground">
-            Capture receipts, SMS and screenshots, connect bKash, banks and apps, and ask in English or বাংলা. FinanceOS keeps one clean ledger for your household
-            and your company — AI does the typing, you stay in control.
+            {t("public.welcome.intro")}
           </p>
           <div className="flex flex-wrap gap-3">
             <Button size="lg" render={<Link href="/sign-up" />}>
-              Start free <ArrowRight aria-hidden />
+              {t("public.welcome.startFree")} <ArrowRight aria-hidden />
             </Button>
             <Button size="lg" variant="outline" render={<Link href="/pricing" />}>
-              See pricing
+              {t("public.welcome.seePricing")}
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">Free plan, no card needed. Export or delete your data any time.</p>
+          <p className="text-xs text-muted-foreground">{t("public.welcome.freeNote")}</p>
         </div>
-        <ProductPreview />
+        <ProductPreview t={t} />
       </SiteSection>
 
       <SiteSection className="py-10">
@@ -206,8 +208,8 @@ export default function WelcomePage() {
           {STEPS.map((step, index) => (
             <li key={step.title} className="rounded-xl border border-border bg-card p-4">
               <p className="text-xs text-muted-foreground tabular-nums">0{index + 1}</p>
-              <p className="mt-1 font-semibold">{step.title}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{step.body}</p>
+              <p className="mt-1 font-semibold">{t(`public.welcome.steps.${index}.title`)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t(`public.welcome.steps.${index}.body`)}</p>
             </li>
           ))}
         </ol>
@@ -215,17 +217,17 @@ export default function WelcomePage() {
 
       <SiteSection id="features" className="py-16">
         <div className="mb-8 max-w-2xl space-y-2">
-          <h2 className="font-semibold text-3xl tracking-tight">Everything your money touches</h2>
-          <p className="text-muted-foreground">From a cup of tea paid by bKash to your company's payroll, in one place that stays accurate.</p>
+          <h2 className="font-semibold text-3xl tracking-tight">{t("public.welcome.featureHeading")}</h2>
+          <p className="text-muted-foreground">{t("public.welcome.featureIntro")}</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((feature) => (
+          {FEATURES.map((feature, index) => (
             <div key={feature.title} className="rounded-xl border border-border bg-card p-5">
               <span className={`flex size-9 items-center justify-center rounded-lg ${feature.tone}`}>
                 <feature.icon className="size-4.5" aria-hidden />
               </span>
-              <h3 className="mt-3 font-semibold">{feature.title}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{feature.body}</p>
+              <h3 className="mt-3 font-semibold">{t(`public.welcome.features.${index}.title`)}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{t(`public.welcome.features.${index}.body`)}</p>
             </div>
           ))}
         </div>
@@ -234,15 +236,15 @@ export default function WelcomePage() {
       <SiteSection className="py-16">
         <div className="rounded-2xl border border-border bg-sidebar p-6 md:p-10">
           <div className="mb-6 max-w-2xl space-y-2">
-            <h2 className="font-semibold text-2xl tracking-tight">Your ledger is the source of truth</h2>
-            <p className="text-muted-foreground">AI helps you keep it complete. It never quietly becomes the record.</p>
+            <h2 className="font-semibold text-2xl tracking-tight">{t("public.welcome.trustHeading")}</h2>
+            <p className="text-muted-foreground">{t("public.welcome.trustIntro")}</p>
           </div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {TRUST.map((item) => (
+          {TRUST.map((item, index) => (
               <div key={item.title} className="space-y-1.5">
                 <item.icon className="size-5 text-foreground/70" aria-hidden />
-                <p className="font-medium">{item.title}</p>
-                <p className="text-sm text-muted-foreground">{item.body}</p>
+                <p className="font-medium">{t(`public.welcome.trust.${index}.title`)}</p>
+                <p className="text-sm text-muted-foreground">{t(`public.welcome.trust.${index}.body`)}</p>
               </div>
             ))}
           </div>
@@ -252,20 +254,20 @@ export default function WelcomePage() {
       <SiteSection className="py-16">
         <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr]">
           <div className="space-y-2">
-            <h2 className="font-semibold text-2xl tracking-tight">Questions</h2>
+            <h2 className="font-semibold text-2xl tracking-tight">{t("public.welcome.questions")}</h2>
             <p className="text-muted-foreground">
-              Something else?{" "}
+              {t("public.welcome.somethingElse")}{" "}
               <Link href="/contact" className="underline underline-offset-4 hover:text-foreground">
-                Write to us
+                {t("public.welcome.writeToUs")}
               </Link>
               .
             </p>
           </div>
           <dl className="divide-y divide-border rounded-xl border border-border bg-card">
-            {FAQ.map((item) => (
+            {FAQ.map((item, index) => (
               <div key={item.q} className="p-4">
-                <dt className="font-medium">{item.q}</dt>
-                <dd className="mt-1 text-sm text-muted-foreground">{item.a}</dd>
+                <dt className="font-medium">{t(`public.welcome.faq.${index}.q`)}</dt>
+                <dd className="mt-1 text-sm text-muted-foreground">{t(`public.welcome.faq.${index}.a`)}</dd>
               </div>
             ))}
           </dl>
@@ -275,11 +277,11 @@ export default function WelcomePage() {
       <SiteSection className="pb-20">
         <div className="flex flex-col items-start gap-4 rounded-2xl bg-primary p-8 text-primary-foreground md:flex-row md:items-center md:justify-between md:p-10">
           <div>
-            <h2 className="font-semibold text-2xl tracking-tight">Start with the next thing you spend.</h2>
-            <p className="mt-1 text-primary-foreground/75">It takes a minute to set up. The free plan stays free.</p>
+            <h2 className="font-semibold text-2xl tracking-tight">{t("public.welcome.finalHeading")}</h2>
+            <p className="mt-1 text-primary-foreground/75">{t("public.welcome.finalBody")}</p>
           </div>
           <Button size="lg" variant="secondary" render={<Link href="/sign-up" />}>
-            Create your account <ArrowRight aria-hidden />
+            {t("public.welcome.createYourAccount")} <ArrowRight aria-hidden />
           </Button>
         </div>
       </SiteSection>

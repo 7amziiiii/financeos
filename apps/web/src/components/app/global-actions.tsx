@@ -57,6 +57,7 @@ import type { Notification } from "@/lib/api/types";
 import { signOut } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
 import { initials, timeAgo } from "@/lib/format";
+import { useLocale } from "@/lib/locale-context";
 
 export type AddKind = "expense" | "income" | "transfer";
 
@@ -70,6 +71,7 @@ export function openCommand(query?: string) {
 }
 
 export function AddMenu({ compact = false }: { compact?: boolean }) {
+  const { t } = useLocale();
   const router = useRouter();
   const { canWrite } = useApp();
   if (!canWrite) return null;
@@ -78,11 +80,11 @@ export function AddMenu({ compact = false }: { compact?: boolean }) {
       <DropdownMenuTrigger
         render={
           compact ? (
-            <Button size="icon" className="size-9" aria-label="Add" />
+            <Button size="icon" className="size-9" aria-label={t("shell.actions.add")} />
           ) : (
             <Button size="xs" className="gap-1">
               <Plus className="size-3.5" />
-              Add
+              {t("shell.actions.add")}
             </Button>
           )
         }
@@ -91,46 +93,46 @@ export function AddMenu({ compact = false }: { compact?: boolean }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60 p-1.5" sideOffset={6}>
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] uppercase tracking-wide">Capture</DropdownMenuLabel>
+          <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] uppercase tracking-wide">{t("shell.actions.capture")}</DropdownMenuLabel>
           <DropdownMenuItem onClick={() => router.push("/capture?mode=screenshot")}>
-            <Camera className="size-4" /> Scan screenshot
+            <Camera className="size-4" /> {t("shell.actions.scanScreenshot")}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => router.push("/capture?mode=receipt")}>
-            <FileUp className="size-4" /> Upload receipt
+            <FileUp className="size-4" /> {t("shell.actions.uploadReceipt")}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => router.push("/capture?mode=text")}>
-            <ClipboardPaste className="size-4" /> Paste text
+            <ClipboardPaste className="size-4" /> {t("shell.actions.pasteText")}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => router.push("/capture?mode=voice")}>
-            <Mic className="size-4" /> Voice
+            <Mic className="size-4" /> {t("shell.actions.voice")}
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] uppercase tracking-wide">Record</DropdownMenuLabel>
+          <DropdownMenuLabel className="px-2 pt-1 pb-1.5 text-[11px] uppercase tracking-wide">{t("shell.actions.record")}</DropdownMenuLabel>
           <DropdownMenuItem onClick={() => openAddTransaction("expense")}>
-            <ArrowUpRight className="size-4" /> Expense
+            <ArrowUpRight className="size-4" /> {t("shell.actions.expense")}
             <DropdownMenuShortcut>E</DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => openAddTransaction("income")}>
-            <ArrowDownLeft className="size-4" /> Income
+            <ArrowDownLeft className="size-4" /> {t("shell.actions.income")}
             <DropdownMenuShortcut>I</DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => openAddTransaction("transfer")}>
-            <ArrowLeftRight className="size-4" /> Transfer
+            <ArrowLeftRight className="size-4" /> {t("shell.actions.transfer")}
             <DropdownMenuShortcut>T</DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => router.push("/wealth/assets?new=1")}>
-            <Car className="size-4" /> Asset
+            <Car className="size-4" /> {t("shell.actions.asset")}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => router.push("/wealth/investments?new=1")}>
-            <ChartLine className="size-4" /> Investment
+            <ChartLine className="size-4" /> {t("shell.actions.investment")}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => router.push("/wealth/liabilities?new=1")}>
-            <Landmark className="size-4" /> Debt
+            <Landmark className="size-4" /> {t("shell.actions.debt")}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => router.push("/wealth/receivables?new=1")}>
-            <HandCoins className="size-4" /> Receivable
+            <HandCoins className="size-4" /> {t("shell.actions.receivable")}
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
@@ -139,6 +141,7 @@ export function AddMenu({ compact = false }: { compact?: boolean }) {
 }
 
 function AskAiButton({ compact }: { compact?: boolean }) {
+  const { t } = useLocale();
   return (
     <Tooltip>
       <TooltipTrigger
@@ -147,14 +150,14 @@ function AskAiButton({ compact }: { compact?: boolean }) {
             variant="ghost"
             size={compact ? "icon" : "icon-sm"}
             className={compact ? "size-10" : undefined}
-            aria-label="Ask AI"
+            aria-label={t("shell.actions.askAi")}
             onClick={() => openCommand()}
           />
         }
       >
         <Sparkles className={compact ? "size-5" : "h-4 w-4"} />
       </TooltipTrigger>
-      <TooltipContent>Ask AI · ⌘K</TooltipContent>
+      <TooltipContent>{t("shell.actions.askAi")} · ⌘K</TooltipContent>
     </Tooltip>
   );
 }
@@ -215,6 +218,7 @@ function NotificationRow({ item, onOpen }: { item: Notification; onOpen: (item: 
 }
 
 function Notifications({ compact }: { compact?: boolean }) {
+  const { t } = useLocale();
   const [items, setItems] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
@@ -253,8 +257,8 @@ function Notifications({ compact }: { compact?: boolean }) {
 
   const shown = filter === "unread" ? items.filter((item) => !item.readAt) : items;
   const groups = [
-    { label: "Today", items: shown.filter((item) => isToday(item.createdAt)) },
-    { label: "Earlier", items: shown.filter((item) => !isToday(item.createdAt)) },
+    { label: t("shell.actions.today"), items: shown.filter((item) => isToday(item.createdAt)) },
+    { label: t("shell.actions.earlier"), items: shown.filter((item) => !isToday(item.createdAt)) },
   ].filter((group) => group.items.length);
   const urgent = items.some((item) => !item.readAt && item.severity === "critical");
 
@@ -272,7 +276,7 @@ function Notifications({ compact }: { compact?: boolean }) {
             variant="ghost"
             size={compact ? "icon" : "icon-sm"}
             className={cn("relative", compact && "size-10")}
-            aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
+            aria-label={`${t("shell.actions.notifications")}${unread ? `، ${unread} ${t("shell.actions.unread")}` : ""}`}
           />
         }
       >
@@ -288,17 +292,17 @@ function Notifications({ compact }: { compact?: boolean }) {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(26rem,calc(100vw-2rem))] overflow-hidden p-0">
         <div className="flex items-center gap-2 px-3.5 pt-3 pb-2">
-          <span className="text-sm font-semibold">Notifications</span>
+          <span className="text-sm font-semibold">{t("shell.actions.notifications")}</span>
           {unread > 0 && (
-            <span className="rounded-full bg-destructive/10 px-1.5 py-px text-[11px] font-semibold text-destructive tabular-nums">{unread} new</span>
+            <span className="rounded-full bg-destructive/10 px-1.5 py-px text-[11px] font-semibold text-destructive tabular-nums">{unread} {t("shell.actions.new")}</span>
           )}
           <div className="ml-auto flex items-center gap-0.5">
             {unread > 0 && (
               <Tooltip>
-                <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Mark all read" onClick={() => void markAll()} />}>
+                <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("shell.actions.markAllRead")} onClick={() => void markAll()} />}>
                   <CheckCheck className="size-4" />
                 </TooltipTrigger>
-                <TooltipContent>Mark all read</TooltipContent>
+                <TooltipContent>{t("shell.actions.markAllRead")}</TooltipContent>
               </Tooltip>
             )}
             <Tooltip>
@@ -307,14 +311,14 @@ function Notifications({ compact }: { compact?: boolean }) {
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Notification settings"
+                    aria-label={t("shell.actions.notificationSettings")}
                     render={<Link href="/settings/notifications" onClick={() => setOpen(false)} />}
                   />
                 }
               >
                 <Settings className="size-4" />
               </TooltipTrigger>
-              <TooltipContent>Notification settings</TooltipContent>
+              <TooltipContent>{t("shell.actions.notificationSettings")}</TooltipContent>
             </Tooltip>
           </div>
         </div>
@@ -329,7 +333,7 @@ function Notifications({ compact }: { compact?: boolean }) {
                 filter === value ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {value}
+              {t(value === "all" ? "shell.actions.all" : "shell.actions.unread")}
               {value === "unread" && unread > 0 && <span className="ml-1 text-muted-foreground tabular-nums">{unread}</span>}
             </button>
           ))}
@@ -340,8 +344,8 @@ function Notifications({ compact }: { compact?: boolean }) {
               <span className={cn("mb-3 flex size-10 items-center justify-center rounded-xl", TONE[filter === "unread" ? "good" : "default"])}>
                 {filter === "unread" ? <CheckCheck className="size-5" /> : <BellOff className="size-5" />}
               </span>
-              <p className="text-sm font-medium">{filter === "unread" ? "You're all caught up" : "Nothing yet"}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Renewal reminders, budget warnings and overdue payments will show up here.</p>
+              <p className="text-sm font-medium">{filter === "unread" ? t("shell.actions.caughtUp") : t("shell.actions.nothingYet")}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("shell.actions.notificationEmpty")}</p>
             </div>
           ) : (
             groups.map((group) => (
@@ -371,11 +375,12 @@ function setTheme(theme: "light" | "dark" | "system") {
 }
 
 function UserMenu() {
+  const { t } = useLocale();
   const { me } = useApp();
   const router = useRouter();
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="rounded-full" aria-label="Account" />}>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="rounded-full" aria-label={t("shell.actions.account")} />}>
         <span className="flex size-6 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
           {initials(me.user.name)}
         </span>
@@ -387,19 +392,19 @@ function UserMenu() {
         </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link href="/settings/profile" />}>
-          <User className="size-4" /> Profile
+          <User className="size-4" /> {t("shell.actions.profile")}
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/settings" />}>
-          <Settings className="size-4" /> Settings
+          <Settings className="size-4" /> {t("shell.nav.settings")}
         </DropdownMenuItem>
         {me.user.isAdmin && (
           <DropdownMenuItem render={<Link href="/admin" />}>
-            <Shield className="size-4" /> Admin
+            <Shield className="size-4" /> {t("shell.nav.admin")}
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-2 pt-1 pb-1 text-[11px] uppercase tracking-wide">Theme</DropdownMenuLabel>
+          <DropdownMenuLabel className="px-2 pt-1 pb-1 text-[11px] uppercase tracking-wide">{t("shell.actions.theme")}</DropdownMenuLabel>
           <div className="flex gap-1 px-1.5 pb-1.5">
             {(
               [
@@ -409,7 +414,7 @@ function UserMenu() {
               ] as const
             ).map(([theme, Icon]) => (
               <Button key={theme} variant="outline" size="xs" className="flex-1 capitalize" onClick={() => setTheme(theme)}>
-                <Icon className="size-3.5" /> {theme}
+                <Icon className="size-3.5" /> {t(`shell.actions.${theme}` as never)}
               </Button>
             ))}
           </div>
@@ -422,7 +427,7 @@ function UserMenu() {
             router.refresh();
           }}
         >
-          <LogOut className="size-4" /> Sign out
+          <LogOut className="size-4" /> {t("shell.actions.signOut")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

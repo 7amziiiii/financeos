@@ -1,6 +1,6 @@
 "use client";
 
-import { ACCOUNT_KIND_LABELS, ACCOUNT_KINDS, type AccountKind, minorToInput, parseMoneyInput, SELECTABLE_CURRENCIES, today } from "@financeos/core";
+import { ACCOUNT_KINDS, type AccountKind, minorToInput, parseMoneyInput, SELECTABLE_CURRENCIES, today } from "@financeos/core";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { useApp } from "@/components/app/app-context";
@@ -15,6 +15,7 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Account } from "@/lib/api/types";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
+import { useLocale } from "@/lib/locale-context";
 
 /** Presets for the providers people in Bangladesh actually use. */
 export const PROVIDERS: Array<{ value: string; label: string; kind: AccountKind; currency?: string }> = [
@@ -38,6 +39,7 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
   const id = useId();
   const router = useRouter();
   const { workspace } = useApp();
+  const { t } = useLocale();
   const [name, setName] = useState("");
   const [provider, setProvider] = useState("bkash");
   const [kind, setKind] = useState<AccountKind>("mobile_wallet");
@@ -81,7 +83,7 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
     event.preventDefault();
     setError(null);
     const openingMinor = parseMoneyInput(opening || "0", currency);
-    if (openingMinor === null) return setError("Enter the opening balance as a number, e.g. 25,000");
+    if (openingMinor === null) return setError(t("money.accounts.form.invalidOpening"));
     const limit = creditLimit ? parseMoneyInput(creditLimit, currency) : null;
     const isLiability = kind === "card";
     const body = {
@@ -103,7 +105,7 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
     try {
       if (account) await clientApi(`/accounts/${account.id}`, { method: "PATCH", body });
       else await clientApi("/accounts", { method: "POST", body });
-      toast.success(account ? "Account updated" : "Account added");
+      toast.success(account ? t("money.accounts.form.saved") : t("money.accounts.form.added"));
       invalidateApiCache("/accounts");
       onOpenChange(false);
       router.refresh();
@@ -119,38 +121,38 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{account ? `Edit ${account.name}` : "Add account"}</DialogTitle>
+            <DialogTitle>{account ? t("money.accounts.form.editTitle", { name: account.name }) : t("money.accounts.form.addTitle")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
             <div className="flex flex-wrap gap-1.5">
               {PROVIDERS.map((p) => (
                 <Button key={p.value} type="button" size="xs" variant={provider === p.value ? "default" : "outline"} onClick={() => chooseProvider(p.value)}>
-                  {p.label}
+                  {p.value === "bank" || p.value === "card" || p.value === "cash" || p.value === "crypto" || p.value === "other" ? t(`money.accounts.providers.${p.value}` as never) : p.label}
                 </Button>
               ))}
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`${id}-name`}>Name</Label>
-              <Input id={`${id}-name`} required value={name} onChange={(e) => setName(e.target.value)} placeholder="BRAC Bank savings, Personal bKash…" />
+              <Label htmlFor={`${id}-name`}>{t("money.accounts.form.name")}</Label>
+              <Input id={`${id}-name`} required value={name} onChange={(e) => setName(e.target.value)} placeholder={t("money.accounts.form.namePlaceholder")} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor={`${id}-kind`}>Type</Label>
+                <Label htmlFor={`${id}-kind`}>{t("money.accounts.form.type")}</Label>
                 <Select value={kind} onValueChange={(v) => typeof v === "string" && setKind(v as AccountKind)}>
                   <SelectTrigger id={`${id}-kind`}>
-                    <SelectValue>{ACCOUNT_KIND_LABELS[kind]}</SelectValue>
+                    <SelectValue>{t(`money.accounts.kind.${kind}` as never)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {ACCOUNT_KINDS.map((k) => (
                       <SelectItem key={k} value={k}>
-                        {ACCOUNT_KIND_LABELS[k]}
+                        {t(`money.accounts.kind.${k}` as never)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`${id}-currency`}>Currency</Label>
+                <Label htmlFor={`${id}-currency`}>{t("money.accounts.form.currency")}</Label>
                 <Select value={currency} onValueChange={(v) => typeof v === "string" && setCurrency(v)}>
                   <SelectTrigger id={`${id}-currency`}>
                     <SelectValue>{currency}</SelectValue>
@@ -167,39 +169,39 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor={`${id}-opening`}>{kind === "card" ? "Amount owed on" : "Balance on"}</Label>
+                <Label htmlFor={`${id}-opening`}>{kind === "card" ? t("money.accounts.form.amountOwedOn") : t("money.accounts.form.balanceOn")}</Label>
                 <Input id={`${id}-opening`} inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} />
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`${id}-date`}>Date</Label>
+                <Label htmlFor={`${id}-date`}>{t("money.accounts.form.date")}</Label>
                 <Input id={`${id}-date`} type="date" value={openingDate} onChange={(e) => setOpeningDate(e.target.value)} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor={`${id}-institution`}>Institution</Label>
+                <Label htmlFor={`${id}-institution`}>{t("money.accounts.form.institution")}</Label>
                 <Input id={`${id}-institution`} value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="City Bank" />
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`${id}-mask`}>Last digits</Label>
+                <Label htmlFor={`${id}-mask`}>{t("money.accounts.form.lastDigits")}</Label>
                 <Input id={`${id}-mask`} maxLength={8} value={mask} onChange={(e) => setMask(e.target.value)} placeholder="4321" />
               </div>
             </div>
             {kind === "card" && (
               <div className="space-y-1">
-                <Label htmlFor={`${id}-limit`}>Credit limit</Label>
+                <Label htmlFor={`${id}-limit`}>{t("money.accounts.form.creditLimit")}</Label>
                 <Input id={`${id}-limit`} inputMode="decimal" value={creditLimit} onChange={(e) => setCreditLimit(e.target.value)} />
               </div>
             )}
             <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
               <span>
-                Count in net worth
-                <span className="block text-xs text-muted-foreground">Turn off for accounts that hold money that is not yours.</span>
+                {t("money.accounts.form.countInNetWorth")}
+                <span className="block text-xs text-muted-foreground">{t("money.accounts.form.excludeHelp")}</span>
               </span>
               <Switch checked={includeInNetWorth} onCheckedChange={setIncludeInNetWorth} />
             </label>
             <div className="space-y-1">
-              <Label htmlFor={`${id}-notes`}>Notes</Label>
+              <Label htmlFor={`${id}-notes`}>{t("money.accounts.form.notes")}</Label>
               <Textarea id={`${id}-notes`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
             {error && (
@@ -210,10 +212,10 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("money.accounts.form.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {account ? "Save" : "Add account"}
+              {account ? t("money.accounts.form.save") : t("money.accounts.form.add")}
             </Button>
           </DialogFooter>
         </form>

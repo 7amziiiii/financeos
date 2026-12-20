@@ -6,8 +6,13 @@ import { loadTransactions } from "@/components/transactions/load";
 import { TransactionsView } from "@/components/transactions/transactions-view";
 import { apiOrNull } from "@/lib/api/server";
 import type { AccountDetail } from "@/lib/api/types";
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Account" };
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getRequestLocale();
+  return { title: translate(locale, "money.accounts.page") };
+}
 
 export default async function AccountPage({
   params,
@@ -17,11 +22,12 @@ export default async function AccountPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
+  const locale = await getRequestLocale();
   const account = await apiOrNull<AccountDetail>(`/accounts/${id}`);
   if (!account) notFound();
   const data = await loadTransactions(searchParams.then((sp) => ({ period: "last_90_days", ...sp, accountId: id })));
   return (
-    <PageShell title={account.name} crumbs={[{ label: "Accounts", href: "/accounts" }]} backHref="/accounts" width="wide">
+    <PageShell title={account.name} crumbs={[{ label: translate(locale, "money.accounts.page"), href: "/accounts" }]} backHref="/accounts" width="wide">
       <AccountHeader account={account} />
       <TransactionsView {...data} />
     </PageShell>

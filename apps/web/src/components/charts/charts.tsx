@@ -16,6 +16,7 @@ import {
   YAxis,
 } from "recharts";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 
 // Colours come from the design system's validated viz tokens (see globals.css);
 // they switch with dark mode because they are CSS variables.
@@ -80,7 +81,7 @@ export function DataTable({
   data,
   series,
   format,
-  labelHeader = "Period",
+  labelHeader,
 }: {
   data: Datum[];
   series: Series[];
@@ -88,17 +89,18 @@ export function DataTable({
   labelHeader?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const { t } = useLocale();
   return (
     <div>
       <button type="button" onClick={() => setOpen((v) => !v)} className="text-[11px] text-muted-foreground hover:text-foreground">
-        {open ? "Hide data" : "Show data"}
+        {open ? t("shell.charts.hideData") : t("shell.charts.showData")}
       </button>
       {open && (
         <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-border">
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-muted/60 text-muted-foreground">
               <tr className="[&>th]:px-2 [&>th]:py-1.5 [&>th]:text-left [&>th]:font-medium">
-                <th>{labelHeader}</th>
+                <th>{labelHeader ?? t("shell.charts.period")}</th>
                 {series.map((s) => (
                   <th key={s.key} className="text-right!">
                     {s.label}
@@ -256,15 +258,16 @@ export function ForecastChart({
   threshold,
   className,
 }: Omit<Common, "series"> & { threshold?: { value: number; label: string } | null }) {
+  const { t } = useLocale();
   const withRange = data.map((d) => ({ ...d, range: [Number(d.low), Number(d.high)] as unknown as number }));
   return (
     <div className={cn("space-y-2", className)}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-3 rounded-full" style={{ backgroundColor: SERIES.primary }} /> Projected balance (estimate)
+          <span className="h-0.5 w-3 rounded-full" style={{ backgroundColor: SERIES.primary }} /> {t("shell.charts.projectedBalance")}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-3 rounded-sm opacity-20" style={{ backgroundColor: SERIES.primary }} /> Likely range (80%)
+          <span className="h-2.5 w-3 rounded-sm opacity-20" style={{ backgroundColor: SERIES.primary }} /> {t("shell.charts.likelyRange")}
         </span>
         {threshold && (
           <span className="inline-flex items-center gap-1.5">
@@ -286,9 +289,9 @@ export function ForecastChart({
                 <ChartTooltip
                   {...(props as TooltipContentProps<number, string>)}
                   series={[
-                    { key: "balance", label: "Projected", color: SERIES.primary },
-                    { key: "low", label: "Low", color: "var(--color-border)" },
-                    { key: "high", label: "High", color: "var(--color-border)" },
+                    { key: "balance", label: t("shell.charts.projected"), color: SERIES.primary },
+                    { key: "low", label: t("shell.charts.low"), color: "var(--color-border)" },
+                    { key: "high", label: t("shell.charts.high"), color: "var(--color-border)" },
                   ]}
                   format={format}
                   labelFormat={labelFormat}
@@ -313,12 +316,12 @@ export function ForecastChart({
       <DataTable
         data={data}
         series={[
-          { key: "balance", label: "Projected", color: SERIES.primary },
-          { key: "low", label: "Low", color: "" },
-          { key: "high", label: "High", color: "" },
+          { key: "balance", label: t("shell.charts.projected"), color: SERIES.primary },
+          { key: "low", label: t("shell.charts.low"), color: "" },
+          { key: "high", label: t("shell.charts.high"), color: "" },
         ]}
         format={format}
-        labelHeader="Date"
+        labelHeader={t("shell.charts.date")}
       />
     </div>
   );

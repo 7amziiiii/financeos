@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 import type { SectionTab } from "./nav";
 
 /**
@@ -22,6 +23,11 @@ export function SectionTabs({
   variant?: "bar" | "inline";
   width?: "default" | "wide" | "full";
 }) {
+  const { t } = useLocale();
+  const translated = (value: string) => {
+    const key: Record<string, string> = { Planning: "planning", Business: "business", Wealth: "wealth", Goals: "goals", Insights: "insights", Integrations: "integrations", Subscriptions: "subscriptions", Commitments: "commitments", Budgets: "budgets", Projects: "projects", Revenue: "revenue", "Net worth": "netWorth", Assets: "assets", Investments: "investments", Liabilities: "liabilities", Receivables: "receivables", "Dream assets": "dreamAssets", "Savings plans": "savingsPlans", Copilot: "copilot", Forecast: "forecast", Reports: "reports", "Connected apps": "connectedApps", Import: "import", "Sync history": "syncHistory", "API & webhooks": "apiWebhooks" };
+    return key[value] ? t(`shell.nav.${key[value]}` as never) : value;
+  };
   const list = (
     <div className="no-scrollbar -mx-2.5 flex gap-0.5 overflow-x-auto">
       {tabs.map((tab) => {
@@ -41,7 +47,7 @@ export function SectionTabs({
               className={cn("size-4 shrink-0 transition-colors", current ? "text-foreground" : "text-muted-foreground/80 group-hover:text-foreground")}
               aria-hidden
             />
-            {tab.title}
+            {translated(tab.title)}
           </Link>
         );
       })}
@@ -50,13 +56,13 @@ export function SectionTabs({
 
   if (variant === "inline") {
     return (
-      <nav aria-label={label} className="border-border border-b">
+      <nav aria-label={translated(label)} className="border-border border-b">
         {list}
       </nav>
     );
   }
   return (
-    <nav aria-label={label} className="shrink-0 border-border border-b bg-card/95 backdrop-blur-lg md:sticky md:top-10 md:z-20">
+    <nav aria-label={translated(label)} className="shrink-0 border-border border-b bg-card/95 backdrop-blur-lg md:sticky md:top-10 md:z-20">
       <div className={cn("mx-auto w-full px-4 md:px-6", width === "default" && "max-w-7xl", width === "wide" && "max-w-[96rem]")}>{list}</div>
     </nav>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { addDays, addMonths, COMMITMENT_KIND_LABELS, COMMITMENT_KINDS, formatDay, formatMoney } from "@financeos/core";
+import { addDays, addMonths, COMMITMENT_KINDS, formatDay, formatMoney } from "@financeos/core";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -30,29 +30,16 @@ import { cn } from "@/lib/cn";
 import { formatMonth } from "@/lib/format-client";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
+import { useLocale } from "@/lib/locale-context";
 import { CommitmentDetailDrawer } from "./commitment-detail";
 import { CommitmentFormDialog } from "./commitment-form";
 import { DueActions, MarkPaidDialog, type PayTarget, SkipDialog, type SkipTarget } from "./payment-dialogs";
-import { categoryOptions, DueDate, KindIcon, NONE, OptionSelect, projectOptions, SegmentedTabs, useCatalog, useQueryNav } from "./shared";
+import { categoryOptions, COMMITMENT_KIND_MESSAGE_KEYS, DueDate, FREQUENCY_MESSAGE_KEYS, KindIcon, NONE, OptionSelect, projectOptions, SegmentedTabs, useCatalog, useQueryNav } from "./shared";
 
 export type CommitmentsTab = "upcoming" | "calendar" | "all" | "annual";
 
-const TABS: ReadonlyArray<{ value: CommitmentsTab; label: string }> = [
-  { value: "upcoming", label: "Upcoming" },
-  { value: "calendar", label: "Calendar" },
-  { value: "all", label: "All commitments" },
-  { value: "annual", label: "Annual" },
-];
-
 /** Query keys that belong to one tab and are dropped when switching. */
 const TAB_KEYS = ["days", "month", "year", "status", "q", "subscriptions", "categoryId", "projectId"];
-
-const KIND_OPTIONS = [{ value: NONE, label: "All kinds" }, ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: COMMITMENT_KIND_LABELS[kind] }))];
-const DIRECTION_OPTIONS = [
-  { value: NONE, label: "In and out" },
-  { value: "out", label: "Money out" },
-  { value: "in", label: "Money in" },
-];
 
 export type CommitmentsViewProps = {
   tab: CommitmentsTab;
@@ -64,10 +51,10 @@ export type CommitmentsViewProps = {
   annual?: AnnualCommitments;
 };
 
-function dayLabel(date: string, today: string) {
-  if (date === today) return "Today";
-  if (date === addDays(today, 1)) return "Tomorrow";
-  if (date === addDays(today, -1)) return "Yesterday";
+function dayLabel(date: string, today: string, t: ReturnType<typeof useLocale>["t"]) {
+  if (date === today) return t("planning.commitmentView.today");
+  if (date === addDays(today, 1)) return t("planning.commitmentView.tomorrow");
+  if (date === addDays(today, -1)) return t("planning.commitmentView.yesterday");
   return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 
@@ -87,6 +74,7 @@ function payTargetFor(item: ScheduleItem): PayTarget | null {
 
 export function AddCommitmentButton() {
   const { canWrite } = useApp();
+  const { t } = useLocale();
   const params = useSearchParams();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -105,7 +93,7 @@ export function AddCommitmentButton() {
   return (
     <>
       <Button size="xs" onClick={() => change(true)}>
-        <Plus className="size-3.5" /> Add commitment
+        <Plus className="size-3.5" /> {t("planning.commitmentView.add")}
       </Button>
       <CommitmentFormDialog open={open} onOpenChange={change} onSaved={(id) => router.push(`/commitments?tab=all&focus=${id}`)} />
     </>
@@ -113,6 +101,7 @@ export function AddCommitmentButton() {
 }
 
 export function CommitmentsView(props: CommitmentsViewProps) {
+  const { t } = useLocale();
   const { update, pending, params } = useQueryNav();
   const [paying, setPaying] = useState<PayTarget | null>(null);
   const [skipping, setSkipping] = useState<SkipTarget | null>(null);
@@ -127,9 +116,14 @@ export function CommitmentsView(props: CommitmentsViewProps) {
   return (
     <div className={cn("space-y-4 transition-opacity", pending && "opacity-70")}>
       <SegmentedTabs
-        label="Commitments view"
+        label={t("planning.commitmentView.tabsLabel")}
         value={props.tab}
-        options={TABS}
+        options={[
+          { value: "upcoming", label: t("planning.commitmentView.upcoming") },
+          { value: "calendar", label: t("planning.commitmentView.calendar") },
+          { value: "all", label: t("planning.commitmentView.all") },
+          { value: "annual", label: t("planning.commitmentView.annual") },
+        ]}
         onChange={(tab) => update({ tab: tab === "upcoming" ? null : tab, ...Object.fromEntries(TAB_KEYS.map((key) => [key, null])) })}
         className="w-fit"
       />
@@ -151,24 +145,25 @@ type Handlers = { open: (commitmentId: string) => void; pay: (item: ScheduleItem
 
 function TotalsStrip({ totals, label }: { totals: ScheduleTotals; label: string }) {
   const { money } = useApp();
+  const { t } = useLocale();
   const outside = totals.unconverted.filter((u) => !u.paid);
   return (
     <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={ArrowUpRight} label={`Due out ${label}`} value={money(totals.out)} hint={`${totals.count} items`} />
-        <StatCard icon={ArrowDownLeft} label={`Expected in ${label}`} value={money(totals.in)} tone={totals.in > 0 ? "good" : "default"} />
+        <StatCard icon={ArrowUpRight} label={t("planning.commitmentView.dueOut", { label })} value={money(totals.out)} hint={t("planning.commitmentView.items", { count: totals.count })} />
+        <StatCard icon={ArrowDownLeft} label={t("planning.commitmentView.expectedIn", { label })} value={money(totals.in)} tone={totals.in > 0 ? "good" : "default"} />
         <StatCard
           icon={Wallet}
-          label="Already paid"
+          label={t("planning.commitmentView.alreadyPaid")}
           value={money(totals.paidOut)}
-          hint={totals.paidIn ? `${money(totals.paidIn)} received` : "In this range"}
+          hint={totals.paidIn ? t("planning.commitmentView.received", { amount: money(totals.paidIn) }) : t("planning.commitmentView.inRange")}
         />
         <StatCard
           icon={AlertTriangle}
-          label="Payment not recorded"
+          label={t("planning.commitmentView.paymentNotRecorded")}
           value={totals.overdueCount}
           tone={totals.overdueCount ? "danger" : "default"}
-          hint={totals.overdueCount ? "Past due" : "Nothing overdue"}
+          hint={totals.overdueCount ? t("planning.commitmentView.pastDue") : t("planning.commitmentView.nothingOverdue")}
         />
       </div>
       {outside.length > 0 && (
@@ -184,6 +179,7 @@ function TotalsStrip({ totals, label }: { totals: ScheduleTotals; label: string 
 
 function ScheduleRow({ item, open, pay, skip }: { item: ScheduleItem; today: string } & Handlers) {
   const { money, canWrite } = useApp();
+  const { t } = useLocale();
   const due = item.status === "scheduled" || item.status === "overdue";
   return (
     <li className={cn("flex items-center gap-3 px-3 py-2.5", item.status === "overdue" && "bg-red-500/5")}>
@@ -191,11 +187,11 @@ function ScheduleRow({ item, open, pay, skip }: { item: ScheduleItem; today: str
       <button type="button" onClick={() => open(item.commitmentId)} className="min-w-0 flex-1 text-left">
         <span className="block truncate text-sm font-medium hover:underline">{item.name}</span>
         <span className="block truncate text-xs text-muted-foreground">
-          {item.kindLabel}
+          {t(COMMITMENT_KIND_MESSAGE_KEYS[item.kind])}
           {item.accountName ? ` · ${item.accountName}` : ""}
-          {item.autoPay ? " · auto" : ""}
-          {item.status === "projected" ? " · projected" : ""}
-          {item.status === "overdue" ? ` · due ${formatDay(item.date, "short")}, ${-item.daysUntil}d ago` : ""}
+          {item.autoPay ? ` · ${t("planning.commitmentForm.paidAutomatically")}` : ""}
+          {item.status === "projected" ? ` · ${t("planning.commitmentView.projected")}` : ""}
+          {item.status === "overdue" ? ` · ${t("planning.commitmentView.due", { date: formatDay(item.date, "short"), days: -item.daysUntil })}` : ""}
         </span>
       </button>
       <div className="shrink-0 text-right">
@@ -204,7 +200,7 @@ function ScheduleRow({ item, open, pay, skip }: { item: ScheduleItem; today: str
           {money(item.status === "paid" ? (item.paidAmount ?? item.amount) : item.amount, item.currency)}
         </div>
         {item.currency !== item.baseCurrency && (
-          <div className="text-[11px] text-muted-foreground tabular-nums">{item.baseAmount === null ? "no rate" : `≈ ${money(item.baseAmount)}`}</div>
+          <div className="text-[11px] text-muted-foreground tabular-nums">{item.baseAmount === null ? t("planning.commitmentView.noRate") : `≈ ${money(item.baseAmount)}`}</div>
         )}
       </div>
       {canWrite && due && item.occurrenceId ? (
@@ -216,7 +212,7 @@ function ScheduleRow({ item, open, pay, skip }: { item: ScheduleItem; today: str
       )}
       {canWrite && due && item.occurrenceId && (
         <Button size="xs" variant="outline" className="sm:hidden" onClick={() => pay(item)}>
-          Paid
+          {t("planning.commitmentDetail.paid")}
         </Button>
       )}
     </li>
@@ -226,6 +222,7 @@ function ScheduleRow({ item, open, pay, skip }: { item: ScheduleItem; today: str
 function UpcomingTab({ data, filters, today, ...handlers }: { data: Upcoming; filters: Record<string, string>; today: string } & Handlers) {
   const { update } = useQueryNav();
   const { canWrite } = useApp();
+  const { t } = useLocale();
   const [creating, setCreating] = useState(false);
   const overdue = data.items.filter((item) => item.status === "overdue");
   const groups = data.groups
@@ -237,12 +234,12 @@ function UpcomingTab({ data, filters, today, ...handlers }: { data: Upcoming; fi
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <SegmentedTabs
-          label="Window"
+          label={t("planning.commitmentView.window")}
           value={String(data.days) as "7" | "30" | "90"}
           options={[
-            { value: "7", label: "7 days" },
-            { value: "30", label: "30 days" },
-            { value: "90", label: "90 days" },
+            { value: "7", label: `7 ${t("planning.budget.days")}` },
+            { value: "30", label: `30 ${t("planning.budget.days")}` },
+            { value: "90", label: `90 ${t("planning.budget.days")}` },
           ]}
           onChange={(days) => update({ days: days === "30" ? null : days })}
         />
@@ -251,26 +248,30 @@ function UpcomingTab({ data, filters, today, ...handlers }: { data: Upcoming; fi
           className="w-44"
           value={filters.kind ?? NONE}
           onChange={(v) => update({ kind: v })}
-          options={KIND_OPTIONS}
-          placeholder="All kinds"
+          options={[{ value: NONE, label: t("planning.commitmentView.allKinds") }, ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: t(COMMITMENT_KIND_MESSAGE_KEYS[kind]) }))]}
+          placeholder={t("planning.commitmentView.allKinds")}
         />
         <OptionSelect
           size="sm"
           className="w-36"
           value={filters.direction ?? NONE}
           onChange={(v) => update({ direction: v })}
-          options={DIRECTION_OPTIONS}
-          placeholder="In and out"
+          options={[
+            { value: NONE, label: t("planning.commitmentView.inOut") },
+            { value: "out", label: t("planning.commitmentView.moneyOut") },
+            { value: "in", label: t("planning.commitmentView.moneyIn") },
+          ]}
+          placeholder={t("planning.commitmentView.inOut")}
         />
       </div>
 
-      <TotalsStrip totals={data.totals} label={`in ${data.days} days`} />
+      <TotalsStrip totals={data.totals} label={t("planning.commitmentView.withinDays", { days: data.days })} />
 
       {overdue.length > 0 && (
         <section className="overflow-hidden rounded-xl border border-red-500/30 bg-card">
           <div className="flex items-center gap-2 border-b border-red-500/20 bg-red-500/5 px-3 py-2 text-sm font-medium text-red-700 dark:text-red-300">
-            <AlertTriangle className="size-4" /> Payment not recorded
-            <span className="text-xs font-normal text-muted-foreground">Record it, link the transaction, or skip it.</span>
+            <AlertTriangle className="size-4" /> {t("planning.commitmentView.paymentNotRecorded")}
+            <span className="text-xs font-normal text-muted-foreground">{t("planning.commitmentView.recordOrSkip")}</span>
           </div>
           <ul className="divide-y divide-border">
             {overdue.map((item) => (
@@ -283,16 +284,16 @@ function UpcomingTab({ data, filters, today, ...handlers }: { data: Upcoming; fi
       {groups.length === 0 && overdue.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
-          title={filters.kind || filters.direction ? "Nothing due with these filters" : `Nothing due in the next ${data.days} days`}
-          description="Rent, loan installments, insurance, salary and subscription renewals show up here before they are due, grouped by day."
+          title={filters.kind || filters.direction ? t("planning.commitmentView.nothingWithFilters") : t("planning.commitmentView.nothingNextDays", { days: data.days })}
+          description={t("planning.commitmentView.upcomingDescription")}
           action={
             canWrite ? (
               <div className="flex flex-wrap justify-center gap-2">
                 <Button size="sm" onClick={() => setCreating(true)}>
-                  <Plus className="size-3.5" /> Add commitment
+                  <Plus className="size-3.5" /> {t("planning.commitmentView.add")}
                 </Button>
                 <Button size="sm" variant="outline" render={<Link href="/subscriptions?new=1" />}>
-                  <Repeat className="size-3.5" /> Add subscription
+                  <Repeat className="size-3.5" /> {t("planning.commitmentView.addSubscription")}
                 </Button>
               </div>
             ) : undefined
@@ -304,7 +305,7 @@ function UpcomingTab({ data, filters, today, ...handlers }: { data: Upcoming; fi
             <section key={group.date} className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/30 px-3 py-1.5 text-xs">
                 <span className={cn("font-medium", group.date === today && "text-foreground")}>
-                  {dayLabel(group.date, today)} <span className="font-normal text-muted-foreground">· {formatDay(group.date)}</span>
+                  {dayLabel(group.date, today, t)} <span className="font-normal text-muted-foreground">· {formatDay(group.date)}</span>
                 </span>
                 <span className="tabular-nums text-muted-foreground">
                   {group.totalOut ? `${money(group.totalOut)} out` : ""}
@@ -326,8 +327,6 @@ function UpcomingTab({ data, filters, today, ...handlers }: { data: Upcoming; fi
   );
 }
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
 function CalendarTab({
   data,
   month,
@@ -337,6 +336,8 @@ function CalendarTab({
 }: { data: CalendarData; month: string; filters: Record<string, string> } & Handlers & { today: string }) {
   const { update } = useQueryNav();
   const { money, locale, isBusiness } = useApp();
+  const { t } = useLocale();
+  const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(locale === "ar-PS" ? "ar-PS" : "en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, i + 1))));
   const { categories, projects } = useCatalog({ projects: isBusiness });
   const [selected, setSelected] = useState<string | null>(null);
   const byDay = useMemo(() => new Map(data.days.map((d) => [d.date, d])), [data.days]);
@@ -389,16 +390,16 @@ function CalendarTab({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1">
-          <Button size="icon-sm" variant="outline" aria-label="Previous month" onClick={() => shift(-1)}>
+          <Button size="icon-sm" variant="outline" aria-label={t("planning.commitmentView.previousMonth")} onClick={() => shift(-1)}>
             <ChevronLeft className="size-4" />
           </Button>
           <span className="min-w-32 text-center text-sm font-medium">{formatMonth(month)}</span>
-          <Button size="icon-sm" variant="outline" aria-label="Next month" onClick={() => shift(1)}>
+          <Button size="icon-sm" variant="outline" aria-label={t("planning.commitmentView.nextMonth")} onClick={() => shift(1)}>
             <ChevronRight className="size-4" />
           </Button>
           {month !== today.slice(0, 7) && (
-            <Button size="xs" variant="ghost" onClick={() => update({ month: null })}>
-              This month
+          <Button size="xs" variant="ghost" onClick={() => update({ month: null })}>
+            {t("planning.budget.thisMonth")}
             </Button>
           )}
         </div>
@@ -407,16 +408,20 @@ function CalendarTab({
           className="w-40"
           value={filters.kind ?? NONE}
           onChange={(v) => update({ kind: v })}
-          options={KIND_OPTIONS}
-          placeholder="All kinds"
+          options={[{ value: NONE, label: t("planning.commitmentView.allKinds") }, ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: t(COMMITMENT_KIND_MESSAGE_KEYS[kind]) }))]}
+          placeholder={t("planning.commitmentView.allKinds")}
         />
         <OptionSelect
           size="sm"
           className="w-36"
           value={filters.direction ?? NONE}
           onChange={(v) => update({ direction: v })}
-          options={DIRECTION_OPTIONS}
-          placeholder="In and out"
+          options={[
+            { value: NONE, label: t("planning.commitmentView.inOut") },
+            { value: "out", label: t("planning.commitmentView.moneyOut") },
+            { value: "in", label: t("planning.commitmentView.moneyIn") },
+          ]}
+          placeholder={t("planning.commitmentView.inOut")}
         />
         <OptionSelect
           size="sm"
@@ -424,11 +429,11 @@ function CalendarTab({
           value={filters.categoryId ?? NONE}
           onChange={(v) => update({ categoryId: v })}
           options={[
-            { value: NONE, label: "All categories" },
+          { value: NONE, label: t("planning.commitmentView.allCategories") },
             ...categoryOptions(categories, "expense").slice(1),
             ...categoryOptions(categories, "income").slice(1),
           ]}
-          placeholder="All categories"
+          placeholder={t("planning.commitmentView.allCategories")}
         />
         {isBusiness && (
           <OptionSelect
@@ -436,17 +441,17 @@ function CalendarTab({
             className="w-40"
             value={filters.projectId ?? NONE}
             onChange={(v) => update({ projectId: v })}
-            options={[{ value: NONE, label: "All projects" }, ...projectOptions(projects).slice(1)]}
-            placeholder="All projects"
+          options={[{ value: NONE, label: t("planning.commitmentView.allProjects") }, ...projectOptions(projects).slice(1)]}
+          placeholder={t("planning.commitmentView.allProjects")}
           />
         )}
       </div>
 
-      <TotalsStrip totals={monthTotals} label={`in ${formatMonth(month, "en-GB", true)}`} />
+      <TotalsStrip totals={monthTotals} label={formatMonth(month, locale === "ar-PS" ? "ar-PS" : "en-GB", true)} />
 
       <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
         <div className="grid grid-cols-7 border-b border-border bg-muted/30 text-center text-xs text-muted-foreground">
-          {WEEKDAYS.map((d) => (
+          {weekdays.map((d) => (
             <div key={d} className="py-1.5">
               {d}
             </div>
@@ -487,7 +492,7 @@ function CalendarTab({
                   )}
                 </div>
                 {items.slice(0, 3).map(chip)}
-                {items.length > 3 && <span className="px-1 text-[11px] text-muted-foreground">+{items.length - 3} more</span>}
+        {items.length > 3 && <span className="px-1 text-[11px] text-muted-foreground">{t("planning.commitmentView.more", { count: items.length - 3 })}</span>}
               </div>
             );
           })}
@@ -496,32 +501,32 @@ function CalendarTab({
 
       <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-muted" /> Scheduled
+          <span className="size-2.5 rounded-sm bg-muted" /> {t("planning.commitmentView.scheduled")}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm border border-dashed border-muted-foreground" /> Projected from the schedule
+          <span className="size-2.5 rounded-sm border border-dashed border-muted-foreground" /> {t("planning.commitmentView.projectedFromSchedule")}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-emerald-500/30" /> Paid or expected income
+          <span className="size-2.5 rounded-sm bg-emerald-500/30" /> {t("planning.commitmentView.paidExpected")}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-red-500/40" /> Payment not recorded
+          <span className="size-2.5 rounded-sm bg-red-500/40" /> {t("planning.commitmentView.paymentNotRecorded")}
         </span>
       </div>
 
       {/* The agenda: the selected day on desktop, the whole month on a phone. */}
       <div className={cn(selectedDay ? "" : "md:hidden")}>
         {(selectedDay ? [selectedDay] : data.days.filter((d) => d.date.startsWith(month))).length === 0 ? (
-          <EmptyNote>Nothing is due this month.</EmptyNote>
+          <EmptyNote>{t("planning.commitmentView.nothingThisMonth")}</EmptyNote>
         ) : (
           <div className="space-y-3">
             {(selectedDay ? [selectedDay] : data.days.filter((d) => d.date.startsWith(month))).map((day) => (
               <section key={day.date} className="overflow-hidden rounded-xl border border-border bg-card">
                 <div className="flex items-center justify-between border-b border-border bg-muted/30 px-3 py-1.5 text-xs font-medium">
-                  {dayLabel(day.date, today)} · {formatDay(day.date)}
+                  {dayLabel(day.date, today, t)} · {formatDay(day.date)}
                   {selectedDay && (
                     <button type="button" onClick={() => setSelected(null)} className="text-muted-foreground hover:text-foreground">
-                      Close
+                      {t("planning.commitmentDetail.close")}
                     </button>
                   )}
                 </div>
@@ -549,6 +554,7 @@ const STATUS_OPTIONS = [
 
 function AllTab({ list, filters, today, onOpen }: { list: CommitmentList; filters: Record<string, string>; today: string; onOpen: (id: string) => void }) {
   const { money, canWrite } = useApp();
+  const { t } = useLocale();
   const { update } = useQueryNav();
   const router = useRouter();
   const [query, setQuery] = useState(filters.q ?? "");
@@ -612,7 +618,7 @@ function AllTab({ list, filters, today, onOpen }: { list: CommitmentList; filter
           className="w-44"
           value={filters.kind ?? NONE}
           onChange={(v) => update({ kind: v })}
-          options={KIND_OPTIONS}
+          options={[{ value: NONE, label: t("planning.commitmentView.allKinds") }, ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: t(COMMITMENT_KIND_MESSAGE_KEYS[kind]) }))]}
           placeholder="All kinds"
         />
         <OptionSelect
@@ -742,6 +748,7 @@ function AllTab({ list, filters, today, onOpen }: { list: CommitmentList; filter
 
 function AnnualTab({ data, filters, onOpen }: { data: AnnualCommitments; filters: Record<string, string>; onOpen: (id: string) => void }) {
   const { money } = useApp();
+  const { t } = useLocale();
   const { update } = useQueryNav();
   const maxKind = Math.max(1, ...data.byKind.map((k) => k.annualized));
   const maxCategory = Math.max(1, ...data.byCategory.map((c) => c.annualized));
@@ -763,7 +770,7 @@ function AnnualTab({ data, filters, onOpen }: { data: AnnualCommitments; filters
           className="w-44"
           value={filters.kind ?? NONE}
           onChange={(v) => update({ kind: v })}
-          options={KIND_OPTIONS}
+          options={[{ value: NONE, label: t("planning.commitmentView.allKinds") }, ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: t(COMMITMENT_KIND_MESSAGE_KEYS[kind]) }))]}
           placeholder="All kinds"
         />
         <OptionSelect
@@ -771,7 +778,11 @@ function AnnualTab({ data, filters, onOpen }: { data: AnnualCommitments; filters
           className="w-36"
           value={filters.direction ?? NONE}
           onChange={(v) => update({ direction: v })}
-          options={DIRECTION_OPTIONS}
+          options={[
+            { value: NONE, label: t("planning.commitmentView.inOut") },
+            { value: "out", label: t("planning.commitmentView.moneyOut") },
+            { value: "in", label: t("planning.commitmentView.moneyIn") },
+          ]}
           placeholder="In and out"
         />
       </div>

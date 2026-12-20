@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { authClient, safeNext } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
 import { AuthHeader, ResendVerification } from "../auth-form";
+import { useLocale } from "@/lib/locale-context";
 
 const TONES = {
   success: "bg-success/10 text-success-foreground",
@@ -44,20 +45,21 @@ function Frame({
 
 /** Asks for the address when we do not know it (an old or broken link). */
 function ResendForAddress({ next, initial = "" }: { next: string; initial?: string }) {
+  const { t } = useLocale();
   const id = useId();
   const [email, setEmail] = useState(initial);
   const valid = /^\S+@\S+\.\S+$/.test(email);
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <Label htmlFor={`${id}-email`}>Your email</Label>
+        <Label htmlFor={`${id}-email`}>{t("public.auth.yourEmail")}</Label>
         <Input id={`${id}-email`} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} />
       </div>
       {valid ? (
-        <ResendVerification key={email} email={email} next={next} label="Send a new verification link" />
+        <ResendVerification key={email} email={email} next={next} label={t("public.auth.newVerification")} />
       ) : (
         <Button type="button" variant="outline" className="w-full" disabled>
-          Send a new verification link
+          {t("public.auth.newVerification")}
         </Button>
       )}
     </div>
@@ -70,6 +72,7 @@ function ResendForAddress({ next, initial = "" }: { next: string; initial?: stri
  * person was headed.
  */
 export function VerifyEmailView() {
+  const { t } = useLocale();
   const params = useSearchParams();
   const session = authClient.useSession();
   const sessionUser = session.data?.user as { email?: string; emailVerified?: boolean } | undefined;
@@ -84,17 +87,17 @@ export function VerifyEmailView() {
       <Frame
         icon={expired ? Clock : TriangleAlert}
         tone={expired ? "warning" : "error"}
-        title={expired ? "This link has expired" : "This link does not work"}
+        title={expired ? t("public.auth.expired") : t("public.auth.verifyDoesNotWork")}
         description={
           expired
-            ? "Verification links are valid for 24 hours. Ask for a new one below."
-            : "It may have been used already, copied only in part, or replaced by a newer link. Ask for a new one below."
+            ? t("public.auth.verifyExpired")
+            : t("public.auth.verifyInvalid")
         }
       >
         <ResendForAddress next={next} initial={email} />
         <p className="text-center text-sm text-muted-foreground">
           <Link href="/sign-in" className="text-foreground underline-offset-4 hover:underline">
-            Back to sign in
+            {t("public.auth.backSignIn")}
           </Link>
         </p>
       </Frame>
@@ -106,12 +109,12 @@ export function VerifyEmailView() {
       <Frame
         icon={CircleCheck}
         tone="success"
-        title="Your email is verified"
-        description="Thanks for confirming. You are signed in and ready to set up your books."
+        title={t("public.auth.verified")}
+        description={t("public.auth.verifiedDescription")}
       >
         {/* A full page load, so the app renders with the new session. */}
         <Button className="w-full" render={<a href={next} />}>
-          Continue to FinanceOS
+          {t("public.auth.continue")}
         </Button>
       </Frame>
     );
@@ -122,11 +125,11 @@ export function VerifyEmailView() {
       <Frame
         icon={MailCheck}
         tone="info"
-        title="One more step: check your new inbox"
-        description="You approved the change. We sent a link to your new address; open it to finish. Until then you keep signing in with your current email."
+        title={t("public.auth.changeEmailTitle")}
+        description={t("public.auth.changeEmailDescription")}
       >
         <Button variant="outline" className="w-full" render={<a href={next === "/" ? "/settings/profile" : next} />}>
-          Back to settings
+          {t("public.auth.backSettings")}
         </Button>
       </Frame>
     );
@@ -134,9 +137,9 @@ export function VerifyEmailView() {
 
   if (status === "email-changed") {
     return (
-      <Frame icon={CircleCheck} tone="success" title="Your email address was changed" description="Use the new address the next time you sign in.">
+      <Frame icon={CircleCheck} tone="success" title={t("public.auth.emailChanged")} description={t("public.auth.emailChangedDescription")}>
         <Button className="w-full" render={<a href={next === "/" ? "/settings/profile" : next} />}>
-          Back to settings
+          {t("public.auth.backSettings")}
         </Button>
       </Frame>
     );
@@ -147,30 +150,30 @@ export function VerifyEmailView() {
       <Frame
         icon={MailCheck}
         tone="info"
-        title={params.get("email") ? "Check your inbox" : "Verify your email"}
+        title={params.get("email") ? t("public.auth.checkInbox") : t("public.auth.verifyEmail")}
         description={
           params.get("email") ? (
             <>
-              We sent a verification link to <span className="font-medium text-foreground">{email}</span>. Open it to continue.
+              {t("public.auth.verifyToContinue", { email })}
             </>
           ) : (
             <>
-              Confirm <span className="font-medium text-foreground">{email}</span> with the link we emailed you. Lost it? Send a new one.
+              {t("public.auth.confirmWithLink", { email })}
             </>
           )
         }
       >
-        <ResendVerification email={email} next={next} label={params.get("email") ? "Resend the email" : "Send a new link"} />
+        <ResendVerification email={email} next={next} label={params.get("email") ? t("public.auth.resend") : t("public.auth.sendLink")} />
       </Frame>
     );
   }
 
   return (
-    <Frame icon={MailCheck} tone="info" title="Verify your email" description="Open the link we emailed you. Lost it? Enter your address for a new one.">
+    <Frame icon={MailCheck} tone="info" title={t("public.auth.verifyEmail")} description={t("public.auth.verifyDescription")}>
       <ResendForAddress next={next} />
       <p className="text-center text-sm text-muted-foreground">
         <Link href="/sign-in" className="text-foreground underline-offset-4 hover:underline">
-          Back to sign in
+          {t("public.auth.backSignIn")}
         </Link>
       </p>
     </Frame>

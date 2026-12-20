@@ -16,6 +16,7 @@ import type { OccurrenceView, SubscriptionDetail } from "@/lib/api/types/plannin
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
+import { useLocale } from "@/lib/locale-context";
 import { ConfirmDialog, OccurrenceTable } from "./occurrence-history";
 import { MarkPaidDialog, type PayTarget, SkipDialog, type SkipTarget, undoPayment } from "./payment-dialogs";
 import { AutoRenewBadge, DueDate, Field, PriceChangeBadge, renewalStatement } from "./shared";
@@ -37,7 +38,8 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
-  const statement = renewalStatement(s, money);
+  const { t } = useLocale();
+  const statement = renewalStatement(s, money, t);
   const stopped = s.derivedStatus === "cancelled" || s.derivedStatus === "cancellation_pending" || s.derivedStatus === "expired";
   const paused = s.derivedStatus === "paused";
   const next = s.renewals.find((o) => o.id === s.nextOccurrenceId) ?? null;

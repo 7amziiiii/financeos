@@ -14,8 +14,9 @@ import type { BudgetDetail } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
-import { BudgetFormDialog, PERIOD_LABELS } from "./budget-form";
-import { BUDGET_STATUS_LABEL, BudgetFigures, scopeLabel } from "./budgets-view";
+import { useLocale } from "@/lib/locale-context";
+import { BudgetFormDialog } from "./budget-form";
+import { BudgetFigures, scopeLabel } from "./budgets-view";
 import { ConfirmDialog } from "./occurrence-history";
 import { SegmentedTabs, toneForBudget, useQueryNav } from "./shared";
 
@@ -28,6 +29,7 @@ function periodLabel(from: string, to: string, period: string) {
 
 export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail; periods: number }) {
   const { money, canWrite, locale } = useApp();
+  const { t } = useLocale();
   const router = useRouter();
   const { update } = useQueryNav();
   const [editing, setEditing] = useState(false);
@@ -38,7 +40,7 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
     setBusy(true);
     try {
       await clientApi(`/budgets/${b.id}`, { method: "DELETE" });
-      toast.success("Budget deleted");
+      toast.success(t("planning.budget.deleted"));
       invalidateApiCache("/budgets");
       router.push("/budgets");
       router.refresh();
@@ -59,46 +61,46 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">
-                {scopeLabel(b)} · {PERIOD_LABELS[b.period]}
+                {scopeLabel(b, t)} · {t(`planning.budget.${b.period === "total" ? "total" : b.period}` as const)}
               </p>
               <p className={cn("mt-1 text-3xl font-semibold tabular-nums", tone === "danger" && "text-red-600 dark:text-red-400")}>{b.metrics.utilization}%</p>
               <p className="text-sm text-muted-foreground">
-                of {money(b.amount)} used, {formatDay(b.range.from, "short")} – {b.range.to === "2999-12-31" ? "now" : formatDay(b.range.to, "short")}
+                {t("planning.budget.amountUsage", { amount: money(b.amount), from: formatDay(b.range.from, "short"), to: b.range.to === "2999-12-31" ? t("planning.budget.now") : formatDay(b.range.to, "short") })}
               </p>
             </div>
             <StatusBadge
               status={b.metrics.status === "on_track" ? "active" : b.metrics.status === "over" ? "overdue" : "renewal_due"}
-              label={b.inEffect ? BUDGET_STATUS_LABEL[b.metrics.status] : "Not in effect"}
+              label={b.inEffect ? t(`planning.budget.${b.metrics.status === "on_track" ? "onTrack" : b.metrics.status === "over" ? "overBudget" : b.metrics.status}` as const) : t("planning.budget.notInEffect")}
             />
           </div>
           <BudgetFigures metrics={b.metrics} range={b.range} />
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" render={<Link href={b.drilldown.href} />}>
-              <ExternalLink className="size-3.5" /> Transactions behind it
+              <ExternalLink className="size-3.5" /> {t("planning.budget.transactions")}
             </Button>
             {canWrite && (
               <>
                 <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                  <Pencil className="size-3.5" /> Edit
+                  <Pencil className="size-3.5" /> {t("planning.budget.editAction")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setDeleting(true)}>
-                  <Trash2 className="size-3.5" /> Delete
+                  <Trash2 className="size-3.5" /> {t("planning.budget.deleteAction")}
                 </Button>
               </>
             )}
           </div>
         </div>
-        <Section title="Details">
+        <Section title={t("planning.budget.details")}>
           <Facts
             items={[
-              { label: "Covers", value: scopeLabel(b) },
-              { label: "Period", value: PERIOD_LABELS[b.period] },
-              { label: "Budget", value: <span className="tabular-nums">{money(b.amount)}</span> },
-              { label: "Warn at", value: `${b.alertThreshold}% and at 100%` },
-              { label: "Starts", value: formatDay(b.startDate) },
-              { label: "Ends", value: b.endDate ? formatDay(b.endDate) : "Open-ended" },
-              { label: "Status", value: b.active ? "Active" : "Inactive" },
-              b.categoryIds.length > 1 ? { label: "Categories counted", value: `${b.categoryName} + ${b.categoryIds.length - 1} subcategories` } : false,
+              { label: t("planning.budget.coversLabel"), value: scopeLabel(b, t) },
+              { label: t("planning.budget.period"), value: t(`planning.budget.${b.period === "total" ? "total" : b.period}` as const) },
+              { label: t("planning.budget.budgetLabel"), value: <span className="tabular-nums">{money(b.amount)}</span> },
+              { label: t("planning.budget.warnLabel"), value: `${b.alertThreshold}% · 100%` },
+              { label: t("planning.budget.startsLabel"), value: formatDay(b.startDate) },
+              { label: t("planning.budget.endsLabel"), value: b.endDate ? formatDay(b.endDate) : t("planning.budget.openEnded") },
+              { label: t("planning.budget.status"), value: b.active ? t("planning.budget.active") : t("planning.budget.inactive") },
+              b.categoryIds.length > 1 ? { label: t("planning.budget.categoriesCounted"), value: t("planning.budget.subcategories", { name: b.categoryName ?? t("planning.budget.category"), count: b.categoryIds.length - 1 }) } : false,
             ]}
           />
           {b.notes && <p className="whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2 text-sm">{b.notes}</p>}
@@ -106,35 +108,35 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Wallet} label="Spent" value={money(b.metrics.actual)} hint="Expenses less refunds" href={b.drilldown.href} />
+        <StatCard icon={Wallet} label={t("planning.budget.spent")} value={money(b.metrics.actual)} hint={t("planning.budget.expensesLessRefunds")} href={b.drilldown.href} />
         <StatCard
           icon={PiggyBank}
-          label={b.metrics.remaining < 0 ? "Over by" : "Left"}
+          label={b.metrics.remaining < 0 ? t("planning.budget.overBy") : t("planning.budget.left")}
           value={money(Math.abs(b.metrics.remaining))}
           tone={b.metrics.remaining < 0 ? "danger" : "good"}
         />
         <StatCard
           icon={TrendingUp}
-          label="Projected"
+          label={t("planning.budget.projected")}
           value={b.metrics.projected !== null ? money(b.metrics.projected) : "—"}
-          hint={b.metrics.projected !== null ? "At the current pace" : "Period not running"}
+          hint={b.metrics.projected !== null ? t("planning.budget.currentPace") : t("planning.budget.periodNotRunning")}
           tone={b.metrics.projected !== null && b.metrics.projected > b.amount ? "warn" : "default"}
         />
         <StatCard
           icon={CalendarRange}
-          label="Days left"
+          label={t("planning.budget.daysLeft")}
           value={b.metrics.daysLeft}
-          hint={b.range.to === "2999-12-31" ? "Open-ended" : `Until ${formatDay(b.range.to, "short")}`}
+          hint={b.range.to === "2999-12-31" ? t("planning.budget.openEnded") : t("planning.budget.until", { date: formatDay(b.range.to, "short") })}
         />
       </div>
 
       <Section
-        title="History"
-        hint="Budget and actual spending per period"
+        title={t("planning.budget.history")}
+        hint={t("planning.budget.historyHint")}
         actions={
           b.period === "total" ? undefined : (
             <SegmentedTabs
-              label="Periods"
+              label={t("planning.budget.periods")}
               value={String(periods) as "6" | "12"}
               options={[
                 { value: "6", label: "6" },
@@ -148,8 +150,8 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
         <BarsChart
           data={chart}
           series={[
-            { key: "budget", label: "Budget", color: SERIES.secondary },
-            { key: "actual", label: "Spent", color: SERIES.primary },
+            { key: "budget", label: t("planning.budget.budgetLabel"), color: SERIES.secondary },
+            { key: "actual", label: t("planning.budget.spent"), color: SERIES.primary },
           ]}
           format={(v) => money(v)}
           axisFormat={(v) => formatMoney(v, b.currency, { locale, compact: true })}
@@ -160,10 +162,10 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
               <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-                <th>Period</th>
-                <th className="text-right!">Spent</th>
-                <th className="hidden text-right! sm:table-cell">Budget</th>
-                <th className="text-right!">Used</th>
+                <th>{t("planning.budget.period")}</th>
+                <th className="text-right!">{t("planning.budget.spent")}</th>
+                <th className="hidden text-right! sm:table-cell">{t("planning.budget.budgetLabel")}</th>
+                <th className="text-right!">{t("planning.budget.used")}</th>
                 <th className="w-8" />
               </tr>
             </thead>
@@ -173,7 +175,7 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
                   <td className="px-3 py-2">
                     {periodLabel(h.from, h.to, b.period)}
                     <span className="ms-1 hidden text-xs text-muted-foreground sm:inline">
-                      {formatDay(h.from, "short")} – {h.to === "2999-12-31" ? "now" : formatDay(h.to, "short")}
+                      {formatDay(h.from, "short")} – {h.to === "2999-12-31" ? t("planning.budget.now") : formatDay(h.to, "short")}
                     </span>
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
@@ -205,9 +207,9 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`Delete ${b.name}?`}
-        description="The budget and its alerts go. Your transactions are not touched."
-        confirmLabel="Delete budget"
+        title={t("planning.budget.deleteTitle", { name: b.name })}
+        description={t("planning.budget.deleteDescription")}
+        confirmLabel={t("planning.budget.deleteConfirm")}
         busy={busy}
         onConfirm={() => void remove()}
       />

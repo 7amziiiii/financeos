@@ -1,11 +1,17 @@
 import { ProfileSettings } from "@/components/settings/account-settings";
 import { SettingsPage } from "@/components/settings/settings-page";
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate, type MessageKey } from "@/lib/i18n";
 
-export const metadata = { title: "Profile" };
+export async function generateMetadata() {
+  return { title: translate(await getRequestLocale(), "settings.pages.profile.title") };
+}
 
-export default function Page() {
+export default async function Page() {
+  const locale = await getRequestLocale();
+  const t = (key: string) => translate(locale, key as MessageKey);
   return (
-    <SettingsPage title="Profile" description="How you sign in and appear to others.">
+    <SettingsPage title={t("settings.pages.profile.title")} description={t("settings.pages.profile.description")}>
       <ProfileSettings />
     </SettingsPage>
   );

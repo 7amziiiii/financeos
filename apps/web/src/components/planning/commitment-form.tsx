@@ -24,9 +24,11 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { CommitmentRow } from "@/lib/api/types/planning";
+import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache, useApi } from "@/lib/use-api";
+import { useLocale } from "@/lib/locale-context";
 import { accountOptions, categoryOptions, Field, FormError, fromOption, NONE, OptionSelect, projectOptions, ReminderOffsetsField, useCatalog } from "./shared";
 
 /** Kinds offered when adding a commitment (subscriptions have their own form). */
@@ -63,6 +65,13 @@ const NAME_HINTS: Partial<Record<CommitmentKind, string>> = {
   income: "Client retainer",
   custom: "Anything on a schedule",
 };
+const FREQUENCY_MESSAGE_KEYS: Record<Frequency, MessageKey> = {
+  once: "planning.schedule.once", weekly: "planning.schedule.weekly", monthly: "planning.schedule.monthly", quarterly: "planning.schedule.quarterly",
+  half_yearly: "planning.schedule.half_yearly", yearly: "planning.schedule.yearly", custom: "planning.schedule.custom",
+};
+const UNIT_MESSAGE_KEYS: Record<IntervalUnit, MessageKey> = {
+  day: "planning.schedule.day", week: "planning.schedule.week", month: "planning.schedule.month", year: "planning.schedule.year",
+};
 
 function defaultDirection(kind: CommitmentKind, business: boolean): "in" | "out" {
   if (kind === "income") return "in";
@@ -80,6 +89,7 @@ type Props = {
 /** Rent, salary, loan installments, insurance, tax, bills and expected income. */
 export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }: Props) {
   const id = useId();
+  const { t } = useLocale();
   const router = useRouter();
   const { workspace, isBusiness } = useApp();
   const { accounts, categories, projects } = useCatalog({ projects: isBusiness });
@@ -147,9 +157,9 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
     event.preventDefault();
     setError(null);
     const amountMinor = parseMoneyInput(amount, currency);
-    if (!amountMinor) return setError("Enter the amount due each time, e.g. 25,000");
+    if (!amountMinor) return setError(t("planning.commitmentForm.enterAmount"));
     const count = Number(intervalCount);
-    if (frequency === "custom" && (!Number.isInteger(count) || count < 1)) return setError("Enter how many days, weeks, months or years apart");
+    if (frequency === "custom" && (!Number.isInteger(count) || count < 1)) return setError(t("planning.commitmentForm.enterInterval"));
     const body = {
       kind,
       direction,
@@ -176,7 +186,7 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
       const saved = commitment
         ? await clientApi<{ id: string; name: string }>(`/commitments/${commitment.id}`, { method: "PATCH", body })
         : await clientApi<{ id: string; name: string }>("/commitments", { method: "POST", body });
-      toast.success(commitment ? "Commitment updated" : `${saved.name} added`);
+      toast.success(commitment ? t("planning.commitmentForm.updated") : t("planning.commitmentForm.added", { name: saved.name }));
       invalidateApiCache("/commitments");
       onOpenChange(false);
       onSaved?.(saved.id);
@@ -195,30 +205,30 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
       <DialogPopup className="w-full max-w-lg">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{commitment ? `Edit ${commitment.name}` : "Add commitment"}</DialogTitle>
+            <DialogTitle>{commitment ? t("planning.commitmentForm.edit", { name: commitment.name }) : t("planning.commitmentForm.add")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-4">
             <div className="space-y-1.5">
-              <p className="text-sm font-medium">What is it?</p>
+              <p className="text-sm font-medium">{t("planning.commitmentForm.what")}</p>
               <div className="flex flex-wrap gap-1.5">
                 {KINDS.map((k) => (
                   <Button key={k} type="button" size="xs" variant={kind === k ? "default" : "outline"} onClick={() => chooseKind(k)}>
-                    {COMMITMENT_KIND_LABELS[k]}
+                    {t(`planning.kinds.${k}` as const)}
                   </Button>
                 ))}
               </div>
               {!commitment && (
                 <p className="text-xs text-muted-foreground">
-                  A subscription?{" "}
+                  {t("planning.commitmentForm.subscriptionPrompt")} {" "}
                   <Link href="/subscriptions?new=1" className="underline-offset-4 hover:underline">
-                    Add it as a subscription
+                    {t("planning.commitmentForm.addSubscription")}
                   </Link>{" "}
-                  to track renewals, expiry and cancellation deadlines.
+                  {t("planning.commitmentForm.subscriptionHelp")}
                 </p>
               )}
             </div>
 
-            <div className="flex items-center gap-1 rounded-lg bg-muted/50 p-1" role="radiogroup" aria-label="Direction">
+            <div className="flex items-center gap-1 rounded-lg bg-muted/50 p-1" role="radiogroup" aria-label={t("planning.commitmentForm.direction")}>
               {(["out", "in"] as const).map((value) => (
                 <button
                   key={value}
@@ -233,60 +243,60 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
                     direction === value ? "bg-background font-medium shadow-xs" : "text-muted-foreground",
                   )}
                 >
-                  {value === "out" ? "Money going out" : "Expected income"}
+                  {value === "out" ? t("planning.commitmentForm.out") : t("planning.commitmentForm.income")}
                 </button>
               ))}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Name" htmlFor={`${id}-name`}>
+              <Field label={t("planning.commitmentForm.name")} htmlFor={`${id}-name`}>
                 <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder={NAME_HINTS[kind]} />
               </Field>
-              <Field label={incoming ? "From" : "Paid to"} htmlFor={`${id}-payee`}>
+              <Field label={incoming ? t("planning.commitmentForm.from") : t("planning.commitmentForm.paidTo")} htmlFor={`${id}-payee`}>
                 <Input
                   id={`${id}-payee`}
                   value={payee}
                   onChange={(e) => setPayee(e.target.value)}
-                  placeholder={incoming ? "Employer, client" : "Landlord, DESCO, bank"}
+                  placeholder={incoming ? t("planning.commitmentForm.employerClient") : t("planning.commitmentForm.payeePlaceholder")}
                 />
               </Field>
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
-              <Field label="Amount each time" htmlFor={`${id}-amount`}>
+              <Field label={t("planning.commitmentForm.amountEach")} htmlFor={`${id}-amount`}>
                 <Input id={`${id}-amount`} inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} className="tabular-nums" />
               </Field>
-              <Field label="Currency" htmlFor={`${id}-currency`}>
+              <Field label={t("planning.commitmentForm.currency")} htmlFor={`${id}-currency`}>
                 <OptionSelect
                   id={`${id}-currency`}
                   value={currency}
                   onChange={setCurrency}
                   options={[...new Set([currency, ...COMMON_CURRENCIES])].map((code) => ({ value: code, label: code }))}
-                  placeholder="Currency"
+                  placeholder={t("planning.commitmentForm.currency")}
                 />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="How often" htmlFor={`${id}-frequency`}>
+              <Field label={t("planning.commitmentForm.frequency")} htmlFor={`${id}-frequency`}>
                 <OptionSelect
                   id={`${id}-frequency`}
                   value={frequency}
                   onChange={(v) => setFrequency(v as Frequency)}
-                  options={FREQUENCIES.map((f) => ({ value: f, label: FREQUENCY_LABELS[f] }))}
-                  placeholder="Frequency"
+                  options={FREQUENCIES.map((f) => ({ value: f, label: t(FREQUENCY_MESSAGE_KEYS[f]) }))}
+                  placeholder={t("planning.commitmentForm.frequency")}
                 />
               </Field>
               {frequency === "custom" ? (
                 <div className="grid grid-cols-[4rem_minmax(0,1fr)] gap-2">
-                  <Field label="Every" htmlFor={`${id}-count`}>
+                  <Field label={t("planning.commitmentForm.every")} htmlFor={`${id}-count`}>
                     <Input id={`${id}-count`} inputMode="numeric" value={intervalCount} onChange={(e) => setIntervalCount(e.target.value.replace(/\D/g, ""))} />
                   </Field>
-                  <Field label="Unit" htmlFor={`${id}-unit`}>
+                  <Field label={t("planning.commitmentForm.unit")} htmlFor={`${id}-unit`}>
                     <OptionSelect
                       id={`${id}-unit`}
                       value={intervalUnit}
                       onChange={(v) => setIntervalUnit(v as IntervalUnit)}
-                      options={INTERVAL_UNITS.map((u) => ({ value: u, label: `${u}s` }))}
-                      placeholder="Unit"
+                      options={INTERVAL_UNITS.map((u) => ({ value: u, label: t(UNIT_MESSAGE_KEYS[u]) }))}
+                      placeholder={t("planning.commitmentForm.unit")}
                     />
                   </Field>
                 </div>
@@ -296,22 +306,22 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <Field
-                label={frequency === "once" ? "Due on" : "First due"}
+                label={frequency === "once" ? t("planning.commitmentForm.dueOn") : t("planning.commitmentForm.firstDue")}
                 htmlFor={`${id}-start`}
-                hint={frequency === "once" ? undefined : "Sets the day it repeats on."}
+                hint={frequency === "once" ? undefined : t("planning.commitmentForm.repeatHint")}
               >
                 <Input id={`${id}-start`} type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} />
               </Field>
               {frequency !== "once" && (
-                <Field label="Ends" htmlFor={`${id}-end`} hint="Optional.">
+                <Field label={t("planning.commitmentForm.ends")} htmlFor={`${id}-end`} hint={t("planning.commitmentForm.optional")}>
                   <Input id={`${id}-end`} type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
                 </Field>
               )}
               {frequency !== "once" && (
                 <Field
-                  label="Next due"
+                  label={t("planning.commitmentForm.nextDue")}
                   htmlFor={`${id}-next`}
-                  hint={commitment?.nextDueDate ? `Now ${commitment.nextDueDate}.` : "If not the next date on the schedule."}
+                  hint={commitment?.nextDueDate ? t("planning.commitmentForm.now", { date: commitment.nextDueDate }) : t("planning.commitmentForm.nextScheduleHint")}
                 >
                   <Input id={`${id}-next`} type="date" value={nextDueDate} onChange={(e) => setNextDueDate(e.target.value)} />
                 </Field>
@@ -319,47 +329,47 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <Field label={incoming ? "Received into" : "Paid from"} htmlFor={`${id}-account`}>
+              <Field label={incoming ? t("planning.commitmentForm.receivedInto") : t("planning.commitmentForm.paidFrom")} htmlFor={`${id}-account`}>
                 <OptionSelect
                   id={`${id}-account`}
                   value={accountId ?? NONE}
                   onChange={(v) => setAccountId(fromOption(v))}
                   options={accountOptions(accounts)}
-                  placeholder="Account"
+                  placeholder={t("planning.commitmentForm.account")}
                 />
               </Field>
               {kind === "loan_payment" ? (
-                <Field label="Loan" htmlFor={`${id}-loan`} hint="Payments reduce what is owed on it.">
+                <Field label={t("planning.commitmentForm.loan")} htmlFor={`${id}-loan`} hint={t("planning.commitmentForm.loanHint")}>
                   <OptionSelect
                     id={`${id}-loan`}
                     value={liabilityId ?? NONE}
                     onChange={(v) => setLiabilityId(fromOption(v))}
                     options={[
-                      { value: NONE, label: "Not linked" },
+                      { value: NONE, label: t("planning.commitmentForm.notLinked") },
                       ...(liabilities.data?.items ?? []).filter((l) => l.status !== "cancelled").map((l) => ({ value: l.id, label: l.name })),
                     ]}
-                    placeholder="Loan"
+                    placeholder={t("planning.commitmentForm.loan")}
                   />
                 </Field>
               ) : (
-                <Field label="Category" htmlFor={`${id}-category`}>
+                <Field label={t("planning.commitmentForm.category")} htmlFor={`${id}-category`}>
                   <OptionSelect
                     id={`${id}-category`}
                     value={categoryId ?? NONE}
                     onChange={(v) => setCategoryId(fromOption(v))}
                     options={categoryOptions(categories, incoming ? "income" : "expense")}
-                    placeholder="Category"
+                    placeholder={t("planning.commitmentForm.category")}
                   />
                 </Field>
               )}
               {isBusiness && (
-                <Field label="Project" htmlFor={`${id}-project`}>
+                <Field label={t("planning.commitmentForm.project")} htmlFor={`${id}-project`}>
                   <OptionSelect
                     id={`${id}-project`}
                     value={projectId ?? NONE}
                     onChange={(v) => setProjectId(fromOption(v))}
                     options={projectOptions(projects)}
-                    placeholder="Project"
+                    placeholder={t("planning.commitmentForm.project")}
                   />
                 </Field>
               )}
@@ -367,25 +377,25 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
 
             <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
               <span>
-                {incoming ? "Arrives automatically" : "Paid automatically"}
-                <span className="block text-xs text-muted-foreground">Auto-debit or standing order. You still confirm it when it lands.</span>
+                {incoming ? t("planning.commitmentForm.arrivesAutomatically") : t("planning.commitmentForm.paidAutomatically")}
+                <span className="block text-xs text-muted-foreground">{t("planning.commitmentForm.autoPayHint")}</span>
               </span>
               <Switch checked={autoPay} onCheckedChange={setAutoPay} />
             </label>
 
             <ReminderOffsetsField value={reminderOffsets} onChange={setReminderOffsets} defaults={workspace.settings.reminderOffsets} />
 
-            <Field label="Notes" htmlFor={`${id}-notes`}>
+            <Field label={t("planning.commitmentForm.notes")} htmlFor={`${id}-notes`}>
               <Textarea id={`${id}-notes`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
             <FormError message={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("planning.commitmentForm.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {commitment ? "Save" : "Add commitment"}
+              {commitment ? t("planning.commitmentForm.save") : t("planning.commitmentForm.add")}
             </Button>
           </DialogFooter>
         </form>

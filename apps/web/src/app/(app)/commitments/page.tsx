@@ -6,13 +6,19 @@ import { api } from "@/lib/api/server";
 import { fromSearchParams } from "@/lib/api/shared";
 import type { CurrentWorkspace } from "@/lib/api/types";
 import type { AnnualCommitments, CalendarData, CommitmentList, Upcoming } from "@/lib/api/types/planning";
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Commitments" };
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getRequestLocale();
+  return { title: translate(locale, "planning.pages.commitments") };
+}
 
 const TABS: CommitmentsTab[] = ["upcoming", "calendar", "all", "annual"];
 
 export default async function CommitmentsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = fromSearchParams(await searchParams);
+  const locale = await getRequestLocale();
   const workspace = await api<CurrentWorkspace>("/workspaces/current");
   const day = today(workspace.timezone);
   const tab: CommitmentsTab = TABS.includes(params.tab as CommitmentsTab) ? (params.tab as CommitmentsTab) : "upcoming";
@@ -39,7 +45,7 @@ export default async function CommitmentsPage({ searchParams }: { searchParams: 
   }
 
   return (
-    <PageShell title="Commitments" actions={<AddCommitmentButton />} width="wide">
+    <PageShell title={translate(locale, "planning.pages.commitments")} actions={<AddCommitmentButton />} width="wide">
       <CommitmentsView {...props} />
     </PageShell>
   );

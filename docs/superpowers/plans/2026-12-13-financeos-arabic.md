@@ -32,9 +32,9 @@
 
 **Files:** `packages/core/src/constants.ts`, this spec and plan; Git remotes.
 
-- [ ] Create `7amziiiii/financeos` fork; rename local upstream remote and set fork as origin.
-- [ ] Create `feature/arabic`, commit ILS plus approved docs there, push branch; keep local `main` fast-forwardable.
-- [ ] Verify remotes, branch, and clean worktree.
+- [x] Create `7amziiiii/financeos` fork; rename local upstream remote and set fork as origin.
+- [x] Create `feature/arabic`, commit ILS plus approved docs there, push branch; keep local `main` fast-forwardable.
+- [x] Verify remotes, branch, and clean worktree.
 
 ### Task 2: Locale framework
 

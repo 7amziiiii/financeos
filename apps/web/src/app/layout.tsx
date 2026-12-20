@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { LocaleProvider } from "@/lib/locale-context";
+import { getDirection } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 import { ToastProvider } from "@/components/ui/toast";
 import { ThemeScript } from "./theme-script";
 import "./globals.css";
@@ -21,14 +24,17 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const locale = await getRequestLocale();
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} dir={getDirection(locale)} suppressHydrationWarning>
       <head>
         <ThemeScript />
       </head>
       <body>
-        <ToastProvider position="bottom-right">{children}</ToastProvider>
+        <LocaleProvider initialLocale={locale}>
+          <ToastProvider position="bottom-right">{children}</ToastProvider>
+        </LocaleProvider>
       </body>
     </html>
   );

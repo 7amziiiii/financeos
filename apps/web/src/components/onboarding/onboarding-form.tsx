@@ -8,9 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { clientApi, errorMessage } from "@/lib/api/client";
+import { clientApi } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
+import { useLocale } from "@/lib/locale-context";
 
 type OnboardingResult = {
   onboarded: boolean;
@@ -19,9 +20,9 @@ type OnboardingResult = {
   workspaces: Array<{ currencyApplied: boolean; name: string }>;
 };
 
-const currencyName = (code: string) => {
+const currencyName = (code: string, locale: string) => {
   try {
-    return new Intl.DisplayNames(["en"], { type: "currency" }).of(code) ?? code;
+    return new Intl.DisplayNames([locale], { type: "currency" }).of(code) ?? code;
   } catch {
     return code;
   }
@@ -57,6 +58,7 @@ export function OnboardingForm({
   businessName: string | null;
 }) {
   const id = useId();
+  const { t, locale } = useLocale();
   const [currency, setCurrency] = useState(defaultCurrency);
   const [timezone, setTimezone] = useState(defaultTimezone);
   const [timezones, setTimezones] = useState<string[]>([defaultTimezone]);
@@ -86,12 +88,12 @@ export function OnboardingForm({
       const result = await clientApi<OnboardingResult>("/account/onboarding", { method: "POST", body });
       // A full load, so the app opens with the settings just saved.
       if (result.businessKeptReason) {
-        toast.info(`We kept your business workspace. ${result.businessKeptReason}`);
+        toast.info(t("public.onboarding.keptBusiness", { reason: result.businessKeptReason }));
         setTimeout(() => window.location.assign("/"), 1500);
       } else window.location.assign("/");
     } catch (error) {
       setBusy(null);
-      toast.error(errorMessage(error));
+      toast.error(t("public.onboarding.saveError"));
     }
   };
 
@@ -110,26 +112,26 @@ export function OnboardingForm({
       </div>
       <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-2xl border border-border bg-card p-6 shadow-xs/5">
         <div>
-          <h1 className="text-lg font-semibold">Welcome, {firstName}</h1>
-          <p className="text-sm text-muted-foreground">Two quick choices and your books are ready. You can change them later in Settings.</p>
+          <h1 className="text-lg font-semibold">{t("public.onboarding.welcome", { name: firstName })}</h1>
+          <p className="text-sm text-muted-foreground">{t("public.onboarding.intro")}</p>
         </div>
 
         <Step
           icon={Coins}
           tone="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-          title="Main currency"
-          hint="Totals and reports use it. Accounts and transactions can still be in any currency."
+          title={t("public.onboarding.mainCurrency")}
+          hint={t("public.onboarding.currencyHint")}
         >
           <Select value={currency} onValueChange={(v) => typeof v === "string" && setCurrency(v)}>
-            <SelectTrigger aria-label="Main currency">
+            <SelectTrigger aria-label={t("public.onboarding.mainCurrency")}>
               <SelectValue>
-                {currency} · {currencyName(currency)}
+                {currency} · {currencyName(currency, locale)}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {currencies.map((code) => (
                 <SelectItem key={code} value={code}>
-                  {code} · {currencyName(code)}
+                  {code} · {currencyName(code, locale)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -139,11 +141,11 @@ export function OnboardingForm({
         <Step
           icon={Globe}
           tone="bg-sky-500/10 text-sky-600 dark:text-sky-400"
-          title="Timezone"
-          hint="Decides what “today” is for due dates, reminders and reports."
+          title={t("public.onboarding.timezone")}
+          hint={t("public.onboarding.timezoneHint")}
         >
           <Select value={timezone} onValueChange={(v) => typeof v === "string" && setTimezone(v)}>
-            <SelectTrigger aria-label="Timezone">
+            <SelectTrigger aria-label={t("public.onboarding.timezone")}>
               <SelectValue>{timezone.replace(/_/g, " ")}</SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -159,20 +161,20 @@ export function OnboardingForm({
         <Step
           icon={Building2}
           tone="bg-violet-500/10 text-violet-600 dark:text-violet-400"
-          title="Business books"
-          hint="A separate workspace with its own accounts, projects and profit and loss, kept apart from your personal money."
+          title={t("public.onboarding.businessBooks")}
+          hint={t("public.onboarding.businessHint")}
         >
           <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
-            <span>I also run a business or freelance</span>
+            <span>{t("public.onboarding.runsBusiness")}</span>
             <Switch checked={keepBusiness} onCheckedChange={setKeepBusiness} />
           </label>
           {keepBusiness ? (
             <div className="space-y-1">
-              <Label htmlFor={`${id}-company`}>Business name</Label>
+              <Label htmlFor={`${id}-company`}>{t("public.onboarding.businessName")}</Label>
               <Input id={`${id}-company`} value={company} maxLength={80} onChange={(e) => setCompany(e.target.value)} />
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">We remove the empty business workspace. You can add one any time from the workspace menu.</p>
+            <p className="text-xs text-muted-foreground">{t("public.onboarding.removeWorkspace")}</p>
           )}
         </Step>
 
@@ -184,10 +186,10 @@ export function OnboardingForm({
             disabled={busy !== null}
             onClick={() => void finish({ baseCurrency: defaultCurrency, timezone: defaultTimezone, keepBusiness: true, businessName: null }, "skip")}
           >
-            Skip for now
+            {t("public.onboarding.skip")}
           </Button>
           <Button type="submit" loading={busy === "save"} disabled={busy !== null}>
-            Start using FinanceOS
+            {t("public.onboarding.start")}
           </Button>
         </div>
       </form>

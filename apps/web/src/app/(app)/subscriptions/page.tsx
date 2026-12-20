@@ -7,11 +7,17 @@ import { api } from "@/lib/api/server";
 import { fromSearchParams } from "@/lib/api/shared";
 import type { CurrentWorkspace } from "@/lib/api/types";
 import type { SubscriptionAnalytics, SubscriptionList } from "@/lib/api/types/planning";
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Subscriptions" };
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getRequestLocale();
+  return { title: translate(locale, "planning.pages.subscriptions") };
+}
 
 export default async function SubscriptionsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = fromSearchParams(await searchParams);
+  const locale = await getRequestLocale();
   // Notifications and other pages link here with a subscription or commitment id.
   if (params.focus) {
     const all = await api<SubscriptionList>("/subscriptions");
@@ -25,7 +31,7 @@ export default async function SubscriptionsPage({ searchParams }: { searchParams
     api<CurrentWorkspace>("/workspaces/current"),
   ]);
   return (
-    <PageShell title="Subscriptions" actions={<AddSubscriptionButton />} width="wide">
+    <PageShell title={translate(locale, "planning.pages.subscriptions")} actions={<AddSubscriptionButton />} width="wide">
       <SubscriptionsView list={list} analytics={analytics} filters={filters} today={today(workspace.timezone)} />
     </PageShell>
   );
