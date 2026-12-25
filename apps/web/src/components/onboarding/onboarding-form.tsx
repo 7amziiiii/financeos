@@ -1,6 +1,6 @@
 "use client";
 
-import { COMMON_CURRENCIES } from "@financeos/core";
+import { arabicWorkspaceName, COMMON_CURRENCIES } from "@financeos/core";
 import { Building2, Coins, Globe, Wallet } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -69,7 +69,7 @@ export function OnboardingForm({
   const [timezone, setTimezone] = useState(defaultTimezone);
   const [timezones, setTimezones] = useState<string[]>([defaultTimezone]);
   const [keepBusiness, setKeepBusiness] = useState(true);
-  const [company, setCompany] = useState(businessName ?? "");
+  const [company, setCompany] = useState(() => (locale === "ar-PS" ? arabicWorkspaceName(businessName ?? "") : (businessName ?? "")));
   const [busy, setBusy] = useState<"save" | "skip" | null>(null);
 
   // The browser knows the person's timezone; the server render does not.

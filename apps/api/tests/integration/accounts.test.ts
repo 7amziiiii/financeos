@@ -2,14 +2,26 @@ import type { AddressInfo } from "node:net";
 import { today } from "@financeos/core";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 import Papa from "papaparse";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../../src/app.module.js";
 import { auth } from "../../src/auth/auth.js";
+import type { WorkspaceContext } from "../../src/common/context.js";
 import { closeDb, db } from "../../src/db/index.js";
-import { financialAccounts, platformAuditLogs, sessions, transactions, userSettings, users, workspaceMembers, workspaces } from "../../src/db/schema/index.js";
+import {
+  categories,
+  financialAccounts,
+  platformAuditLogs,
+  sessions,
+  transactions,
+  userSettings,
+  users,
+  workspaceMembers,
+  workspaces,
+} from "../../src/db/schema/index.js";
 import { csvCell } from "../../src/modules/account/account-export.service.js";
+import { CategoriesService } from "../../src/modules/ledger/catalog.service.js";
 import { EmailService } from "../../src/modules/system/email.service.js";
 import { resetDatabase } from "./harness.js";
 
@@ -337,6 +349,28 @@ describe("account deletion", () => {
 });
 
 describe("first-run setup", () => {
+  it("names the starter records in Arabic for someone setting up in Arabic, and still finds them by English hint", async () => {
+    const person = await signUp("Noor");
+    const arabic = { ...person, cookie: `${person.cookie}; financeos-locale=ar-PS` };
+    const result = await call(arabic, "POST", "/account/onboarding", { body: { baseCurrency: "ILS", timezone: "Asia/Hebron", keepBusiness: true } });
+    expect(result.status).toBe(200);
+
+    const names = (await db.select().from(categories).where(eq(categories.workspaceId, person.personalId))).map((row) => row.name);
+    expect(names).toContain("البقالة");
+    expect(names.filter((name) => /[A-Za-z]/.test(name))).toEqual([]);
+    const [cash] = await db.select().from(financialAccounts).where(eq(financialAccounts.workspaceId, person.personalId));
+    expect(cash?.name).toBe("نقود");
+    const spaces = await db
+      .select()
+      .from(workspaces)
+      .where(inArray(workspaces.id, [person.personalId, person.businessId]));
+    expect(spaces.map((row) => row.name).sort()).toEqual(["شخصي", "شركة Noor"].sort());
+
+    const ctx = { workspaceId: person.personalId } as WorkspaceContext;
+    const found = await app.get(CategoriesService).resolveName(ctx, "Groceries", "expense");
+    expect(found?.name).toBe("البقالة");
+  });
+
   it("marks new sign-ups as not onboarded and applies currency, timezone and a personal-only start", async () => {
     const person = await signUp("New Person");
     const me = await call<{ preferences: { onboarded?: boolean } }>(person, "GET", "/me");

@@ -44,7 +44,8 @@ one. For production, at least:
 | `POSTGRES_PASSWORD` | Only for the bundled `postgres` service in `compose.prod.yml`. |
 | `BETTER_AUTH_SECRET` | 32+ random bytes (`openssl rand -base64 32`). Signs sessions and encrypts two-factor secrets; changing it signs everyone out and breaks enrolled 2FA. |
 | `ENCRYPTION_KEY` | Base64 of exactly 32 bytes (`openssl rand -base64 32`). Encrypts integration credentials, webhook secrets and the AI/storage/billing keys saved in the admin panel. See [Key rotation](#key-rotation). |
-| `ADMIN_EMAILS` | Comma-separated emails that get the platform admin role on sign-up. In production this is the **only** way to become admin: the "first user is admin" rule applies only outside production, so nobody can claim a fresh deployment by signing up first. |
+| `ADMIN_EMAILS` | Comma-separated emails that get the platform admin role on sign-up. The "first user is admin" rule applies only outside production, so nobody can claim a fresh deployment by signing up first. |
+| `BOOTSTRAP_ADMIN_USER`, `BOOTSTRAP_ADMIN_PASSWORD` | Creates this admin when the API starts and the database has **no users**. A name without `@` signs in as that name. Use a long password, and run the migrations before the API starts. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Transactional email. Without a key emails are only logged, which is not usable in production (verification is required). |
 | `SUPPORT_EMAIL` | Where support requests go. |
 | `RUN_WORKER_IN_PROCESS` | `false` on the API when a separate worker runs (compose does this). |
@@ -115,6 +116,8 @@ the web server on one host.
 5. **First admin.** Sign up with an address listed in `ADMIN_EMAILS`, verify
    it, and open `/admin`. Then set up AI (Admin → AI), storage (Admin →
    Storage) and billing (Admin → Billing).
+   Without email set up, set `BOOTSTRAP_ADMIN_USER` and
+   `BOOTSTRAP_ADMIN_PASSWORD` before the first start instead.
 
 6. **Check.** `curl -fsS https://books.example.com/api/health/ready` returns
    `{"status":"ready",...}`; `GET /api/admin/system` (signed in as a platform

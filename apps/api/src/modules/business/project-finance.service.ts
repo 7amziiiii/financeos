@@ -1,4 +1,4 @@
-import { addMonths, type Day, eachMonth, endOfMonth, monthKey, monthlyEquivalent, projectMetrics, startOfMonth } from "@financeos/core";
+import { addMonths, type Day, eachMonth, endOfMonth, englishDefaultName, monthKey, monthlyEquivalent, projectMetrics, startOfMonth } from "@financeos/core";
 import { type FinanceRangeQuery, financeRangeQuery } from "@financeos/core/contracts/business-extra";
 import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, gte, inArray, isNotNull, lte, ne, type SQL, sql } from "drizzle-orm";
@@ -51,7 +51,7 @@ function groupFor(category: CategoryInfo | undefined, byId: Map<string, Category
   const candidates = [category?.name, category?.parentId ? byId.get(category.parentId)?.name : undefined];
   for (const name of candidates) {
     if (!name) continue;
-    const key = name.trim().toLowerCase();
+    const key = englishDefaultName(name).trim().toLowerCase();
     const match = COST_GROUPS.find((entry) => (entry.names as readonly string[]).includes(key));
     if (match) return match.group;
   }

@@ -6,6 +6,7 @@ import {
   fromMinor,
   inboxActionInput,
   normalizeName,
+  otherDefaultName,
   parseEntry,
   type Rule,
   type SubscriptionInput,
@@ -526,9 +527,11 @@ export class AiInboxService {
     const byName = (name: string | null, kind: "expense" | "income") => {
       if (!name) return null;
       const wanted = normalizeName(name);
+      const other = otherDefaultName(name);
       const sameKind = categoryRows.filter((c) => c.kind === kind);
       return (
         sameKind.find((c) => normalizeName(c.name) === wanted) ??
+        sameKind.find((c) => other !== null && normalizeName(c.name) === normalizeName(other)) ??
         sameKind.find((c) => normalizeName(c.name).includes(wanted) || wanted.includes(normalizeName(c.name))) ??
         null
       );

@@ -5,6 +5,7 @@ import { authFeatures } from "../../auth/auth.js";
 import type { AppRequest, SessionUser, WorkspaceContext } from "../../common/context.js";
 import { AdminGuard, Ctx, CurrentUser, Public, RequireManage, WorkspaceScoped } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
+import { localeFromCookieHeader } from "../../i18n/locale.js";
 import { RateLimit } from "../system/rate-limit.js";
 import { AccountService } from "./account.service.js";
 import { AccountExportService, fileSlug } from "./account-export.service.js";
@@ -76,7 +77,7 @@ export class AccountController {
   @Post("onboarding")
   @HttpCode(200)
   onboarding(@CurrentUser() user: SessionUser, @Body(zod(onboardingInput)) input: z.output<typeof onboardingInput>, @Req() request: AppRequest) {
-    return this.account.onboard(user, input, request.ip);
+    return this.account.onboard(user, input, request.ip, localeFromCookieHeader(request.headers.cookie));
   }
 }
 

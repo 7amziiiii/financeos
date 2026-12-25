@@ -1,4 +1,4 @@
-import { convertMinor, type Day, normalizeName, today } from "@financeos/core";
+import { convertMinor, type Day, normalizeName, otherDefaultName, today } from "@financeos/core";
 import { and, asc, eq } from "drizzle-orm";
 import type { WorkspaceContext } from "../../common/context.js";
 import { unprocessable } from "../../common/errors.js";
@@ -84,7 +84,8 @@ export async function ensureCategory(
     .from(categories)
     .where(and(eq(categories.workspaceId, ctx.workspaceId), eq(categories.kind, spec.kind)))
     .orderBy(asc(categories.sortOrder), asc(categories.createdAt));
-  const matches = rows.filter((row) => normalizeName(row.name) === wanted);
+  const other = otherDefaultName(spec.name);
+  const matches = rows.filter((row) => normalizeName(row.name) === wanted || (other !== null && normalizeName(row.name) === normalizeName(other)));
   const best =
     matches.find((row) => !row.archived && !row.parentId) ?? matches.find((row) => !row.archived) ?? matches.find((row) => !row.parentId) ?? matches[0];
   if (best) return best.id;

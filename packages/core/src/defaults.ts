@@ -96,6 +96,80 @@ export function defaultCategories(kind: WorkspaceKind): DefaultCategory[] {
   return kind === "business" ? [...BUSINESS_EXPENSE, ...BUSINESS_INCOME] : [...PERSONAL_EXPENSE, ...PERSONAL_INCOME];
 }
 
+/** Arabic for the starter names, used when someone sets up their books in Arabic. */
+export const DEFAULT_NAMES_AR: Record<string, string> = {
+  "Food & Dining": "الأكل والمطاعم",
+  Groceries: "البقالة",
+  Restaurants: "المطاعم",
+  Transport: "المواصلات",
+  Fuel: "البنزين",
+  Rent: "الإيجار",
+  "Bills & Utilities": "الفواتير",
+  Electricity: "الكهرباء",
+  Gas: "الغاز",
+  Water: "المياه",
+  Internet: "الإنترنت",
+  Mobile: "الجوال",
+  Shopping: "التسوق",
+  Health: "الصحة",
+  Education: "التعليم",
+  "Family support": "مساعدة الأهل",
+  Household: "أغراض البيت",
+  Entertainment: "التسلية",
+  Travel: "السفر",
+  Subscriptions: "الاشتراكات",
+  "AI & APIs": "الذكاء الاصطناعي",
+  "Personal care": "العناية الشخصية",
+  Charity: "الصدقة",
+  "Fees & Charges": "الرسوم",
+  Taxes: "الضرائب",
+  Interest: "الفوائد",
+  "Other expenses": "مصاريف أخرى",
+  Salary: "الراتب",
+  Freelance: "الشغل الحر",
+  "Business income": "دخل العمل",
+  "Investment income": "أرباح الاستثمار",
+  "Rental income": "دخل الإيجار",
+  "Gifts received": "الهدايا",
+  "Other income": "دخل آخر",
+  Payroll: "رواتب الموظفين",
+  Software: "البرامج",
+  Hosting: "استضافة المواقع",
+  Marketing: "التسويق",
+  Advertising: "الإعلانات",
+  Development: "التطوير",
+  Contractors: "المقاولون",
+  Operations: "التشغيل",
+  Office: "المكتب",
+  Legal: "المحامي والقانون",
+  Accounting: "المحاسبة",
+  Equipment: "المعدات",
+  "R&D": "البحث والتطوير",
+  "Payment processing fees": "رسوم الدفع",
+  "Product sales": "بيع المنتجات",
+  "Subscription revenue": "دخل الاشتراكات",
+  Services: "الخدمات",
+  "Other revenue": "دخل آخر للعمل",
+  Cash: "نقود",
+  "General Operations": "أعمال عامة",
+};
+
+const ENGLISH_NAMES = new Map(Object.entries(DEFAULT_NAMES_AR).map(([english, arabic]) => [arabic, english]));
+const ARABIC_NAMES = new Map(Object.entries(DEFAULT_NAMES_AR).map(([english, arabic]) => [english.toLowerCase(), arabic]));
+
+/** The English starter name behind a stored name; other names come back unchanged. */
+export const englishDefaultName = (name: string) => ENGLISH_NAMES.get(name.trim()) ?? name;
+
+/** A starter name in the other language, so a hint in one finds a category stored in the other. */
+export const otherDefaultName = (name: string) => ENGLISH_NAMES.get(name.trim()) ?? ARABIC_NAMES.get(name.trim().toLowerCase()) ?? null;
+
+/** The starter workspace names in Arabic; a name someone chose comes back unchanged. */
+export function arabicWorkspaceName(name: string): string {
+  if (name === "Personal") return "شخصي";
+  const company = /^(.+)'s Company$/.exec(name);
+  return company ? `شركة ${company[1]}` : name;
+}
+
 /** Seed exchange rates (to BDT), labelled as such and meant to be replaced. */
 export const SEED_RATES_TO_BDT: Record<string, string> = {
   USD: "122.0000000000",

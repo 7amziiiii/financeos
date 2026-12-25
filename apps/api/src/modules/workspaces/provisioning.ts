@@ -1,5 +1,13 @@
-import { DEFAULT_REMINDER_OFFSETS, type DefaultCategory, defaultCategories, SEED_RATES_TO_BDT, today, type WorkspaceKind } from "@financeos/core";
-import { count, eq, inArray } from "drizzle-orm";
+import {
+  DEFAULT_NAMES_AR,
+  DEFAULT_REMINDER_OFFSETS,
+  type DefaultCategory,
+  defaultCategories,
+  SEED_RATES_TO_BDT,
+  today,
+  type WorkspaceKind,
+} from "@financeos/core";
+import { and, count, eq, inArray } from "drizzle-orm";
 import { db, type Executor } from "../../db/index.js";
 import { categories, exchangeRates, financialAccounts, projects, userSettings, users, workspaceMembers, workspaces } from "../../db/schema/index.js";
 import { env } from "../../env.js";
@@ -100,6 +108,26 @@ export async function createWorkspace(exec: Executor, ownerId: string, input: Ne
     });
   }
   return workspace;
+}
+
+/** Renames the untouched starter names of a new, empty workspace for someone setting up in Arabic. */
+export async function nameStartersInArabic(exec: Executor, workspaceId: string) {
+  const system = await exec
+    .select({ id: categories.id, name: categories.name })
+    .from(categories)
+    .where(and(eq(categories.workspaceId, workspaceId), eq(categories.isSystem, true)));
+  for (const category of system) {
+    const name = DEFAULT_NAMES_AR[category.name];
+    if (name) await exec.update(categories).set({ name }).where(eq(categories.id, category.id));
+  }
+  await exec
+    .update(financialAccounts)
+    .set({ name: DEFAULT_NAMES_AR.Cash })
+    .where(and(eq(financialAccounts.workspaceId, workspaceId), eq(financialAccounts.name, "Cash")));
+  await exec
+    .update(projects)
+    .set({ name: DEFAULT_NAMES_AR["General Operations"] })
+    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.name, "General Operations")));
 }
 
 /**

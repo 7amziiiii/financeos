@@ -95,7 +95,7 @@ export function StatCard({
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-xs text-muted-foreground">{label}</span>
+        <span className="line-clamp-2 min-w-0 text-xs leading-tight text-muted-foreground">{label}</span>
         <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg", TONE[tone])}>
           <Icon className="size-3.5" />
         </span>

@@ -1,4 +1,5 @@
 import type { onboardingInput } from "@financeos/core";
+import { arabicWorkspaceName } from "@financeos/core";
 import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
@@ -8,11 +9,12 @@ import { db } from "../../db/index.js";
 import { financialAccounts, sessions, transactions, userSettings, users, workspaceMembers, workspaces } from "../../db/schema/index.js";
 import type { UserPreferences } from "../../db/schema/types.js";
 import { env } from "../../env.js";
-import { localeForUser, pick } from "../../i18n/locale.js";
+import { type Locale, localeForUser, pick } from "../../i18n/locale.js";
 import { BillingService } from "../billing/billing.service.js";
 import { AuditService } from "../system/audit.service.js";
 import { appLink, EmailService, isolateIn } from "../system/email.service.js";
 import { PlatformAuditService } from "../system/platform-audit.service.js";
+import { nameStartersInArabic } from "../workspaces/provisioning.js";
 import { WorkspaceDeletionService } from "../workspaces/workspace-deletion.service.js";
 
 type OnboardingInput = z.output<typeof onboardingInput>;
@@ -219,7 +221,7 @@ export class AccountService {
    * starter business workspace for a personal-only start when it is still
    * empty, names it otherwise, and remembers that setup is done.
    */
-  async onboard(user: SessionUser, input: OnboardingInput, ip?: string | null) {
+  async onboard(user: SessionUser, input: OnboardingInput, ip?: string | null, locale: Locale = "en") {
     if (!validTimezone(input.timezone)) throw badRequest("Unknown timezone", "invalid_timezone");
     if (!/^[A-Z]{3}$/.test(input.baseCurrency)) throw badRequest("Currency must be a three-letter ISO code", "invalid_currency");
 
@@ -240,6 +242,9 @@ export class AccountService {
 
     const results = await db.transaction(async (tx) => {
       const changed: Array<{ id: string; name: string; kind: string; baseCurrency: string; timezone: string; currencyApplied: boolean }> = [];
+      const [settings] = await tx.select({ preferences: userSettings.preferences }).from(userSettings).where(eq(userSettings.userId, user.id));
+      // Only a first setup in Arabic renames the starter names; nothing with records is touched.
+      const nameInArabic = locale === "ar-PS" && settings?.preferences?.onboarded !== true;
       for (const row of owned) {
         if (businessDeleted && row.workspace.id === business?.workspace.id) continue;
         const before = row.workspace;
@@ -256,6 +261,10 @@ export class AccountService {
             );
         }
         if (row.workspace.id === business?.workspace.id && input.businessName) changes.name = input.businessName;
+        if (nameInArabic && row.transactions === 0) {
+          changes.name = arabicWorkspaceName(changes.name ?? before.name);
+          await nameStartersInArabic(tx, before.id);
+        }
         const [after] = await tx.update(workspaces).set(changes).where(eq(workspaces.id, before.id)).returning();
         if (!after) continue;
         await this.audit.record(tx, contextFor(before, { userId: user.id, actorType: "user", role: "owner", ip: ip ?? undefined }), {
@@ -276,7 +285,6 @@ export class AccountService {
         });
       }
 
-      const [settings] = await tx.select({ preferences: userSettings.preferences }).from(userSettings).where(eq(userSettings.userId, user.id));
       const preferences: UserPreferences = { ...(settings?.preferences ?? {}), onboarded: true };
       await tx.insert(userSettings).values({ userId: user.id, preferences }).onConflictDoUpdate({ target: userSettings.userId, set: { preferences } });
       return changed;

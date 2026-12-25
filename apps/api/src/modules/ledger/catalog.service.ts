@@ -4,6 +4,7 @@ import {
   categoryUpdate,
   counterpartyInput,
   normalizeName,
+  otherDefaultName,
   projectInput,
   projectUpdate,
   type Rule,
@@ -50,9 +51,11 @@ export class CategoriesService {
     if (!name) return null;
     const all = await this.list(ctx, {}, exec);
     const wanted = normalizeName(name);
+    const other = otherDefaultName(name);
     const sameKind = all.filter((c) => c.kind === kind);
     return (
       sameKind.find((c) => normalizeName(c.name) === wanted) ??
+      sameKind.find((c) => other !== null && normalizeName(c.name) === normalizeName(other)) ??
       sameKind.find((c) => normalizeName(c.name).includes(wanted) || wanted.includes(normalizeName(c.name))) ??
       null
     );
