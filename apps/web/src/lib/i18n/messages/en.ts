@@ -1,3 +1,11 @@
+import { liabilitiesUi } from "./en/liabilities-ui";
+import { holdingsUi } from "./en/holdings-ui";
+import { businessUi } from "./en/business-ui";
+import { billingUi } from "./en/billing-ui";
+import { adminUi } from "./en/admin-ui";
+import { subscriptionsUi } from "./en/subscriptions-ui";
+import { planningUi } from "./en/planning-ui";
+import { appUi } from "./en/app-ui";
 import { base } from "./en/base";
 import { money } from "./en/money";
 import { planning } from "./en/planning";
@@ -12,4 +20,4 @@ import { routes } from "./en/routes";
 import { settingsDetail } from "./en/settings-detail";
 import { integrations } from "./en/integrations";
 
-export const en = { ...base, money, planning, public: publicMessages, shell, ...settingsMessages, admin, business, wealth, ai, routes, ...settingsDetail, integrations } as const;
+export const en = { ...base, money, planning, public: publicMessages, shell, ...settingsMessages, admin, business, wealth, ai, routes, ...settingsDetail, integrations, liabilitiesUi, holdingsUi, businessUi, billingUi, adminUi, subscriptionsUi, planningUi, appUi } as const;

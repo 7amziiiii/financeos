@@ -30,8 +30,18 @@ export function initials(name: string) {
     .join("");
 }
 
-export function timeAgo(iso: string, now = Date.now()) {
+const dateLocale = (locale: string) => (locale === "en" ? "en-GB" : locale);
+
+export function timeAgo(iso: string, locale = "en", now = Date.now()) {
   const seconds = Math.round((now - new Date(iso).getTime()) / 1000);
+  if (locale !== "en") {
+    const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" });
+    if (seconds < 60) return relative.format(0, "second");
+    if (seconds < 3600) return relative.format(-Math.round(seconds / 60), "minute");
+    if (seconds < 86_400) return relative.format(-Math.round(seconds / 3600), "hour");
+    if (seconds < 30 * 86_400) return relative.format(-Math.round(seconds / 86_400), "day");
+    return new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+  }
   if (seconds < 60) return "just now";
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;
@@ -42,8 +52,8 @@ export function timeAgo(iso: string, now = Date.now()) {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function formatDateTime(iso: string) {
-  return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+export function formatDateTime(iso: string, locale = "en") {
+  return new Date(iso).toLocaleString(dateLocale(locale), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 /** File sizes: 812 B, 48 KB, 3.4 MB. */

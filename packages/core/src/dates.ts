@@ -264,8 +264,9 @@ export function formatMonth(key: string, locale = "en-GB", short = false): strin
 }
 
 /** "today", "tomorrow", "in 5 days", "3 days ago". */
-export function relativeDays(day: Day, reference: Day): string {
+export function relativeDays(day: Day, reference: Day, locale = "en"): string {
   const diff = diffDays(reference, day);
+  if (!locale.startsWith("en")) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(diff, "day");
   if (diff === 0) return "today";
   if (diff === 1) return "tomorrow";
   if (diff === -1) return "yesterday";
