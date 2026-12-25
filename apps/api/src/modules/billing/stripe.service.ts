@@ -466,22 +466,22 @@ export class StripeService {
     await sendEmail({
       to: user.email,
       locale,
-      subject: pick(locale, { en: "Your payment didn't go through", ar: "لم تنجح عملية الدفع الخاصة بك" }),
-      heading: pick(locale, { en: "We couldn't take your payment", ar: "تعذّر علينا تحصيل دفعتك" }),
+      subject: pick(locale, { en: "Your payment didn't go through", ar: "لم تنجح عملية الدفع" }),
+      heading: pick(locale, { en: "We couldn't take your payment", ar: "لم نتمكن من أخذ المبلغ من بطاقتك" }),
       paragraphs: [
         pick(locale, {
           en: `The renewal of your ${planName} plan failed. Your plan keeps working for 7 more days while you update your card.`,
-          ar: `فشل تجديد خطة ${planName}. ستبقى خطتك فعّالة لمدة 7 أيام أخرى بينما تحدّث بطاقتك.`,
+          ar: `لم تتجدد باقة ${planName}. ستبقى تعمل 7 أيام أخرى حتى تغيّر بطاقتك أو تصحّح بياناتها.`,
         }),
         pick(locale, {
           en: "Stripe will try again automatically; you can also update your payment method now.",
-          ar: "ستحاول Stripe مرة أخرى تلقائياً، ويمكنك أيضاً تحديث طريقة الدفع الآن.",
+          ar: "سنحاول مرة أخرى تلقائياً عبر Stripe، ويمكنك أيضاً تغيير طريقة الدفع الآن.",
         }),
       ],
-      action: { label: pick(locale, { en: "Update payment method", ar: "حدّث طريقة الدفع" }), url: appLink("/settings/billing") },
+      action: { label: pick(locale, { en: "Update payment method", ar: "تغيير طريقة الدفع" }), url: appLink("/settings/billing") },
       footnote: pick(locale, {
         en: `Sent by ${new URL(env.APP_URL).host} because a payment for your plan failed.`,
-        ar: `أُرسلت من ${new URL(env.APP_URL).host} لأن دفعة خطتك فشلت.`,
+        ar: `أُرسلت من ${new URL(env.APP_URL).host} لأن دفع ثمن باقتك لم ينجح.`,
       }),
     });
   }

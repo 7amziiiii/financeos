@@ -166,7 +166,7 @@ type Handlers = { open: (commitmentId: string) => void; pay: (item: ScheduleItem
 
 function TotalsStrip({ totals, label }: { totals: ScheduleTotals; label: string }) {
   const { money } = useApp();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const outside = totals.unconverted.filter((u) => !u.paid);
   return (
     <>
@@ -200,7 +200,7 @@ function TotalsStrip({ totals, label }: { totals: ScheduleTotals; label: string 
       {outside.length > 0 && (
         <div className="flex flex-wrap gap-2">
           <Pill icon={CircleAlert} tone="warn" href="/settings/currency">
-            {cm(t, "notInTotals", { list: outside.map((u) => formatMoney(u.amount, u.currency)).join(", ") })}
+            {cm(t, "notInTotals", { list: outside.map((u) => formatMoney(u.amount, u.currency)).join(locale === "ar-PS" ? "، " : ", ") })}
           </Pill>
         </div>
       )}
@@ -240,7 +240,7 @@ function ScheduleRow({ item, open, pay, skip }: { item: ScheduleItem; today: str
         )}
       </div>
       {canWrite && due && item.occurrenceId ? (
-        <DueActions compact onPay={() => pay(item)} onSkip={() => skip(item)} className="hidden sm:flex" />
+        <DueActions compact incoming={item.direction === "in"} onPay={() => pay(item)} onSkip={() => skip(item)} className="hidden sm:flex" />
       ) : item.status === "paid" ? (
         <StatusBadge status="paid" />
       ) : (
@@ -248,7 +248,7 @@ function ScheduleRow({ item, open, pay, skip }: { item: ScheduleItem; today: str
       )}
       {canWrite && due && item.occurrenceId && (
         <Button size="xs" variant="outline" className="sm:hidden" onClick={() => pay(item)}>
-          {t("subscriptionsUi.payments.paid")}
+          {t(item.direction === "in" ? "subscriptionsUi.payments.received" : "subscriptionsUi.payments.paid")}
         </Button>
       )}
     </li>
@@ -598,7 +598,7 @@ function CalendarTab({
 
 function AllTab({ list, filters, today, onOpen }: { list: CommitmentList; filters: Record<string, string>; today: string; onOpen: (id: string) => void }) {
   const { money, canWrite } = useApp();
-  const { t } = useLocale();
+  const { t, locale: uiLocale } = useLocale();
   const { update } = useQueryNav();
   const router = useRouter();
   const [query, setQuery] = useState(filters.q ?? "");
@@ -662,7 +662,11 @@ function AllTab({ list, filters, today, onOpen }: { list: CommitmentList; filter
       </div>
       {outside.length > 0 && (
         <Pill icon={CircleAlert} tone="warn" href="/settings/currency">
-          {cm(t, "notInTotals", { list: outside.map((u) => t("subscriptionsUi.detail.perMonth", { amount: formatMoney(u.monthly, u.currency) })).join(", ") })}
+          {cm(t, "notInTotals", {
+            list: outside
+              .map((u) => t("subscriptionsUi.detail.perMonth", { amount: formatMoney(u.monthly, u.currency) }))
+              .join(uiLocale === "ar-PS" ? "، " : ", "),
+          })}
         </Pill>
       )}
 
@@ -809,7 +813,7 @@ function AllTab({ list, filters, today, onOpen }: { list: CommitmentList; filter
 
 function AnnualTab({ data, filters, onOpen }: { data: AnnualCommitments; filters: Record<string, string>; onOpen: (id: string) => void }) {
   const { money } = useApp();
-  const { t } = useLocale();
+  const { t, locale: uiLocale } = useLocale();
   const { update } = useQueryNav();
   const maxKind = Math.max(1, ...data.byKind.map((k) => k.annualized));
   const maxCategory = Math.max(1, ...data.byCategory.map((c) => c.annualized));
@@ -871,7 +875,7 @@ function AnnualTab({ data, filters, onOpen }: { data: AnnualCommitments; filters
         <Pill icon={CircleAlert} tone="warn" href="/settings/currency">
           {cm(t, "unconvertedCount", {
             count: data.unconverted.length,
-            list: data.unconverted.map((u) => `${u.name} ${formatMoney(u.annualized, u.currency)}`).join(", "),
+            list: data.unconverted.map((u) => `${u.name} ${formatMoney(u.annualized, u.currency)}`).join(uiLocale === "ar-PS" ? "، " : ", "),
           })}
         </Pill>
       )}

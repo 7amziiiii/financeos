@@ -3,6 +3,7 @@ import "./env.js";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module.js";
+import { bootstrapAdmin } from "./auth/bootstrap-admin.js";
 import { installProcessHandlers, reportError } from "./common/error-reporter.js";
 import { configureHttpServer } from "./common/http-server.js";
 import { AppLogger, logLevelsFor } from "./common/logger.js";
@@ -16,6 +17,7 @@ async function bootstrap() {
   // Request ids, access log, CSRF origin check, Better Auth, body parsers, /api prefix.
   configureHttpServer(app, { appUrl: env.APP_URL, trustProxy: env.TRUST_PROXY, logger });
   app.enableShutdownHooks();
+  await bootstrapAdmin((message) => logger.log(message, "Bootstrap"));
   await app.listen(env.API_PORT);
   logger.log(`FinanceOS API on http://localhost:${env.API_PORT}/api`, "Bootstrap");
 }

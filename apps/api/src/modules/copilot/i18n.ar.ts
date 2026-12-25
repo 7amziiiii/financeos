@@ -66,36 +66,30 @@ function txCount(n: number): string {
 }
 
 export const AR = {
-  help: "أستطيع الإجابة عن أسئلة حول سجلاتك: الإنفاق والدخل لأي فترة أو فئة، وإلى أين تذهب أموالك، والأرصدة، وصافي الثروة، والفواتير والتجديدات القادمة، والاشتراكات، والميزانيات، وتوقع النقد، والمستحقات والديون، والأهداف، وفي مساحة العمل التجارية المشاريع. جرّب أحد الاقتراحات أدناه.",
+  help: "اسألني عن أموالك: كم صرفت وكم دخل لك، وأين ذهبت أموالك، وأرصدتك، وصافي ما تملك، والفواتير القادمة، والاشتراكات، والميزانيات، والمال المتوقّع، والديون التي لك أو عليك، والأهداف. وفي دفتر العمل اسألني عن المشاريع أيضاً. جرّب أحد الأسئلة أدناه.",
 
   suggestions: {
-    personal: ["كم أنفقتُ هذا الشهر؟", "إلى أين تذهب أموالي؟", "ما الفواتير القادمة؟", "ما صافي ثروتي؟", "هل سيكون لدي نقد كافٍ هذا الشهر؟"],
-    business: [
-      "كم أنفقنا هذا الشهر؟",
-      "أي المشاريع تحقق ربحاً؟",
-      "ما المستحق خلال الثلاثين يوماً القادمة؟",
-      "من يدين لنا بالمال؟",
-      "كم ندفع مقابل أدوات الذكاء الاصطناعي؟",
-    ],
+    personal: ["كم صرفت هذا الشهر؟", "أين تذهب أموالي؟", "ما الفواتير القادمة؟", "ما صافي ما أملك؟", "هل يكفي مالي هذا الشهر؟"],
+    business: ["كم صرفت هذا الشهر؟", "أي المشاريع تربح؟", "ما الفواتير القادمة خلال 30 يوماً؟", "كم لي عند الناس؟", "كم ندفع لأدوات الذكاء الاصطناعي؟"],
   },
 
   followUps: {
-    spending: ["إلى أين تذهب أموالي؟", "قارن بالشهر الماضي", "اعرض أكبر المعاملات"],
-    income: ["قارن بالشهر الماضي", "كم أنفقتُ هذا الشهر؟"],
-    top_categories: ["قارن بالشهر الماضي", "من دفعتُ له أكثر؟"],
-    top_merchants: ["إلى أين تذهب أموالي؟", "كم أنفق على الاشتراكات؟"],
-    compare: ["إلى أين تذهب أموالي؟", "هل تجاوزتُ الميزانية؟"],
-    balance: ["هل سيكون لدي نقد كافٍ هذا الشهر؟", "ما صافي ثروتي؟"],
-    net_worth: ["ما ديوني؟", "من يدين لي بالمال؟"],
-    upcoming: ["هل سيكون لدي نقد كافٍ هذا الشهر؟", "كم أنفق على الاشتراكات؟"],
-    subscriptions: ["ما التجديدات القريبة؟", "إلى أين تذهب أموالي؟"],
-    budgets: ["إلى أين تذهب أموالي؟", "قارن بالشهر الماضي"],
+    spending: ["أين تذهب أموالي؟", "قارن بالشهر الماضي", "اعرض أكبر المعاملات"],
+    income: ["قارن بالشهر الماضي", "كم صرفت هذا الشهر؟"],
+    top_categories: ["قارن بالشهر الماضي", "لمن دفعت أكثر؟"],
+    top_merchants: ["أين تذهب أموالي؟", "كم أدفع على الاشتراكات؟"],
+    compare: ["أين تذهب أموالي؟", "هل تجاوزتُ الميزانية؟"],
+    balance: ["هل يكفي مالي هذا الشهر؟", "ما صافي ما أملك؟"],
+    net_worth: ["ما ديوني؟", "كم لي عند الناس؟"],
+    upcoming: ["هل يكفي مالي هذا الشهر؟", "كم أدفع على الاشتراكات؟"],
+    subscriptions: ["ما التجديدات القريبة؟", "أين تذهب أموالي؟"],
+    budgets: ["أين تذهب أموالي؟", "قارن بالشهر الماضي"],
     forecast: ["ما الفواتير القادمة؟", "ما أرصدتي؟"],
-    receivables: ["ما ديوني؟", "ما صافي ثروتي؟"],
-    liabilities: ["من يدين لي بالمال؟", "ما الفواتير القادمة؟"],
-    goals: ["ما صافي ثروتي؟", "كم أنفقتُ هذا الشهر؟"],
-    projects: ["ما المستحق خلال الثلاثين يوماً القادمة؟", "من يدين لنا بالمال؟"],
-    transactions: ["إلى أين تذهب أموالي؟", "كم أنفقتُ هذا الشهر؟"],
+    receivables: ["ما ديوني؟", "ما صافي ما أملك؟"],
+    liabilities: ["كم لي عند الناس؟", "ما الفواتير القادمة؟"],
+    goals: ["ما صافي ما أملك؟", "كم صرفت هذا الشهر؟"],
+    projects: ["ما الفواتير القادمة خلال 30 يوماً؟", "كم لي عند الناس؟"],
+    transactions: ["أين تذهب أموالي؟", "كم صرفت هذا الشهر؟"],
   } as Record<string, string[]>,
 
   /** Words that answer yes / no to suggestions, in Arabic. */
@@ -103,82 +97,82 @@ export const AR = {
   no: ["لا", "إلغاء", "ألغِ", "ألغها", "تجاهل", "تجاهلها", "دعه", "دعها"],
   filler: ["من", "فضلك", "شكراً", "حسناً", "الآن", "كلها", "الكل", "كل", "شيء"],
 
-  cardFallback: 'هذا ما جهّزته. أكِّد أدناه، أو اكتب "نعم" للحفظ.',
-  entrySaved: (title: string, summary: string) => `${title}: ${summary}. أكِّد أدناه، أو اكتب "نعم" للحفظ.`,
-  entryMissing: (text: string) => `أحتاج إلى مزيد من المعلومات لتسجيل ذلك: ${text}`,
+  cardFallback: 'هذا ما جهّزته. اضغط تأكيد، أو اكتب "نعم" للحفظ.',
+  entrySaved: (title: string, summary: string) => `${title}: ${summary}. اضغط تأكيد، أو اكتب "نعم" للحفظ.`,
+  entryMissing: (text: string) => `لأسجّل ذلك أحتاج إلى معرفة: ${text}`,
   discarded: "حسناً، لم يُحفظ شيء.",
-  nothingToSave: "لم يكن هناك ما يُحفظ.",
+  nothingToSave: "لا يوجد شيء لحفظه.",
   saved: (list: string) => `تم الحفظ: ${list}.`,
   notSaved: (list: string) => `لم يُحفظ: ${list}.`,
 
-  remembered: (text: string) => `تم الحفظ: “${text}”. يمكنك رؤية الملاحظات وحذفها من الإعدادات ← الذكاء الاصطناعي.`,
-  alreadyRemembered: "هذا محفوظ لدي من قبل.",
+  remembered: (text: string) => `سأتذكّر: «${text}». يمكنك رؤية ما أتذكّره وحذفه من الإعدادات ← الذكاء الاصطناعي.`,
+  alreadyRemembered: "أتذكّر هذا من قبل.",
 
-  noSpending: (period: string) => `لا يوجد إنفاق مسجّل ${period} حتى الآن.`,
-  topSpending: (period: string, list: string) => `أكبر بنود الإنفاق ${period}: ${list}.`,
-  noPayments: (period: string) => `لا توجد مدفوعات مسجّلة ${period} حتى الآن.`,
-  topPayees: (period: string, list: string) => `دفعتَ أكثر مبلغ ${period} إلى: ${list}.`,
+  noSpending: (period: string) => `لم تسجّل أي مصروف ${period} حتى الآن.`,
+  topSpending: (period: string, list: string) => `أكثر ما صرفت عليه ${period}: ${list}.`,
+  noPayments: (period: string) => `لم تسجّل أي دفعة ${period} حتى الآن.`,
+  topPayees: (period: string, list: string) => `أكثر من دفعت لهم ${period}: ${list}.`,
 
   spendingLine: (scoped: boolean, total: string, scope: string, period: string, count: number) =>
-    scoped ? `أنفقتَ ${total} على ${scope} ${period}، عبر ${txCount(count)}` : `أنفقتَ ${total} ${period}، عبر ${txCount(count)}`,
+    scoped ? `صرفت ${total} على ${scope} ${period} (${txCount(count)})` : `صرفت ${total} ${period} (${txCount(count)})`,
   incomeLine: (scoped: boolean, total: string, scope: string, period: string, count: number) =>
-    scoped ? `كسبتَ ${total} من ${scope} ${period}، عبر ${txCount(count)}` : `كسبتَ ${total} ${period}، عبر ${txCount(count)}`,
-  largest: (payee: string, amount: string, date: string) => ` أكبر معاملة كانت ${payee} بمبلغ ${amount} في ${date}.`,
+    scoped ? `دخل لك ${total} من ${scope} ${period} (${txCount(count)})` : `دخل لك ${total} ${period} (${txCount(count)})`,
+  largest: (payee: string, amount: string, date: string) => ` أكبر معاملة: ${payee}، ${amount} في ${date}.`,
   payeeFallback: "دفعة",
-  spendingNote: " لا تُحتسب التحويلات بين حساباتك، وسداد القروض والديون، والاستثمارات.",
+  spendingNote: " هذا بدون التحويل بين حساباتك وسداد الديون والاستثمار.",
 
   compare: (period: string, expenses: string, from: string, to: string, prev: string, change: string, income: string, prevIncome: string) =>
-    `الإنفاق ${period} هو ${expenses}، مقابل ${prev} للفترة (${from} – ${to})${change}. الدخل ${income}، مقابل ${prevIncome}.`,
-  compareChange: (pct: number) => ` (${pct > 0 ? `أعلى بنسبة ${pct}%` : `أقل بنسبة ${Math.abs(pct)}%`})`,
+    `صرفت ${period} ${expenses}، وكان ${prev} في الفترة (${from} – ${to})${change}. دخلك ${income}، وكان ${prevIncome}.`,
+  compareChange: (pct: number) => ` (${pct > 0 ? `زاد ${pct}%` : `نقص ${Math.abs(pct)}%`})`,
 
-  namedBalance: (name: string, balance: string) => `الرصيد الحالي في ${name} هو ${balance}.`,
-  totalBalance: (cash: string) => `لديك ${cash} في الحسابات البنكية والنقدية والمحافظ مجتمعةً الآن.`,
+  namedBalance: (name: string, balance: string) => `رصيدك الآن في ${name}: ${balance}.`,
+  totalBalance: (cash: string) => `معك الآن ${cash} في البنك والمحافظ والنقد معاً.`,
 
-  netWorth: (net: string, change: string, assets: string, liabilities: string) =>
-    `صافي ثروتك ${net}${change}: ${assets} أصولاً مطروحاً منها ${liabilities} التزامات.`,
-  netWorthChange: (change: string) => ` (${change} منذ الشهر الماضي)`,
-  netWorthIncomplete: (count: number) => ` البيانات غير مكتملة: ${count} تحذير (راجع صفحة صافي الثروة).`,
+  netWorth: (net: string, change: string, assets: string, liabilities: string) => `صافي ما تملك ${net}${change}: تملك ${assets} وعليك ${liabilities}.`,
+  netWorthChange: (change: string) => ` (الفرق عن الشهر الماضي ${change})`,
+  netWorthIncomplete: (count: number) => ` الحساب ناقص، وتوجد ملاحظات (${count}). راجع صفحة «صافي ما تملك».`,
 
-  noUpcoming: (days: number) => `لا توجد مدفوعات مستحقة خلال الـ${days} ${dayUnit(days)} القادمة.`,
-  upcoming: (count: number, days: number, total: string) => `${count} مدفوعات مستحقة خلال الـ${days} ${dayUnit(days)} القادمة، بإجمالي ${total}.`,
+  noUpcoming: (days: number) => `لا توجد دفعات قادمة خلال ${days} ${dayUnit(days)}.`,
+  upcoming: (count: number, days: number, total: string) => `عليك دفعات مجموعها ${total} خلال ${days} ${dayUnit(days)} (عددها ${count}).`,
   upcomingNext: (list: string) => ` التالي: ${list}.`,
-  upcomingOverdue: (count: number, names: string) => ` ${count} متأخرة ولم تُسجَّل كمدفوعة: ${names}.`,
+  upcomingOverdue: (count: number, names: string) => ` دفعات متأخرة لم تسجّل أنك دفعتها (${count}): ${names}.`,
 
-  noSubscriptions: "لا تتابع أي اشتراكات نشطة بعد. أضفها من صفحة الاشتراكات.",
+  noSubscriptions: "لم تضف أي اشتراك بعد. أضف اشتراكاتك من صفحة الاشتراكات.",
   subscriptions: (active: number, monthly: string, annual: string, top: string, renewCount: number, renewTotal: string) =>
-    `لديك ${active} اشتراكات نشطة تكلّف ${monthly} شهرياً (${annual} سنوياً). الأعلى شهرياً: ${top}. ${renewCount} منها سيتجدد خلال الثلاثين يوماً القادمة (${renewTotal}).`,
+    `عدد اشتراكاتك: ${active}. تدفع عليها ${monthly} في الشهر (${annual} في السنة). الأغلى: ${top}. ما سيتجدد خلال 30 يوماً: ${renewCount}، بمجموع ${renewTotal}.`,
 
-  noBudgets: "لم تُعدّ أي ميزانيات بعد. أضف واحدة من صفحة الميزانيات.",
+  noBudgets: "لم تضف أي ميزانية بعد. أضف واحدة من صفحة الميزانيات.",
   budgets: (inEffect: number, over: number, warning: number, onTrack: number) =>
-    `من أصل ${inEffect} ميزانيات، ${over} تجاوزت الحد، و${warning} قريبة من الحد، و${onTrack} ضمن المسار.`,
-  budgetsOver: (list: string) => ` تجاوزت: ${list}.`,
-  budgetsClose: (list: string) => ` قريبة: ${list}.`,
+    `عدد ميزانياتك: ${inEffect}. تجاوزت الحد: ${over}، اقتربت من الحد: ${warning}، ضمن الحد: ${onTrack}.`,
+  budgetsOver: (list: string) => ` تجاوزت الحد: ${list}.`,
+  budgetsClose: (list: string) => ` اقتربت من الحد: ${list}.`,
 
   forecast: (start: string, end: string, days: number, lowest: string, date: string) =>
-    `هذا تقدير. لديك ${start} الآن، ويُتوقع أن يصبح حوالي ${end} خلال ${days} ${dayUnit(days)}، وأدنى نقطة تقريباً ${lowest} في ${date}.`,
-  forecastBelow: (threshold: string) => ` تحذير: قد ينخفض الرصيد دون حد النقد المنخفض (${threshold}).`,
+    `هذا حساب تقريبي. معك الآن ${start}، وقد يصبح حوالي ${end} بعد ${days} ${dayUnit(days)}. أقل مبلغ قد تصل إليه ${lowest} في ${date}.`,
+  forecastBelow: (threshold: string) => ` انتبه: قد يقل مالك عن أقل مبلغ تريد أن يبقى معك (${threshold}).`,
 
-  noReceivables: "لا أحد يدين لك بشيء حالياً.",
+  noReceivables: "لا يوجد لك دين عند أحد الآن.",
   receivables: (outstanding: string, overdueAmount: string, overdueCount: number, list: string) =>
-    `إجمالي ما لك من مستحقات ${outstanding}${overdueCount ? `، منها ${overdueAmount} متأخرة (${overdueCount})` : ""}: ${list}.`,
+    `لك عند الناس ${outstanding}${overdueCount ? `، منها ${overdueAmount} تأخر سدادها (عددها ${overdueCount})` : ""}: ${list}.`,
   overdueDays: (days: number) => ` (متأخر ${days} ${dayUnit(days)})`,
 
-  noLiabilities: "لا تتابع أي ديون.",
-  liabilities: (outstanding: string, list: string) => `إجمالي ديونك ${outstanding}: ${list}.`,
+  noLiabilities: "لم تسجّل أي دين عليك.",
+  liabilities: (outstanding: string, list: string) => `عليك للناس ${outstanding}: ${list}.`,
 
-  noGoals: "ليس لديك أهداف نشطة. أضف هدفاً من صفحة الأهداف.",
-  goals: (count: number, list: string) => `لديك ${count} أهداف نشطة: ${list}.`,
+  noGoals: "ليس لديك أهداف الآن. أضف هدفاً من صفحة الأهداف.",
+  goals: (count: number, list: string) => `أهدافك (${count}): ${list}.`,
   goalBehind: " — متأخر",
 
-  projectsNeedBusiness: "تُدار المشاريع في مساحات العمل التجارية. انتقل إلى مساحة عمل شركتك للاستفسار عنها.",
+  projectsNeedBusiness: "المشاريع موجودة في دفتر العمل. انتقل إليه ثم اسألني عنها.",
   thisYear: "هذا العام",
-  noProjects: "لم يُعثر على مشاريع.",
+  noProjects: "لم أجد مشاريع.",
   singleProject: (heading: string, name: string, revenue: string, cost: string, net: string) =>
-    `${heading} ${name}: الإيرادات ${revenue}، والتكاليف ${cost}، والصافي ${net}.`,
-  projectsSplit: (heading: string, earning: string, losing: string) => `${heading} تحقق ربحاً: ${earning}. وفي خسارة: ${losing}. الصافي = الإيرادات − التكاليف.`,
+    `${heading} ${name}: الإيرادات ${revenue}، والتكلفة ${cost}، والباقي ${net}.`,
+  projectsSplit: (heading: string, earning: string, losing: string) =>
+    `${heading}، مشاريع ربحت: ${earning}. مشاريع خسرت: ${losing}. الباقي هو الإيرادات ناقص التكلفة.`,
   none: "لا شيء",
 
-  noTransactions: "لم يُعثر على معاملات لتلك الفترة.",
+  noTransactions: "لم أجد معاملات في هذه الفترة.",
   transactions: (list: string) => `آخر المعاملات: ${list}.`,
 };
 
@@ -191,77 +185,78 @@ export const AR_CARD = {
     expense: "مصروف",
     income: "دخل",
     transfer: "تحويل",
-    refund: "استرداد",
-    adjustment: "تسوية",
+    refund: "مبلغ رجع",
+    adjustment: "تصحيح رصيد",
     investment: "استثمار",
-    asset_purchase: "شراء أصل",
+    asset_purchase: "شراء ممتلكات",
     debt_payment: "سداد دين",
     loan: "قرض",
-    equity: "حقوق ملكية",
+    equity: "مال صاحب العمل",
   } as Record<string, string>,
   accountKinds: {
     bank: "حساب بنكي",
     cash: "نقد",
     mobile_wallet: "محفظة إلكترونية",
     card: "بطاقة",
-    digital_wallet: "محفظة رقمية",
-    payment_processor: "معالج دفع",
-    savings: "ادخار",
+    digital_wallet: "محفظة على الإنترنت",
+    payment_processor: "خدمة استقبال مدفوعات",
+    savings: "توفير",
     loan: "قرض",
     other: "أخرى",
     crypto_wallet: "محفظة عملات رقمية",
   } as Record<string, string>,
   frequencies: {
-    weekly: "أسبوعياً",
-    monthly: "شهرياً",
-    quarterly: "ربع سنوي",
-    half_yearly: "نصف سنوي",
-    yearly: "سنوياً",
+    weekly: "كل أسبوع",
+    monthly: "كل شهر",
+    quarterly: "كل 3 أشهر",
+    half_yearly: "كل 6 أشهر",
+    yearly: "كل سنة",
     once: "مرة واحدة",
   } as Record<string, string>,
-  cycles: { monthly: "شهر", quarterly: "ربع سنة", half_yearly: "6 أشهر", yearly: "سنة" } as Record<string, string>,
-  periods: { monthly: "شهرياً", quarterly: "ربع سنوياً", yearly: "سنوياً", total: "إجمالاً" } as Record<string, string>,
-  fields: { merchant: "التاجر", description: "الوصف", reference: "المرجع" } as Record<string, string>,
+  cycles: { monthly: "شهر", quarterly: "3 أشهر", half_yearly: "6 أشهر", yearly: "سنة" } as Record<string, string>,
+  periods: { monthly: "كل شهر", quarterly: "كل 3 أشهر", yearly: "كل سنة", total: "للمدة كلها" } as Record<string, string>,
+  fields: { merchant: "المتجر أو الشخص", description: "الوصف", reference: "رقم العملية" } as Record<string, string>,
   operators: { contains: "يحتوي على", equals: "يساوي", starts_with: "يبدأ بـ" } as Record<string, string>,
   yes: "نعم",
   no: "لا",
   none: "لا يوجد",
-  uncategorized: "بدون فئة",
-  uncategorizedWarning: "بلا فئة: ستبقى دون تصنيف",
-  futureDated: (date: string) => `بتاريخ مستقبلي (${date})`,
-  otherCurrency: (code: string, currency: string, account: string) => `بعملة ${code}؛ المبلغ ${currency} المخصوم من ${account} يُحوَّل بسعر الصرف المحفوظ لديك`,
-  possibleDuplicate: (what: string, amount: string, date: string) => `ربما سُجّلت من قبل: ${what} ${amount} بتاريخ ${date}`,
+  uncategorized: "بلا تصنيف",
+  uncategorizedWarning: "لم تحدد التصنيف، فستُسجّل بلا تصنيف",
+  futureDated: (date: string) => `التاريخ لم يأتِ بعد (${date})`,
+  otherCurrency: (code: string, currency: string, account: string) =>
+    `المبلغ بعملة ${code}، وحساب ${account} بعملة ${currency}. سنحسبه بسعر الصرف المحفوظ لديك`,
+  possibleDuplicate: (what: string, amount: string, date: string) => `قد تكون مسجّلة من قبل: ${what} ${amount} بتاريخ ${date}`,
   unnamedTransaction: "معاملة",
-  balancesMove: "تغيير مبلغ مُرحَّل: الأرصدة ستتحرك",
-  voidBalances: "ستعود الأرصدة كما لو لم تحدث",
-  ruleFuture: "يُطبَّق على المعاملات المسجّلة من الآن فصاعداً",
-  invoiceOwedNoAccount: "لم يُسجَّل خروج المال من حساب؛ حدّد الحساب المطلوب ضمه",
-  rule: { category: "فئة", project: "مشروع", account: "حساب", type: "نوع" } as Record<string, string>,
+  balancesMove: "هذه المعاملة مسجّلة، وتغيير المبلغ سيغيّر الأرصدة",
+  voidBalances: "ستعود الأرصدة كما كانت قبلها",
+  ruleFuture: "تعمل على المعاملات الجديدة من الآن",
+  invoiceOwedNoAccount: "لم نسجّل من أي حساب خرج المال. اذكر الحساب إذا أردت تسجيله",
+  rule: { category: "تصنيف", project: "مشروع", account: "حساب", type: "نوع" } as Record<string, string>,
   change: "تعديل معاملة",
-  voidTitle: "إبطال معاملة",
-  categoryTitle: "إنشاء فئة",
+  voidTitle: "إلغاء معاملة",
+  categoryTitle: "إضافة تصنيف",
   accountTitle: "إضافة حساب",
-  projectTitle: "إنشاء مشروع",
-  subscriptionTitle: "تتبّع اشتراك",
-  incomeScheduled: "جدولة دخل متوقع",
-  billScheduled: "جدولة فاتورة متكررة",
-  budgetTitle: "تحديد ميزانية",
-  goalTitle: "تحديد هدف",
+  projectTitle: "إضافة مشروع",
+  subscriptionTitle: "إضافة اشتراك",
+  incomeScheduled: "إضافة دخل متوقّع",
+  billScheduled: "إضافة دفعة ثابتة",
+  budgetTitle: "إضافة ميزانية",
+  goalTitle: "إضافة هدف",
   ruleTitle: "إضافة قاعدة",
   invoiceTitle: "تسجيل فاتورة غير مدفوعة",
-  receivableTitle: "تسجيل مبلغ مستحق لك",
-  liabilityTitle: "تسجيل مبلغ عليك",
+  receivableTitle: "تسجيل دين لك",
+  liabilityTitle: "تسجيل دين عليك",
   recordTitle: (type: string) => `تسجيل ${type}`,
   changeTitleAmountLabels: {
     Amount: "المبلغ",
     Account: "الحساب",
     Date: "التاريخ",
-    Merchant: "التاجر",
-    Category: "الفئة",
+    Merchant: "المتجر أو الشخص",
+    Category: "التصنيف",
     Project: "المشروع",
     Description: "الوصف",
     Notes: "ملاحظات",
-    Reference: "المرجع",
+    Reference: "رقم العملية",
   } as Record<string, string>,
 };
 
@@ -269,48 +264,48 @@ export const AR_CARD = {
 export function arQueryLabel(label: string): string {
   const fixed: Record<string, string> = {
     Income: "الدخل",
-    Spending: "الإنفاق",
-    Net: "الصافي",
+    Spending: "المصروف",
+    Net: "الباقي",
     Transactions: "المعاملات",
-    Change: "التغيير",
-    "Cash on hand": "النقد المتاح",
+    Change: "الفرق",
+    "Cash on hand": "المال المتوفر الآن",
     Accounts: "الحسابات",
-    "Net worth": "صافي الثروة",
-    Assets: "الأصول",
-    Liabilities: "الالتزامات",
-    Incomplete: "غير مكتمل",
-    "Active subscriptions": "الاشتراكات النشطة",
-    "Per month": "شهرياً",
-    "Per year": "سنوياً",
+    "Net worth": "صافي ما تملك",
+    Assets: "ممتلكات",
+    Liabilities: "الديون",
+    Incomplete: "ناقص",
+    "Active subscriptions": "الاشتراكات الحالية",
+    "Per month": "في الشهر",
+    "Per year": "في السنة",
     Subscriptions: "الاشتراكات",
     Budgets: "الميزانيات",
-    estimate: "تقدير",
-    "Cash today": "النقد اليوم",
-    "Scheduled out": "المدفوعات المجدولة",
-    "Cash forecast (estimate)": "توقع النقد (تقدير)",
-    "Upcoming payments": "المدفوعات القادمة",
-    "Owed to you": "مستحق لك",
-    Receivables: "المستحقات لك",
-    "You owe": "عليك",
+    estimate: "تقريبي",
+    "Cash today": "المال المتوفر اليوم",
+    "Scheduled out": "الدفعات القادمة",
+    "Cash forecast (estimate)": "المال المتوقّع (تقريبي)",
+    "Upcoming payments": "الدفعات القادمة",
+    "Owed to you": "لك عند الناس",
+    Receivables: "ديون لك",
+    "You owe": "عليك للناس",
     Goals: "الأهداف",
     Revenue: "الإيرادات",
     Cost: "التكلفة",
   };
   if (fixed[label]) return fixed[label];
   const text = label
-    .replace(/^Spent · /, "أنفقت · ")
-    .replace(/^Earned · /, "كسبت · ")
-    .replace(/^Spending /, "الإنفاق ")
+    .replace(/^Spent · /, "صرفت · ")
+    .replace(/^Earned · /, "دخل لك · ")
+    .replace(/^Spending /, "المصروف ")
     .replace(/^Income /, "الدخل ")
     .replace(/^Transactions /, "المعاملات ")
-    .replace(/^Due in (\d+) days$/, (_, n: string) => `مستحق خلال ${n} ${dayUnit(Number(n))}`)
+    .replace(/^Due in (\d+) days$/, (_, n: string) => `عليك دفعه خلال ${n} ${dayUnit(Number(n))}`)
     .replace(/^In (\d+) days$/, (_, n: string) => `خلال ${n} ${dayUnit(Number(n))}`)
-    .replace(/(^|· )All spending(?=$|, )/, "$1كل الإنفاق")
+    .replace(/(^|· )All spending(?=$|, )/, "$1كل المصروف")
     .replace(/(^|· )All income(?=$|, )/, "$1كل الدخل")
     .replace(/^Overdue \((\d+)\)$/, "متأخر ($1)")
-    .replace(/^Lowest \((.+)\)$/, "الأدنى ($1)")
-    .replace(/ · net$/, " · صافي")
-    .replace(/ matching transactions$/, " معاملة مطابقة");
+    .replace(/^Lowest \((.+)\)$/, "أقل مبلغ ($1)")
+    .replace(/ · net$/, " · الباقي")
+    .replace(/ matching transactions$/, " من المعاملات");
   return text;
 }
 
@@ -323,8 +318,8 @@ export function arFactValue(value: string): string {
   return keepSigns(
     noRate(value)
       .replace(/^(.+) of (.+ · -?[\d.]+%)$/, "$1 من $2")
-      .replace(/\/mo$/, " شهرياً")
-      .replace(/^(\d+) warnings?$/, "التحذيرات: $1"),
+      .replace(/\/mo$/, " في الشهر")
+      .replace(/^(\d+) warnings?$/, "ملاحظات: $1"),
   );
 }
 
@@ -332,7 +327,7 @@ export function arFactValue(value: string): string {
 export const arAnswer = (text: string) => keepSigns(noRate(text));
 
 export function arWarning(text: string): string {
-  return text.replace(/^No exchange rate for: (.+); not included in totals\.$/, "لا يوجد سعر صرف لـ: $1؛ لم تدخل في الإجمالي.");
+  return text.replace(/^No exchange rate for: (.+); not included in totals\.$/, "لا يوجد سعر صرف لـ: $1، لذلك لم نحسبها في المجموع.");
 }
 
 /** Why a suggestion could not be prepared or saved. The English is written for the model; a person reads this. */
@@ -340,12 +335,12 @@ export function arActionError(text: string): string {
   const names = (list: string) => (list === "none yet" || list === "none" ? "لا يوجد بعد" : list);
   const rules: Array<[RegExp, (m: string[]) => string]> = [
     [/^Which \w+\? The accounts are: (.+)\. Ask the user if it isn't clear\.$/s, (m) => `من أي حساب؟ حساباتك: ${names(m[1] as string)}.`],
-    [/^"(.+)" matches several accounts \((.+)\)\. Ask which one\.$/s, (m) => `«${m[1]}» يطابق أكثر من حساب (${m[2]}). حدّد أيها.`],
+    [/^"(.+)" matches several accounts \((.+)\)\. Ask which one\.$/s, (m) => `يوجد أكثر من حساب يشبه «${m[1]}» (${m[2]}). أي حساب تقصد؟`],
     [
       /^No account called "(.+)"\. The accounts are: (.+)\. Propose create_account if the user wants a new one\.$/s,
       (m) => `لا يوجد حساب باسم «${m[1]}». حساباتك: ${names(m[2] as string)}.`,
     ],
-    [/^Needs “(.+)” first, which wasn't saved$/s, (m) => `يحتاج أولاً إلى «${m[1]}» الذي لم يُحفظ`],
+    [/^Needs “(.+)” first, which wasn't saved$/s, (m) => `يجب حفظ «${m[1]}» أولاً، ولم يُحفظ بعد`],
   ];
   for (const [pattern, render] of rules) {
     const match = pattern.exec(text);
@@ -361,5 +356,5 @@ export function arResultLabel(kind: string, label: string): string {
   const rest = voided ? label.slice(7) : label;
   const type = Object.entries(TYPE_LABELS).find(([, name]) => rest.startsWith(`${name} `));
   const text = type ? `${AR_CARD.types[type[0]] ?? type[1]}${rest.slice(type[1].length)}` : rest;
-  return voided ? `أُبطلت: ${text}` : text;
+  return voided ? `أُلغيت: ${text}` : text;
 }

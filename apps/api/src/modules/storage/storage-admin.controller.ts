@@ -10,10 +10,10 @@ import { StorageAdminService } from "./storage-admin.service.js";
 /** /api/admin/storage — where the installation keeps files (Cloudflare R2, S3…). Platform administrators only. */
 @Controller("admin/storage")
 @UseGuards(AdminGuard)
+@UseInterceptors(LocalizeCatalogInterceptor)
 export class StorageAdminController {
   constructor(@Inject(StorageAdminService) private readonly storage: StorageAdminService) {}
 
-  @UseInterceptors(LocalizeCatalogInterceptor)
   @Get()
   view() {
     return this.storage.view();

@@ -40,11 +40,11 @@ describe("text the API writes", () => {
   });
 
   it("translates placeholders but never a stored name", () => {
-    expect(categoryName({ categoryId: null, name: "Uncategorized" }, ar)).toBe("بلا فئة");
+    expect(categoryName({ categoryId: null, name: "Uncategorized" }, ar)).toBe("بلا تصنيف");
     expect(categoryName({ categoryId: "c1", name: "Uncategorized" }, ar)).toBe("Uncategorized");
-    expect(payeeName({ counterpartyId: null, name: "Unknown vendor" }, ar)).toBe("مورّد غير معروف");
+    expect(payeeName({ counterpartyId: null, name: "Unknown vendor" }, ar)).toBe("جهة غير معروفة");
     expect(payeeName({ counterpartyId: null, name: "Corner Shop" }, ar)).toBe("Corner Shop");
-    expect(costGroupLabel("hosting", "Hosting", ar)).toBe("الاستضافة");
+    expect(costGroupLabel("hosting", "Hosting", ar)).toBe("استضافة المواقع");
     expect(costGroupLabel("new_group", "New group", ar)).toBe("New group");
   });
 });

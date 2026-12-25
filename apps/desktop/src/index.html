@@ -124,13 +124,13 @@
           },
         },
         "ar-PS": {
-          language: "اللغة", description: "اتصل بخادم FinanceOS الخاص بك. تبقى بياناتك المالية على ذلك الخادم؛ هذا التطبيق نافذة للوصول إليها.",
-          serverAddress: "عنوان الخادم", connect: "اتصال", connecting: "جارٍ الاتصال…",
-          connectingTo: (url) => `جارٍ الاتصال بـ ${url}…`, unreachable: (url) => `تعذر الوصول إلى ${url}. تحقق من العنوان ومن تشغيل الخادم.`,
+          language: "اللغة", description: "اكتب عنوان FinanceOS الذي تستخدمه. بياناتك محفوظة هناك، وهذا التطبيق يعرضها لك فقط.",
+          serverAddress: "عنوان FinanceOS (الخادم)", connect: "فتح", connecting: "جارٍ الفتح…",
+          connectingTo: (url) => `جارٍ فتح ${url}…`, unreachable: (url) => `لم نتمكن من فتح ${url}. تأكد من العنوان ومن الإنترنت، ومن أن الخادم يعمل.`,
           errors: {
-            invalid_address: "هذا لا يبدو كعنوان خادم.",
+            invalid_address: "العنوان غير صحيح. راجعه واكتبه من جديد.",
             invalid_scheme: "استخدم عنواناً يبدأ بـ \u2066http://\u2069 أو \u2066https://\u2069.",
-            not_allowed: "غير مسموح من هذه الصفحة.",
+            not_allowed: "لا يمكن فعل ذلك من هذه الصفحة.",
           },
         },
       };

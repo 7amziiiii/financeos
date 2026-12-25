@@ -355,6 +355,7 @@ const publicMessages = {
     books: "Sign in to your books.",
     workspaceIntro: "You get a personal and a business workspace to start.",
     name: "Name",
+    emailOrUsername: "Email or username",
     email: "Email",
     password: "Password",
     forgot: "Forgot password?",

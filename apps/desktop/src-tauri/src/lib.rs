@@ -122,29 +122,33 @@ fn connect<R: Runtime>(app: AppHandle<R>, webview: Webview<R>, url: String) -> R
 }
 
 fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
-    let reload = MenuItem::with_id(app, "reload", "Reload", true, Some("CmdOrCtrl+R"))?;
-    let change_label = if system_is_arabic() { "تغيير الخادم…" } else { "Change server…" };
-    let change = MenuItem::with_id(app, "change-server", change_label, true, None::<&str>)?;
-    let quit = PredefinedMenuItem::quit(app, Some("Quit"))?;
+    let arabic = system_is_arabic();
+    let label = |en: &'static str, ar: &'static str| -> &'static str { if arabic { ar } else { en } };
+    // The standard Edit items keep the platform's own text unless the system is in Arabic.
+    let edit_label = |ar: &'static str| -> Option<&'static str> { if arabic { Some(ar) } else { None } };
+
+    let reload = MenuItem::with_id(app, "reload", label("Reload", "إعادة التحميل"), true, Some("CmdOrCtrl+R"))?;
+    let change = MenuItem::with_id(app, "change-server", label("Change server…", "تغيير عنوان FinanceOS…"), true, None::<&str>)?;
+    let quit = PredefinedMenuItem::quit(app, Some(label("Quit", "إغلاق البرنامج")))?;
     let file = Submenu::with_items(
         app,
-        "File",
+        label("File", "ملف"),
         true,
         &[&reload, &change, &PredefinedMenuItem::separator(app)?, &quit],
     )?;
 
     let edit = Submenu::with_items(
         app,
-        "Edit",
+        label("Edit", "تحرير"),
         true,
         &[
-            &PredefinedMenuItem::undo(app, None)?,
-            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::undo(app, edit_label("تراجع"))?,
+            &PredefinedMenuItem::redo(app, edit_label("إعادة"))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::cut(app, None)?,
-            &PredefinedMenuItem::copy(app, None)?,
-            &PredefinedMenuItem::paste(app, None)?,
-            &PredefinedMenuItem::select_all(app, None)?,
+            &PredefinedMenuItem::cut(app, edit_label("قص"))?,
+            &PredefinedMenuItem::copy(app, edit_label("نسخ"))?,
+            &PredefinedMenuItem::paste(app, edit_label("لصق"))?,
+            &PredefinedMenuItem::select_all(app, edit_label("تحديد الكل"))?,
         ],
     )?;
 

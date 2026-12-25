@@ -266,8 +266,8 @@ function SavingsPlanCard({ goal, onAdd }: { goal: GoalDetail; onAdd: (goal: Goal
 }
 
 export function GoalsView({ list, variant, details = [] }: { list: GoalList; variant: GoalsVariant; details?: GoalDetail[] }) {
-  const { money, canWrite, locale, dateLocale } = useApp();
-  const { t } = useLocale();
+  const { money, canWrite, dateLocale } = useApp();
+  const { t, locale: uiLocale } = useLocale();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [adding, setAdding] = useState<GoalView | null>(null);
@@ -394,7 +394,7 @@ export function GoalsView({ list, variant, details = [] }: { list: GoalList; var
           {t(archived.length === 1 ? "planning.goalView.archivedOne" : "planning.goalView.archivedMany", { count: archived.length })}{" "}
           {archived.map((g, index) => (
             <span key={g.id}>
-              {index > 0 && ", "}
+              {index > 0 && (uiLocale === "ar-PS" ? "، " : ", ")}
               <Link href={`/goals/${g.id}`} className="hover:underline">
                 {g.name}
               </Link>

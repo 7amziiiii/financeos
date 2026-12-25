@@ -96,6 +96,15 @@ export type IntervalUnit = (typeof INTERVAL_UNITS)[number];
 
 export const COMMITMENT_STATUSES = ["active", "paused", "ended"] as const;
 
+/** Accounts signed in with a plain username carry an address in this domain, which never receives mail. */
+export const LOCAL_ACCOUNT_DOMAIN = "financeos.local";
+
+/** What a person typed in the sign-in box, as the account's email address. */
+export function accountEmail(login: string): string {
+  const text = login.trim();
+  return text.includes("@") ? text : `${text.toLowerCase()}@${LOCAL_ACCOUNT_DOMAIN}`;
+}
+
 export const SUBSCRIPTION_STATUSES = ["trial", "active", "renewal_due", "renewed", "cancellation_pending", "cancelled", "expired", "paused"] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 

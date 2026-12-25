@@ -71,10 +71,10 @@ const ROLE_NAME_AR: Record<MemberRole, string> = {
 };
 
 const ROLE_IN_EMAIL_AR: Record<MemberRole, string> = {
-  owner: "بصفتك المالك يمكنك إدارة كل شيء، بما في ذلك الخطة.",
-  admin: "بصفتك مديراً يمكنك إدارة الإعدادات والأشخاص وكل السجلات.",
-  member: "بصفتك عضواً يمكنك إضافة السجلات وتعديلها.",
-  viewer: "بصفتك مشاهداً يمكنك رؤية كل شيء دون تغيير أي شيء.",
+  owner: "دورك مالك: يمكنك التحكم بكل شيء، ومنه الباقة.",
+  admin: "دورك مدير: يمكنك تغيير الإعدادات والأشخاص وكل السجلات.",
+  member: "دورك عضو: يمكنك إضافة السجلات وتعديلها.",
+  viewer: "دورك مشاهد: ترى كل شيء ولا تغيّر شيئاً.",
 };
 
 /**
@@ -224,17 +224,17 @@ export class TeamsService {
       locale,
       subject: pick(locale, {
         en: `You now own ${ctx.workspaceName} on FinanceOS`,
-        ar: `أصبحت مالك ${ctx.workspaceName} على FinanceOS`,
+        ar: `أصبح دفتر ${ctx.workspaceName} لك على FinanceOS`,
       }),
-      heading: pick(locale, { en: `${ctx.workspaceName} is yours now`, ar: `${ctx.workspaceName} أصبحت ملكك الآن` }),
+      heading: pick(locale, { en: `${ctx.workspaceName} is yours now`, ar: `دفتر ${ctx.workspaceName} لك الآن` }),
       paragraphs: [
         pick(locale, {
           en: `${actor.name} made you the owner of the workspace "${ctx.workspaceName}". You can manage its members, its plan, and delete it if it is ever no longer needed.`,
-          ar: `جعلك ${actor.name} مالك مساحة العمل "${ctx.workspaceName}". يمكنك إدارة أعضائها وخطتها، وحذفها إن لم تعد بحاجة إليها.`,
+          ar: `انتقلت إليك ملكية الدفتر "${ctx.workspaceName}" من ${actor.name}. يمكنك الآن التحكم بأعضائه وباقته، وحذفه إذا لم تعد تحتاج إليه.`,
         }),
         pick(locale, {
           en: `${actor.name} stays in the workspace as an admin.`,
-          ar: `يبقى ${actor.name} في مساحة العمل بصفة مدير.`,
+          ar: `دور ${actor.name} في الدفتر الآن: مدير.`,
         }),
       ],
       action: { label: pick(locale, { en: "Open FinanceOS", ar: "افتح FinanceOS" }), url: appLink("/settings/workspace") },
@@ -272,9 +272,9 @@ export class TeamsService {
         paragraphs: [
           pick(locale, {
             en: `${actor.name} deleted the workspace "${found.name}" on FinanceOS, together with its records and files.`,
-            ar: `حذف ${actor.name} مساحة العمل "${found.name}" على FinanceOS، مع سجلاتها وملفاتها.`,
+            ar: `تم حذف الدفتر "${found.name}" من FinanceOS مع كل سجلاته وملفاته. حُذف بواسطة ${actor.name}.`,
           }),
-          pick(locale, { en: "Your other workspaces are not affected.", ar: "مساحات عملك الأخرى لم تتأثر." }),
+          pick(locale, { en: "Your other workspaces are not affected.", ar: "دفاترك الأخرى كما هي." }),
         ],
       });
     }
@@ -556,11 +556,11 @@ export class TeamsService {
             userIds: [invitation.invitedBy],
             kind: "member_joined",
             severity: "success",
-            title: (locale) => pick(locale, { en: `${user.name} joined ${found.name}`, ar: `انضم ${user.name} إلى ${found.name}` }),
+            title: (locale) => pick(locale, { en: `${user.name} joined ${found.name}`, ar: `عضو جديد في ${found.name}: ${user.name}` }),
             body: (locale) =>
               pick(locale, {
                 en: `They accepted your invitation as ${article(role)} ${role}.`,
-                ar: `قُبلت دعوتك بصفة ${ROLE_NAME_AR[role]}.`,
+                ar: `تم قبول دعوتك. الدور: ${ROLE_NAME_AR[role]}.`,
               }),
             link: "/settings/workspace",
             entityType: "member",
@@ -644,33 +644,33 @@ export class TeamsService {
     const kind = ctx.workspaceKind === "business" ? "business" : "personal";
     // The invitee may have no account yet, so the inviter's language is the one to use.
     const locale = await localeForUser(actor.id);
-    const kindAr = ctx.workspaceKind === "business" ? "التجارية" : "الشخصية";
+    const kindAr = ctx.workspaceKind === "business" ? "دفتر العمل" : "الدفتر الشخصي";
     const result = await this.email.send({
       to: invitation.email,
       locale,
       subject: pick(locale, {
         en: `${actor.name} invited you to ${ctx.workspaceName} on FinanceOS`,
-        ar: `دعاك ${actor.name} إلى ${ctx.workspaceName} على FinanceOS`,
+        ar: `دعوة من ${actor.name} إلى ${ctx.workspaceName} على FinanceOS`,
       }),
       preview: pick(locale, {
         en: `Join ${ctx.workspaceName} as ${article(invitation.role)} ${invitation.role}.`,
-        ar: `انضم إلى ${ctx.workspaceName} بصفة ${ROLE_NAME_AR[invitation.role]}.`,
+        ar: `انضم إلى ${ctx.workspaceName}. دورك: ${ROLE_NAME_AR[invitation.role]}.`,
       }),
       heading: pick(locale, { en: `Join ${ctx.workspaceName} on FinanceOS`, ar: `انضم إلى ${ctx.workspaceName} على FinanceOS` }),
       paragraphs: [
         pick(locale, {
           en: `${actor.name} (${actor.email}) invited you to the ${kind} workspace "${ctx.workspaceName}" on FinanceOS. ${ROLE_IN_EMAIL[invitation.role]}`,
-          ar: `دعاك ${actor.name} (${actor.email}) إلى مساحة العمل ${kindAr} "${ctx.workspaceName}" على FinanceOS. ${ROLE_IN_EMAIL_AR[invitation.role]}`,
+          ar: `وصلتك دعوة من ${actor.name} (${actor.email}) إلى ${kindAr} "${ctx.workspaceName}" على FinanceOS. ${ROLE_IN_EMAIL_AR[invitation.role]}`,
         }),
         pick(locale, {
           en: `Sign in, or create an account, with ${invitation.email} to accept.`,
-          ar: `سجّل الدخول، أو أنشئ حساباً، باستخدام ${invitation.email} لقبول الدعوة.`,
+          ar: `لقبول الدعوة، سجّل الدخول أو أنشئ حساباً بالبريد ${invitation.email}.`,
         }),
       ],
-      action: { label: pick(locale, { en: "Accept invitation", ar: "اقبل الدعوة" }), url: invitationLink(token) },
+      action: { label: pick(locale, { en: "Accept invitation", ar: "قبول الدعوة" }), url: invitationLink(token) },
       footnote: pick(locale, {
         en: `The link works once and expires in ${INVITATION_TTL_DAYS} days. If you weren't expecting this, you can ignore this email.`,
-        ar: `يعمل الرابط مرة واحدة وتنتهي صلاحيته خلال ${INVITATION_TTL_DAYS} أيام. إن لم تكن تتوقع هذه الدعوة فتجاهل هذه الرسالة.`,
+        ar: `يعمل الرابط مرة واحدة ولمدة ${INVITATION_TTL_DAYS} أيام. إذا لم تكن تنتظر هذه الدعوة، فتجاهل هذه الرسالة.`,
       }),
     });
     return result.delivered;

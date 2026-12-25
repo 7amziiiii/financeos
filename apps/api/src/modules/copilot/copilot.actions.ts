@@ -516,11 +516,11 @@ export class CopilotActions {
                 { label: type === "transfer" ? "من" : "الحساب", value: from.name },
                 ...detail("إلى", to?.name),
                 { label: "التاريخ", value: dayText(date) },
-                ...detail(type === "income" ? "من" : "التاجر", input.merchant),
-                ...detail("الفئة", category?.name),
+                ...detail(type === "income" ? "من" : "دفعت إلى", input.merchant),
+                ...detail("التصنيف", category?.name),
                 ...detail("المشروع", project?.name),
                 ...detail("الوصف", input.description),
-                ...detail("المرجع", input.reference),
+                ...detail("رقم العملية", input.reference),
                 ...detail("ملاحظات", input.notes),
               ]
             : [
@@ -757,10 +757,10 @@ export class CopilotActions {
             ? [
                 { label: "الاسم", value: input.name },
                 { label: "النوع", value: kindText },
-                { label: "الرصيد الافتتاحي", value: formatMoney(opening, code) },
-                { label: "اعتباراً من", value: dayText(openingDate) },
-                ...detail("المزوّد", input.provider),
-                ...detail("المؤسسة", input.institution),
+                { label: "الرصيد عند البداية", value: formatMoney(opening, code) },
+                { label: "من تاريخ", value: dayText(openingDate) },
+                ...detail("الشركة", input.provider),
+                ...detail("البنك أو الشركة", input.institution),
               ]
             : [
                 { label: "Name", value: input.name },
@@ -855,17 +855,17 @@ export class CopilotActions {
         return {
           title: ar ? AR_CARD.subscriptionTitle : "Track a subscription",
           summary: ar
-            ? `${input.provider}${input.planName ? ` ${input.planName}` : ""} · ${formatMoney(amount, code)} لكل ${cycleAr} · تجديد ${dayText(nextRenewalDate)}`
+            ? `${input.provider}${input.planName ? ` ${input.planName}` : ""} · ${formatMoney(amount, code)} لكل ${cycleAr} · يتجدد في ${dayText(nextRenewalDate)}`
             : `${input.provider}${input.planName ? ` ${input.planName}` : ""} · ${formatMoney(amount, code)} a ${cycle} · renews ${dayText(nextRenewalDate)}`,
           details: ar
             ? [
-                { label: "المزوّد", value: input.provider },
-                ...detail("الخطة", input.planName),
+                { label: "الشركة", value: input.provider },
+                ...detail("نوع الاشتراك", input.planName),
                 { label: "السعر", value: `${formatMoney(amount, code)} / ${cycleAr}` },
                 { label: "التجديد القادم", value: dayText(nextRenewalDate) },
                 ...detail("يُدفع من", account?.name),
-                ...detail("الفئة", category?.name),
-                { label: "تجديد تلقائي", value: input.autoRenew === false ? AR_CARD.no : AR_CARD.yes },
+                ...detail("التصنيف", category?.name),
+                { label: "يتجدد تلقائياً", value: input.autoRenew === false ? AR_CARD.no : AR_CARD.yes },
               ]
             : [
                 { label: "Provider", value: input.provider },
@@ -936,17 +936,17 @@ export class CopilotActions {
               ? "Schedule expected income"
               : "Schedule a recurring bill",
           summary: ar
-            ? `${input.name} · ${formatMoney(amount, code)} ${freqAr} · التالي ${dayText(due)}`
+            ? `${input.name} · ${formatMoney(amount, code)} ${freqAr} · القادمة ${dayText(due)}`
             : `${input.name} · ${formatMoney(amount, code)} ${input.frequency.replace("_", "-")} · next ${dayText(due)}`,
           details: ar
             ? [
                 { label: "الاسم", value: input.name },
                 { label: "المبلغ", value: formatMoney(amount, code) },
-                { label: "التكرار", value: freqAr },
-                { label: "الاستحقاق القادم", value: dayText(due) },
-                ...detail(direction === "in" ? "من" : "المستفيد", input.payee),
+                { label: "كل كم", value: freqAr },
+                { label: "موعد الدفع القادم", value: dayText(due) },
+                ...detail(direction === "in" ? "من" : "تُدفع إلى", input.payee),
                 ...detail(direction === "in" ? "إلى" : "يُدفع من", account?.name),
-                ...detail("الفئة", category?.name),
+                ...detail("التصنيف", category?.name),
               ]
             : [
                 { label: "Name", value: input.name },
@@ -1013,7 +1013,7 @@ export class CopilotActions {
                 { label: "الاسم", value: name },
                 { label: "الحد", value: formatMoney(amount, ctx.baseCurrency) },
                 { label: "الفترة", value: periodAr },
-                ...detail("الفئة", category?.name),
+                ...detail("التصنيف", category?.name),
                 ...detail("المشروع", project?.name),
                 { label: "تبدأ", value: dayText(startDate) },
               ]
@@ -1070,16 +1070,16 @@ export class CopilotActions {
         return {
           title: ar ? AR_CARD.goalTitle : "Set a goal",
           summary: ar
-            ? `${input.name} · ${formatMoney(target, code)}${targetDate ? ` بحلول ${dayText(targetDate)}` : ""}`
+            ? `${input.name} · ${formatMoney(target, code)}${targetDate ? ` قبل ${dayText(targetDate)}` : ""}`
             : `${input.name} · ${formatMoney(target, code)}${targetDate ? ` by ${dayText(targetDate)}` : ""}`,
           details: ar
             ? [
                 { label: "الهدف", value: input.name },
-                { label: "المستهدف", value: formatMoney(target, code) },
-                ...detail("بحلول", targetDate ? dayText(targetDate) : null),
-                ...detail("الخطة الشهرية", input.monthlyPlan ? formatMoney(toMinor(input.monthlyPlan, code), code) : null),
-                ...detail("المدخر حتى الآن", input.alreadySaved ? formatMoney(toMinor(input.alreadySaved, code), code) : null),
-                ...detail("يتابع", linked?.name),
+                { label: "المبلغ المطلوب", value: formatMoney(target, code) },
+                ...detail("قبل تاريخ", targetDate ? dayText(targetDate) : null),
+                ...detail("كم توفّر كل شهر", input.monthlyPlan ? formatMoney(toMinor(input.monthlyPlan, code), code) : null),
+                ...detail("وفّرت حتى الآن", input.alreadySaved ? formatMoney(toMinor(input.alreadySaved, code), code) : null),
+                ...detail("مرتبط بحساب", linked?.name),
               ]
             : [
                 { label: "Goal", value: input.name },
@@ -1159,11 +1159,11 @@ export class CopilotActions {
           .join("، ");
         return {
           title: ar ? AR_CARD.ruleTitle : "Add a rule",
-          summary: ar ? `عندما ${whenAr}، اضبط ${thenAr}` : `When ${when}, set ${then}`,
+          summary: ar ? `إذا كان ${whenAr}، فاختر ${thenAr}` : `When ${when}, set ${then}`,
           details: ar
             ? [
-                { label: "الشرط", value: whenAr },
-                { label: "الضبط", value: thenAr },
+                { label: "إذا كان", value: whenAr },
+                { label: "فاختر", value: thenAr },
               ]
             : [
                 { label: "When", value: when },
@@ -1224,16 +1224,16 @@ export class CopilotActions {
               ? "Record an unpaid invoice"
               : "Record money owed to you",
           summary: ar
-            ? `${input.who} مدين بمبلغ ${formatMoney(amount, code)}${dueDate ? ` · مستحق ${dayText(dueDate)}` : ""}`
+            ? `لك عند ${input.who} ${formatMoney(amount, code)}${dueDate ? ` · موعد الدفع ${dayText(dueDate)}` : ""}`
             : `${input.who} owes ${formatMoney(amount, code)}${dueDate ? ` · due ${dayText(dueDate)}` : ""}`,
           details: ar
             ? [
-                { label: "من", value: input.who },
+                { label: "الاسم", value: input.who },
                 { label: "المبلغ", value: formatMoney(amount, code) },
                 { label: "منذ", value: dayText(issueDate) },
-                ...detail("الاستحقاق", dueDate ? dayText(dueDate) : null),
-                ...detail("أُقرض من", from?.name),
-                ...detail("المرجع", input.reference),
+                ...detail("موعد الدفع", dueDate ? dayText(dueDate) : null),
+                ...detail("خرج المال من", from?.name),
+                ...detail("رقم العملية", input.reference),
               ]
             : [
                 { label: "Who", value: input.who },
@@ -1294,17 +1294,17 @@ export class CopilotActions {
         return {
           title: ar ? AR_CARD.liabilityTitle : "Record money you owe",
           summary: ar
-            ? `${input.name} · ${formatMoney(outstanding, code)} مستحق${dueDate ? ` · مستحق ${dayText(dueDate)}` : ""}`
+            ? `${input.name} · عليك ${formatMoney(outstanding, code)}${dueDate ? ` · موعد الدفع ${dayText(dueDate)}` : ""}`
             : `${input.name} · ${formatMoney(outstanding, code)} owed${dueDate ? ` · due ${dayText(dueDate)}` : ""}`,
           details: ar
             ? [
                 { label: "الاسم", value: input.name },
-                ...detail("مستحق لـ", input.lender),
-                { label: "المقترض", value: formatMoney(principal, code) },
-                { label: "المتبقي", value: formatMoney(outstanding, code) },
+                ...detail("صاحب الدين", input.lender),
+                { label: "أصل المبلغ", value: formatMoney(principal, code) },
+                { label: "الباقي عليك", value: formatMoney(outstanding, code) },
                 ...detail("الفائدة", input.interestRatePercent ? `${input.interestRatePercent}%` : null),
-                ...detail("الاستحقاق", dueDate ? dayText(dueDate) : null),
-                ...detail("استُلم في", into?.name),
+                ...detail("موعد الدفع", dueDate ? dayText(dueDate) : null),
+                ...detail("دخل المال إلى", into?.name),
               ]
             : [
                 { label: "Name", value: input.name },

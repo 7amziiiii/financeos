@@ -719,7 +719,7 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
       {draft && missingAccount.length > 0 && (
         <p className="flex items-center gap-1.5 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
           <CircleAlert className="size-3.5 shrink-0" />{" "}
-          {t("businessUi.payroll.chooseAccountBeforePosting", { names: missingAccount.map((i) => i.employeeName).join(", ") })}
+          {t("businessUi.payroll.chooseAccountBeforePosting", { names: missingAccount.map((i) => i.employeeName).join(locale === "ar-PS" ? "، " : ", ") })}
         </p>
       )}
       <div className="overflow-x-auto rounded-lg border border-border">

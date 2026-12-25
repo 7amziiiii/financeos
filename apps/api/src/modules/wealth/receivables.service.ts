@@ -493,7 +493,7 @@ export class ReceivablesService {
         const title = `${what} is ${item.daysOverdue} day${item.daysOverdue === 1 ? "" : "s"} overdue`;
         const body = `${item.counterpartyName} still owes ${owed}, due ${item.dueDate}.`;
         const titleAr = `${what} متأخر ${daysAr(item.daysOverdue)}`;
-        const bodyAr = `ما زال ${item.counterpartyName} مديناً بمبلغ ${owed}، والاستحقاق في ${item.dueDate}.`;
+        const bodyAr = `لك عند ${item.counterpartyName} مبلغ ${owed}، وكان موعد دفعه ${item.dueDate}.`;
         const severity = milestone >= 30 ? ("critical" as const) : ("warning" as const);
         const href = `/wealth/receivables?focus=${item.id}`;
         await this.inbox.upsert(

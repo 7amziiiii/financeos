@@ -85,13 +85,13 @@ describe("Arabic copilot replies", () => {
   it("leaves no English in periods, labels, values and errors", () => {
     expect(arPeriod("March 2026")).toBe("في آذار 2026");
     expect(arPeriod("the last 7 days")).toBe("خلال آخر 7 أيام");
-    expect(arQueryLabel("Spent · All spending")).toBe("أنفقت · كل الإنفاق");
+    expect(arQueryLabel("Spent · All spending")).toBe("صرفت · كل المصروف");
     expect(arQueryLabel("All income, 2026-12-01 – 2026-12-25")).toBe("كل الدخل, 2026-12-01 – 2026-12-25");
     expect(arFactValue("৳10.00 of ৳20.00 · 50%")).toBe("৳10.00 من ৳20.00 · 50%");
     expect(arFactValue("-৳10.00")).toBe("\u200E-৳10.00");
     expect(arAnswer("الفترة 2026-12-01 (-$5.00)")).toBe("الفترة 2026-12-01 (\u200E-$5.00)");
     expect(arActionError("Which account? The accounts are: Cash, City Bank. Ask the user if it isn't clear.")).toBe("من أي حساب؟ حساباتك: Cash, City Bank.");
-    expect(arResultLabel("record_transaction", "Asset purchase ৳5.00")).toBe("شراء أصل ৳5.00");
+    expect(arResultLabel("record_transaction", "Asset purchase ৳5.00")).toBe("شراء ممتلكات ৳5.00");
     expect(arResultLabel("create_account", "Income account")).toBe("Income account");
   });
 });
@@ -106,8 +106,8 @@ describe("Arabic pipeline text", () => {
         merchant: "Same amount",
       }),
     ).toEqual({
-      reviewReason: "مطلوب: التاريخ، الحساب · راجع: التاجر",
-      notes: ["العملة غير ظاهرة؛ اعتُمدت BDT.", "Check the stamp"],
+      reviewReason: "مطلوب: التاريخ، الحساب · راجع: المتجر أو الشخص",
+      notes: ["لم تظهر العملة، فاستخدمنا BDT.", "Check the stamp"],
       reasons: ["المبلغ نفسه", "بفارق 3 أيام"],
       merchant: "Same amount",
     });
@@ -132,7 +132,7 @@ describe("Arabic pipeline text", () => {
   });
 
   it("names an unnamed payee in Arabic", () => {
-    expect(anomalyArabic("Large first payment to an unnamed payee")).toBe("دفعة أولى كبيرة إلى جهة غير مسمّاة");
+    expect(anomalyArabic("Large first payment to an unnamed payee")).toBe("أول دفعة إلى جهة بلا اسم، وهي كبيرة");
   });
 
   it("checks invented figures written in Arabic digits", () => {

@@ -25,7 +25,7 @@ describe("Arabic billing admin messages", () => {
   it("translates test results, including the added webhook reminder, and keeps provider messages", () => {
     const ar = (message: string) => localizeBillingTest({ ok: true, message }, "ar-PS").message;
     expect(ar("Connected to Stripe (test mode). Add the webhook signing secret so payments are recorded.")).toBe(
-      "تم الاتصال بـ Stripe (وضع الاختبار). أضف مفتاح توقيع Webhook لتُسجَّل المدفوعات.",
+      "تم الاتصال بـ Stripe (مدفوعات تجريبية). أضف رمز الحماية (Webhook signing secret) لتُسجَّل المدفوعات.",
     );
     expect(ar("Stripe: Invalid API Key provided")).toBe("Stripe: Invalid API Key provided");
   });

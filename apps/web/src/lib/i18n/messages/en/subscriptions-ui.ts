@@ -204,6 +204,7 @@ export const subscriptionsUi = {
     skip: "Skip",
     markPaid: "Mark paid",
     paid: "Paid",
+    received: "Received",
     cancel: "Cancel",
     undoneVoid: "Payment undone; its transaction was voided",
     undoneUnlinked: "Payment undone; the transaction stays in the ledger, unlinked",

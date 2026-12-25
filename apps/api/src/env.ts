@@ -30,6 +30,9 @@ const schema = z.object({
             .filter(Boolean)
         : [],
     ),
+  /** The first account, created at startup while the database has no users. A name without @ is a username. */
+  BOOTSTRAP_ADMIN_USER: z.string().optional(),
+  BOOTSTRAP_ADMIN_PASSWORD: z.string().max(128).optional(),
   ENCRYPTION_KEY: z.string().refine((value) => Buffer.from(value, "base64").length === 32, "ENCRYPTION_KEY must be base64 of exactly 32 bytes"),
   /** The default AI provider when none is saved in Admin → AI; `none` turns AI off. */
   AI_PROVIDER: z.enum([...AI_PROVIDER_IDS, "none"]).default("anthropic"),

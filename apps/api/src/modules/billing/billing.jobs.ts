@@ -75,23 +75,23 @@ export class BillingJobs implements OnModuleInit {
         locale,
         subject: pick(locale, {
           en: `Your ${planName} trial ends in ${days} day${days === 1 ? "" : "s"}`,
-          ar: `تنتهي فترتك التجريبية لخطة ${planName} بعد ${days === 1 ? "يوم واحد" : days === 2 ? "يومين" : `${days} أيام`}`,
+          ar: `تنتهي تجربتك المجانية لباقة ${planName} بعد ${days === 1 ? "يوم واحد" : days === 2 ? "يومين" : `${days} أيام`}`,
         }),
         heading: pick(locale, {
           en: `${days} day${days === 1 ? "" : "s"} left on your ${planName} trial`,
-          ar: `بقي ${days === 1 ? "يوم واحد" : days === 2 ? "يومان" : `${days} أيام`} على فترتك التجريبية لخطة ${planName}`,
+          ar: `بقي ${days === 1 ? "يوم واحد" : days === 2 ? "يومان" : `${days} أيام`} من تجربتك المجانية لباقة ${planName}`,
         }),
         paragraphs: [
           pick(locale, {
             en: `After ${endDate} your account moves to the Free plan. Nothing is deleted, but Free has lower limits on workspaces, people, storage and AI credits.`,
-            ar: `بعد ${endDate} ينتقل حسابك إلى الخطة المجانية. لا يُحذف أي شيء، لكن الخطة المجانية لها حدود أقل لمساحات العمل والأشخاص والتخزين ووحدات الذكاء الاصطناعي.`,
+            ar: `بعد ${endDate} ينتقل حسابك إلى الباقة المجانية. لن يُحذف شيء، لكن عدد الدفاتر والأشخاص ومساحة الملفات ووحدات الذكاء الاصطناعي سيكون أقل.`,
           }),
           pick(locale, {
             en: `Choose a plan to keep everything in ${planName}.`,
-            ar: `اختر خطة للاحتفاظ بكل ما لديك في ${planName}.`,
+            ar: `اختر باقة لتبقى معك كل ميزات ${planName}.`,
           }),
         ],
-        action: { label: pick(locale, { en: "Choose a plan", ar: "اختر خطة" }), url: appLink("/settings/billing") },
+        action: { label: pick(locale, { en: "Choose a plan", ar: "اختر باقة" }), url: appLink("/settings/billing") },
       });
       await this.payments.upsertSubscription(row.userId, { metadataPatch: { trialEndingNotified: true } });
       sent += 1;
@@ -128,18 +128,18 @@ export class BillingJobs implements OnModuleInit {
         locale,
         subject: pick(locale, {
           en: `Your ${planName} plan ends in ${days} day${days === 1 ? "" : "s"}`,
-          ar: `تنتهي خطتك ${planName} بعد ${days === 1 ? "يوم واحد" : days === 2 ? "يومين" : `${days} أيام`}`,
+          ar: `تنتهي باقتك ${planName} بعد ${days === 1 ? "يوم واحد" : days === 2 ? "يومين" : `${days} أيام`}`,
         }),
-        heading: pick(locale, { en: `Renew ${planName} before ${endDate}`, ar: `جدّد ${planName} قبل ${endDate}` }),
+        heading: pick(locale, { en: `Renew ${planName} before ${endDate}`, ar: `جدّد باقة ${planName} قبل ${endDate}` }),
         paragraphs: [
           row.cancelAtPeriodEnd
             ? pick(locale, {
                 en: `You chose not to renew. After ${endDate} your account moves to the Free plan.`,
-                ar: `اخترت عدم التجديد. بعد ${endDate} ينتقل حسابك إلى الخطة المجانية.`,
+                ar: `اخترت عدم التجديد. بعد ${endDate} ينتقل حسابك إلى الباقة المجانية.`,
               })
             : pick(locale, {
                 en: `Your prepaid ${planName} period ends on ${endDate}. Pay for another month or year to keep it; a new payment adds to the time you have left.`,
-                ar: `تنتهي فترة ${planName} المدفوعة مسبقاً في ${endDate}. ادفع لشهر أو سنة أخرى للاحتفاظ بها؛ تُضاف الدفعة الجديدة إلى الوقت المتبقي لديك.`,
+                ar: `تنتهي باقتك ${planName} في ${endDate}. ادفع لشهر أو سنة أخرى لتستمر، وسنضيف المدة الجديدة إلى المدة المتبقية لك.`,
               }),
         ],
         action: { label: pick(locale, { en: "Renew now", ar: "جدّد الآن" }), url: appLink("/settings/billing") },
@@ -176,20 +176,20 @@ export class BillingJobs implements OnModuleInit {
         locale,
         subject: pick(locale, {
           en: remaining > 0 ? "Your AI credits are running low" : "Your AI credits are used up",
-          ar: remaining > 0 ? "وحدات الذكاء الاصطناعي لديك توشك على النفاد" : "نفدت وحدات الذكاء الاصطناعي لديك",
+          ar: remaining > 0 ? "وحدات الذكاء الاصطناعي لديك قاربت على الانتهاء" : "انتهت وحدات الذكاء الاصطناعي لديك",
         }),
         heading: pick(locale, {
           en: remaining > 0 ? `${remaining.toLocaleString("en-US")} AI credits left` : "You're out of AI credits",
-          ar: remaining > 0 ? `وحدات الذكاء الاصطناعي المتبقية: ${remaining.toLocaleString("en-US")}` : "نفدت وحدات الذكاء الاصطناعي لديك",
+          ar: remaining > 0 ? `وحدات الذكاء الاصطناعي المتبقية: ${remaining.toLocaleString("en-US")}` : "انتهت وحدات الذكاء الاصطناعي لديك",
         }),
         paragraphs: [
           pick(locale, {
             en: `Your plan includes ${allowance} AI credits a month; they renew on ${renewal}.`,
-            ar: `وحدات الذكاء الاصطناعي الشهرية في خطتك: ${allowance}، وتتجدد في ${renewal}.`,
+            ar: `وحدات الذكاء الاصطناعي في باقتك كل شهر: ${allowance}، وتتجدد في ${renewal}.`,
           }),
           pick(locale, {
             en: "Until then, reading receipts, suggestions and the AI copilot pause when the credits run out; everything else keeps working. Buy a credit pack (it never expires) or upgrade your plan to keep using AI.",
-            ar: "إلى ذلك الحين، تتوقف قراءة الإيصالات والاقتراحات والمساعد الذكي عند نفاد الوحدات، وتبقى كل الميزات الأخرى تعمل. اشترِ حزمة وحدات (لا تنتهي صلاحيتها) أو رقّ خطتك للاستمرار في استخدام الذكاء الاصطناعي.",
+            ar: "إذا انتهت الوحدات قبل ذلك، تتوقف قراءة الإيصالات والاقتراحات والمساعد، ويبقى كل شيء آخر يعمل. ولتستمر، اشترِ وحدات (لا تنتهي مدتها) أو انتقل إلى باقة أكبر.",
           }),
         ],
         action: { label: pick(locale, { en: "Get more credits", ar: "احصل على وحدات إضافية" }), url: appLink("/settings/billing") },

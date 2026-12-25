@@ -105,7 +105,7 @@ export class NotificationsService {
         },
         footnote: pick(locale, {
           en: "You get these because email alerts are on. Turn them off in Settings → Notifications.",
-          ar: "تصلك هذه الرسائل لأن تنبيهات البريد مفعّلة. أوقفها من الإعدادات ← الإشعارات.",
+          ar: "تصلك هذه الرسائل لأنك فعّلت التنبيهات بالبريد. لإيقافها: الإعدادات ← الإشعارات.",
         }),
       });
       if (result.delivered) {

@@ -536,7 +536,8 @@ function CopyStatus({ copy }: { copy: NonNullable<StorageConfigView["copy"]> }) 
       <span>
         {running ? t("adminUi.storage.copyRunning") : failed ? t("adminUi.storage.copyFailed") : t("adminUi.storage.copyFinished")} ·{" "}
         {t("adminUi.storage.copied", { count: n(copy.copied) })}
-        {copy.failed > 0 && `, ${t("adminUi.storage.copyCouldNot", { count: n(copy.failed) })}`} · {timeAgo(copy.updatedAt, locale)}
+        {copy.failed > 0 && `${locale === "en" ? ", " : "، "}${t("adminUi.storage.copyCouldNot", { count: n(copy.failed) })}`} ·{" "}
+        {timeAgo(copy.updatedAt, locale)}
         {copy.error && <span className="block">{copy.error}</span>}
       </span>
     </p>

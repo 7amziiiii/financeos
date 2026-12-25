@@ -1,5 +1,6 @@
 "use client";
 
+import { accountEmail } from "@financeos/core";
 import { CircleCheck, Info, MailCheck, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -170,7 +171,7 @@ const OAUTH_ERRORS = {
 const DEFAULT_OPTIONS: AuthOptions = { signUpEnabled: true, googleEnabled: false, emailVerificationRequired: false };
 
 export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" | "sign-up"; options?: AuthOptions }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const id = useId();
   const router = useRouter();
   const params = useSearchParams();
@@ -193,10 +194,10 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
     setError(null);
     setBusy(true);
     if (mode === "sign-in") {
-      const result = await signIn.email({ email, password });
+      const result = await signIn.email({ email: accountEmail(email), password });
       setBusy(false);
       if (result.error) {
-        if (result.error.code === "EMAIL_NOT_VERIFIED") return setPendingEmail(email);
+        if (result.error.code === "EMAIL_NOT_VERIFIED") return setPendingEmail(accountEmail(email));
         return setError(authErrorMessage(result.error, t("public.auth.errorGeneric"), t));
       }
       if ((result.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) {
@@ -285,8 +286,17 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
         </div>
       )}
       <div className="space-y-1">
-        <Label htmlFor={`${id}-email`}>{t("public.auth.email")}</Label>
-        <Input id={`${id}-email`} type="email" dir="ltr" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Label htmlFor={`${id}-email`}>{t(mode === "sign-in" ? "public.auth.emailOrUsername" : "public.auth.email")}</Label>
+        <Input
+          id={`${id}-email`}
+          type={mode === "sign-in" ? "text" : "email"}
+          dir="ltr"
+          autoCapitalize="none"
+          autoComplete={mode === "sign-in" ? "username" : "email"}
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
       </div>
       <div className="space-y-1">
         <div className="flex items-baseline justify-between gap-2">
@@ -302,7 +312,8 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
           type="password"
           autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
           required
-          minLength={10}
+          // Only new passwords have a length rule; an existing one is whatever it is.
+          minLength={mode === "sign-in" ? undefined : 10}
           maxLength={128}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -319,7 +330,9 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
           <Link href="/terms" className={linkClass}>
             {t("public.auth.terms")}
           </Link>{" "}
-          {t("public.auth.and")}{" "}
+          {t("public.auth.and")}
+          {/* The Arabic «و» is written joined to the word after it. */}
+          {locale === "en" ? " " : ""}
           <Link href="/privacy" className={linkClass}>
             {t("public.auth.privacy")}
           </Link>

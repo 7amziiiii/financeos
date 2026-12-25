@@ -29,11 +29,11 @@ describe("the language of sign-in emails", () => {
 
 describe("Arabic account emails", () => {
   it("counts workspaces in the singular, dual and plural", () => {
-    expect(ownedWorkspacesAr(1)).toContain("مساحة العمل التي");
-    expect(ownedWorkspacesAr(2)).toContain("مساحتَي العمل اللتين");
-    expect(ownedWorkspacesAr(3)).toContain("3 مساحات عمل");
-    expect(ownedWorkspacesAr(12)).toContain("12 مساحة عمل");
-    expect(leftWorkspacesAr(2)).toContain("مساحتَي عمل يملكهما");
+    expect(ownedWorkspacesAr(1)).toContain("الدفتر الذي");
+    expect(ownedWorkspacesAr(2)).toContain("الدفترين اللذين");
+    expect(ownedWorkspacesAr(3)).toContain("3 دفاتر");
+    expect(ownedWorkspacesAr(12)).toContain("12 دفتراً");
+    expect(leftWorkspacesAr(2)).toContain("دفترين يملكهما");
   });
 
   it("sets the direction inside the body, which survives clients that drop <html>", () => {

@@ -277,6 +277,7 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                     occurrences={c.occurrences}
                     canWrite={canWrite}
                     renewal={Boolean(c.subscriptionId)}
+                    incoming={c.direction === "in"}
                     onPay={(o) => setPaying(payTarget(o))}
                     onSkip={(o) => setSkipping({ occurrenceId: o.id, name: c.name, dueDate: o.dueDate })}
                     onUndo={setUndoing}

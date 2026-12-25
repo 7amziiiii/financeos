@@ -307,7 +307,7 @@ const OTHER_OPERATORS = [
 type Condition = { field: string; operator: string; value: string };
 
 export function RuleSettings({ rules, categories, projects, accounts }: { rules: Rule[]; categories: Category[]; projects: Project[]; accounts: Account[] }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { canWrite, money } = useApp();
   const router = useRouter();
   const [editing, setEditing] = useState<Rule | "new" | null>(null);
@@ -339,7 +339,7 @@ export function RuleSettings({ rules, categories, projects, accounts }: { rules:
       rule.actions.ignore && t("settingsDetail.ruleSkip"),
     ]
       .filter(Boolean)
-      .join(", ");
+      .join(locale === "en" ? ", " : "، ");
     return { conditions, actions };
   };
 

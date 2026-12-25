@@ -411,7 +411,9 @@ export function ProjectProfileView({
                 title={t("businessUi.profile.burn")}
                 hint={
                   actual.burn.months.length
-                    ? t("businessUi.profile.averageOf", { months: actual.burn.months.map((m) => formatMonth(m, monthLocale, true)).join(", ") })
+                    ? t("businessUi.profile.averageOf", {
+                        months: actual.burn.months.map((m) => formatMonth(m, monthLocale, true)).join(uiLocale === "ar-PS" ? "، " : ", "),
+                      })
                     : t("businessUi.profile.needsCompleteMonth")
                 }
               >

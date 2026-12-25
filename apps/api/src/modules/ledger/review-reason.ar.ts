@@ -5,11 +5,11 @@ import { aiTextArabic } from "../ai/i18n.ar.js";
 import { integrationMessageArabic } from "../integrations/messages.ar.js";
 
 const EXACT: Record<string, string> = {
-  "Above your review threshold": "أعلى من حد المراجعة الذي حددته",
+  "Above your review threshold": "المبلغ أكبر من الحد الذي وضعته للمراجعة",
   "Deleted by user": "حذفها المستخدم",
-  "Bulk action": "إجراء جماعي",
-  "Received through the API: review before posting": "وردت عبر واجهة API: راجعها قبل الترحيل",
-  "Received through the API: choose the account": "وردت عبر واجهة API: اختر الحساب",
+  "Bulk action": "تعديل على عدة معاملات معًا",
+  "Received through the API: review before posting": "وصلت من برنامج آخر: راجعها قبل تسجيلها",
+  "Received through the API: choose the account": "وصلت من برنامج آخر: اختر الحساب",
 };
 
 /** Why a transaction waits for review, in Arabic. The stored text stays English; anything unknown shows as it is. */

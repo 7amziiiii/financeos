@@ -12,7 +12,7 @@ describe("Arabic responses", () => {
       finding: { title: "Spike", body: "b", data: { i18n: { "ar-PS": { title: "ارتفاع" } } } },
     });
     expect(out).toMatchObject({
-      items: [{ title: "Rent", statusLabel: "التجديد مستحق", frequencyLabel: "كل أسبوعين", name: "Monthly", at }],
+      items: [{ title: "Rent", statusLabel: "حان وقت التجديد", frequencyLabel: "كل أسبوعين", name: "Monthly", at }],
       finding: { title: "ارتفاع", body: "b" },
     });
   });
@@ -31,9 +31,9 @@ describe("Arabic responses", () => {
   });
 
   it("words the engine's spending alerts in Arabic", () => {
-    expect(anomalyArabic("Shopping spending is 12.5% above normal")).toBe("الإنفاق على Shopping أعلى من المعتاد بنسبة 12.5%");
+    expect(anomalyArabic("Shopping spending is 12.5% above normal")).toBe("صرفت على Shopping أكثر من المعتاد بنسبة 12.5%");
     expect(anomalyArabic("Food: ৳10 so far in December 2026, against a 6-month average of ৳5.")).toBe(
-      "Food: ৳10 حتى الآن في كانون الأول 2026، مقابل متوسط 6 أشهر قدره ৳5.",
+      "Food: ৳10 حتى الآن في كانون الأول 2026، والمعتاد في الشهر حوالي ৳5 (متوسط 6 أشهر).",
     );
     expect(anomalyArabic("Something else")).toBe("Something else");
   });

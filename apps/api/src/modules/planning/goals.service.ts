@@ -182,11 +182,11 @@ export class GoalsService {
         workspaceId: ctx.workspaceId,
         kind: "goal_achieved",
         severity: "success",
-        title: (locale) => pick(locale, { en: `Goal reached: ${goal.name}`, ar: `تم بلوغ الهدف: ${goal.name}` }),
+        title: (locale) => pick(locale, { en: `Goal reached: ${goal.name}`, ar: `وصلت إلى هدفك: ${goal.name}` }),
         body: (locale) =>
           pick(locale, {
             en: `${goal.name} reached ${formatMoney(standing.current, goal.currency)} of its ${formatMoney(goal.targetAmount, goal.currency)} target.`,
-            ar: `وصل ${goal.name} إلى ${formatMoney(standing.current, goal.currency)} من هدفه البالغ ${formatMoney(goal.targetAmount, goal.currency)}.`,
+            ar: `وفّرت ${formatMoney(standing.current, goal.currency)} من أصل ${formatMoney(goal.targetAmount, goal.currency)}. مبروك!`,
           }),
         link: links.goal(goal.id),
         entityType: "goal",

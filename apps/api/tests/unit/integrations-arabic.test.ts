@@ -6,12 +6,12 @@ import { contentDisposition } from "../../src/modules/storage/files.controller.j
 
 describe("integration messages in Arabic", () => {
   it("translates stored messages, including the message nested in them", () => {
-    expect(integrationMessageArabic("2 of 9 records could not be imported: No amount")).toBe("تعذّر استيراد 2 من 9 من السجلات: لا يوجد مبلغ");
+    expect(integrationMessageArabic("2 of 9 records could not be imported: No amount")).toBe("معاملات لم تُضف: 2 من 9. السبب: لا يوجد مبلغ");
     expect(integrationMessageArabic('Looks like "Shwapno" on 2026-09-12 (same amount, 2 days apart)')).toBe(
-      "يشبه «Shwapno» بتاريخ \u20662026-09-12\u2069 (المبلغ نفسه، بفارق 2 أيام)",
+      "يشبه «Shwapno» بتاريخ \u20662026-09-12\u2069 (المبلغ نفسه، بفارق يومين)",
     );
     expect(integrationMessageArabic("Something a bank wrote")).toBe("Something a bank wrote");
-    expect(duplicateReasonsArabic(["Same transaction ID (TRX99001)", "Same day"])).toBe("معرّف المعاملة نفسه (TRX99001)، اليوم نفسه");
+    expect(duplicateReasonsArabic(["Same transaction ID (TRX99001)", "Same day"])).toBe("رقم العملية نفسه (TRX99001)، اليوم نفسه");
   });
 
   it("leaves names, file cells and settings as they are", () => {

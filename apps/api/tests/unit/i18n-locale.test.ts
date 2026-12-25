@@ -23,24 +23,24 @@ describe("error message translation", () => {
   });
 
   it("translates exact messages for ar-PS", () => {
-    expect(translateErrorMessage("Viewers can't make changes", "ar-PS")).toBe("المشاهدون لا يمكنهم إجراء تغييرات");
+    expect(translateErrorMessage("Viewers can't make changes", "ar-PS")).toBe("أنت مشاهد فقط، ولا يمكنك تغيير شيء");
   });
 
   it("translates interpolated messages through patterns, keeping the captured values", () => {
     expect(translateErrorMessage("Unsupported file type image/gif", "ar-PS")).toBe("نوع الملف image/gif غير مدعوم");
-    expect(translateErrorMessage("Rate limit: 120 requests a minute per key", "ar-PS")).toBe("حد الطلبات: 120 طلب في الدقيقة لكل مفتاح");
-    expect(translateErrorMessage("Category not found", "ar-PS")).toBe("الفئة غير موجودة");
-    expect(translateErrorMessage("Account not found in this workspace", "ar-PS")).toBe("الحساب غير موجود في مساحة العمل هذه");
+    expect(translateErrorMessage("Rate limit: 120 requests a minute per key", "ar-PS")).toBe("طلبات كثيرة. الحد لكل مفتاح في الدقيقة: 120");
+    expect(translateErrorMessage("Category not found", "ar-PS")).toBe("التصنيف غير موجود");
+    expect(translateErrorMessage("Account not found in this workspace", "ar-PS")).toBe("هذا الحساب غير موجود في هذا الدفتر");
     expect(translateErrorMessage("Widget not found", "ar-PS")).toBe("Widget not found");
-    expect(translateErrorMessage("An asset purchase cannot be money in", "ar-PS")).toBe("لا يمكن أن يكون شراء الأصل مالاً وارداً");
+    expect(translateErrorMessage("An asset purchase cannot be money in", "ar-PS")).toBe("لا يمكن أن يكون شراء الممتلكات مالاً داخلاً");
     expect(translateErrorMessage("No USD→ILS exchange rate for 2026-12-01. Add one in Settings → Currency, or enter the converted amount.", "ar-PS")).toBe(
       "لا يوجد سعر صرف من USD إلى ILS بتاريخ 2026-12-01. أضفه من الإعدادات ← العملة، أو أدخل المبلغ بعد التحويل.",
     );
-    expect(translateErrorMessage("Laptop is already sold", "ar-PS")).toBe("Laptop مباع بالفعل");
+    expect(translateErrorMessage("Laptop is already sold", "ar-PS")).toBe("سبق أن سجّلت بيع Laptop");
     expect(translateErrorMessage("Your Free plan includes 2 workspaces. Upgrade your plan to create more.", "ar-PS")).toBe(
-      "عدد مساحات العمل في خطة Free: 2. رقِّ خطتك لإنشاء المزيد.",
+      "عدد الدفاتر في باقة Free: 2. انتقل إلى باقة أكبر لتضيف المزيد.",
     );
-    expect(translateErrorMessage("Groceries is archived", "ar-PS")).toBe("Groceries مؤرشف");
+    expect(translateErrorMessage("Groceries is archived", "ar-PS")).toBe("Groceries مخفي");
   });
 });
 

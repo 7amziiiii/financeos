@@ -68,7 +68,7 @@ export function SubscriptionsView({
   today: string;
 }) {
   const { money, canWrite, isBusiness } = useApp();
-  const { t } = useLocale();
+  const { t, locale: uiLocale } = useLocale();
   const { update, pending } = useQueryNav();
   const [query, setQuery] = useState(filters.q ?? "");
   const [creating, setCreating] = useState(false);
@@ -157,7 +157,7 @@ export function SubscriptionsView({
           <Pill icon={CircleAlert} tone="warn" href="/settings/currency">
             {t("planning.subscriptionsView.unconverted", {
               count: analytics.unconverted.length,
-              currencies: [...new Set(analytics.unconverted.map((u) => u.currency))].join(", "),
+              currencies: [...new Set(analytics.unconverted.map((u) => u.currency))].join(uiLocale === "ar-PS" ? "، " : ", "),
             })}
           </Pill>
         </div>

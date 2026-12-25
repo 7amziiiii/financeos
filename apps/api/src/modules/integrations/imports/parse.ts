@@ -210,7 +210,7 @@ const SYNONYMS: Record<MappedField, string[]> = {
     "المستفيد",
   ],
   currency: ["currency", "ccy", "cur", "curr", "العملة"],
-  category: ["category", "categories", "expense category", "الفئة"],
+  category: ["category", "categories", "expense category", "الفئة", "التصنيف"],
   type: ["type", "dr/cr", "cr/dr", "debit/credit", "txn type", "transaction type", "d/c", "c/d", "النوع"],
 };
 const FIELD_ORDER: MappedField[] = ["date", "debit", "credit", "amount", "balance", "reference", "description", "merchant", "currency", "category", "type"];

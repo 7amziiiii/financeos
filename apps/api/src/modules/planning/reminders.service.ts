@@ -216,7 +216,7 @@ export class RemindersService {
         body: (locale) =>
           pick(locale, {
             en: `${commitment.name} was cancelled; access ends ${inDays(alert.days)} (${formatDay(expiry)}).`,
-            ar: `أُلغي ${commitment.name}؛ ينتهي الوصول ${inDaysAr(alert.days)} (${dayAr(expiry)}).`,
+            ar: `أُلغي ${commitment.name}، وتتوقف الخدمة ${inDaysAr(alert.days)} (${dayAr(expiry)}).`,
           }),
         link: links.subscription(subscription.id),
         entityType: "subscription",

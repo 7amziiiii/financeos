@@ -28,15 +28,15 @@ const money = (minor: number) => `${minor < 0 ? "-" : ""}$${Math.abs(minor)}`;
 describe("Arabic report copy", () => {
   it("words a loss once and keeps minus signs on the left", () => {
     const text = reportTemplateAr(data, money);
-    expect(text).toContain("بعجز قدره $500.");
+    expect(text).toContain("أي أن المصروفات أكثر من الدخل بمقدار $500.");
     expect(text).toContain("\u200E-50%");
-    expect(text).toContain("إلى \u200E-$500");
+    expect(text).toContain("وأصبح \u200E-$500");
   });
 
   it("uses Arabic for placeholders and flagged items, and stored text when there is no Arabic", () => {
     for (const text of [reportTemplateAr(data, money), reportFactsAr(data, money).join(" ")]) {
       expect(text).not.toMatch(/Uncategorized|Unknown|Spike/);
-      expect(text).toContain("بلا فئة");
+      expect(text).toContain("بلا تصنيف");
       expect(text).toContain("ارتفاع");
       expect(text).toContain("Rent went up");
     }

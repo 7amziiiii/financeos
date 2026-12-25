@@ -85,10 +85,10 @@ const CADENCE_LABELS: Record<RecurringCandidate["cadence"], string> = {
 };
 
 const CADENCE_LABELS_AR: Record<RecurringCandidate["cadence"], string> = {
-  weekly: "أسبوعية",
-  monthly: "شهرية",
-  quarterly: "ربع سنوية",
-  yearly: "سنوية",
+  weekly: "كل أسبوع",
+  monthly: "كل شهر",
+  quarterly: "كل 3 أشهر",
+  yearly: "كل سنة",
 };
 
 /**
@@ -224,8 +224,8 @@ export class DetectionService implements OnModuleInit {
         body: `${candidate.occurrences} payments of about ${money(candidate.typicalAmount)}${candidate.variableAmount ? " (the amount varies)" : ""}, the last on ${candidate.lastDate}. Next expected around ${candidate.nextExpected}. Track it to get reminders before it renews.`,
         i18n: {
           "ar-PS": {
-            title: `دفعة متكررة ${CADENCE_LABELS_AR[candidate.cadence]} إلى ${candidate.merchant}`,
-            body: `${candidate.occurrences} ${candidate.occurrences > 10 ? "دفعة" : "دفعات"} بقيمة تقارب ${money(candidate.typicalAmount)}${candidate.variableAmount ? " (المبلغ يتغيّر)" : ""}، آخرها في ${candidate.lastDate}. من المتوقع الدفعة التالية حوالي ${candidate.nextExpected}. تابعها لتصلك تذكيرات قبل التجديد.`,
+            title: `دفعة تتكرر ${CADENCE_LABELS_AR[candidate.cadence]} إلى ${candidate.merchant}`,
+            body: `${candidate.occurrences} ${candidate.occurrences > 10 ? "دفعة" : "دفعات"} بقيمة تقارب ${money(candidate.typicalAmount)}${candidate.variableAmount ? " (المبلغ يتغيّر)" : ""}، آخرها في ${candidate.lastDate}. الدفعة القادمة قرب ${candidate.nextExpected}. أضفها لنذكّرك قبل موعدها.`,
           },
         },
         data: {
@@ -545,8 +545,8 @@ export class DetectionService implements OnModuleInit {
           body: `${match.reasons.join(", ")}. Keep both if they are two real payments, or keep one.`,
           i18n: {
             "ar-PS": {
-              title: `احتمال تكرار: ${newer.merchant ?? "دفعة"} ${amount} في ${newer.date}`,
-              body: `${match.reasons.map(aiTextArabic).join("، ")}. أبقِ الاثنتين إن كانتا دفعتين حقيقيتين، أو أبقِ إحداهما.`,
+              title: `قد تكون مكررة: ${newer.merchant ?? "دفعة"} ${amount} في ${newer.date}`,
+              body: `${match.reasons.map(aiTextArabic).join("، ")}. إذا كانتا دفعتين مختلفتين فأبقِ الاثنتين، وإلا فأبقِ واحدة.`,
             },
           },
           data: {

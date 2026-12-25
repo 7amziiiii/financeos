@@ -78,6 +78,7 @@ export function OccurrenceTable({
   onUndo,
   canWrite,
   renewal,
+  incoming,
 }: {
   occurrences: OccurrenceView[];
   onPay: (occurrence: OccurrenceView) => void;
@@ -85,6 +86,7 @@ export function OccurrenceTable({
   onUndo: (occurrence: OccurrenceView) => void;
   canWrite: boolean;
   renewal?: boolean;
+  incoming?: boolean;
 }) {
   const { money } = useApp();
   const { t, locale } = useLocale();
@@ -167,7 +169,9 @@ export function OccurrenceTable({
                   )}
                 </td>
                 <td className="px-3 py-2 text-end">
-                  {canWrite && o.status === "scheduled" && <DueActions compact onPay={() => onPay(o)} onSkip={() => onSkip(o)} className="justify-end" />}
+                  {canWrite && o.status === "scheduled" && (
+                    <DueActions compact incoming={incoming} onPay={() => onPay(o)} onSkip={() => onSkip(o)} className="justify-end" />
+                  )}
                   {canWrite && (o.status === "paid" || o.status === "skipped") && (
                     <Button
                       size="xs"

@@ -180,14 +180,14 @@ export const auth = betterAuth({
       await authMail.send({
         to: user.email,
         locale,
-        subject: pick(locale, { en: "Reset your FinanceOS password", ar: "إعادة تعيين كلمة مرور FinanceOS" }),
+        subject: pick(locale, { en: "Reset your FinanceOS password", ar: "تغيير كلمة مرور حسابك في FinanceOS" }),
         preview: pick(locale, { en: "Choose a new password for your account.", ar: "اختر كلمة مرور جديدة لحسابك." }),
-        heading: pick(locale, { en: "Reset your password", ar: "إعادة تعيين كلمة المرور" }),
+        heading: pick(locale, { en: "Reset your password", ar: "تغيير كلمة المرور" }),
         paragraphs: [
           greeting(locale, user.name),
           pick(locale, {
             en: "We got a request to reset the password of your FinanceOS account. Choose a new one with the button below.",
-            ar: "وصلنا طلب لإعادة تعيين كلمة مرور حسابك في FinanceOS. اختر كلمة مرور جديدة بالزر أدناه.",
+            ar: "وصلنا طلب لتغيير كلمة مرور حسابك في FinanceOS. اضغط الزر أدناه لاختيار كلمة مرور جديدة.",
           }),
         ],
         action: {
@@ -196,7 +196,7 @@ export const auth = betterAuth({
         },
         footnote: pick(locale, {
           en: "This link works once and expires in 1 hour. If you did not ask for a reset, ignore this email: your password stays the same.",
-          ar: "يعمل هذا الرابط مرة واحدة وتنتهي صلاحيته خلال ساعة. إن لم تطلب إعادة التعيين فتجاهل هذه الرسالة: تبقى كلمة مرورك كما هي.",
+          ar: "يعمل هذا الرابط مرة واحدة ولمدة ساعة. إذا لم تطلب ذلك، فتجاهل هذه الرسالة، وستبقى كلمة مرورك كما هي.",
         }),
       });
     },
@@ -205,17 +205,17 @@ export const auth = betterAuth({
       await authMail.send({
         to: user.email,
         locale,
-        subject: pick(locale, { en: "Your FinanceOS password was changed", ar: "تم تغيير كلمة مرور FinanceOS الخاصة بك" }),
+        subject: pick(locale, { en: "Your FinanceOS password was changed", ar: "تم تغيير كلمة مرور حسابك في FinanceOS" }),
         heading: pick(locale, { en: "Your password was changed", ar: "تم تغيير كلمة المرور" }),
         paragraphs: [
           greeting(locale, user.name),
           pick(locale, {
             en: "The password of your FinanceOS account was just reset, and every device was signed out.",
-            ar: "أُعيد تعيين كلمة مرور حسابك في FinanceOS للتو، وتم تسجيل الخروج من كل الأجهزة.",
+            ar: "تغيّرت كلمة مرور حسابك في FinanceOS الآن، وأخرجنا حسابك من كل الأجهزة.",
           }),
           pick(locale, {
             en: "If this was not you, reset your password again right away and tell us.",
-            ar: "إن لم تكن أنت، فأعد تعيين كلمة المرور فوراً وأخبرنا.",
+            ar: "إذا لم تكن أنت من غيّرها، فغيّر كلمة المرور فوراً وأخبرنا.",
           }),
         ],
         action: { label: pick(locale, { en: "Sign in", ar: "تسجيل الدخول" }), url: appLink("/sign-in") },
@@ -236,17 +236,17 @@ export const auth = betterAuth({
         paragraphs: [
           pick(locale, {
             en: "Someone tried to create a FinanceOS account with this email address, but it already has one.",
-            ar: "حاول أحد إنشاء حساب FinanceOS بعنوان البريد هذا، لكن لديه حساب بالفعل.",
+            ar: "حاول شخص إنشاء حساب في FinanceOS بهذا البريد الإلكتروني، لكن يوجد حساب مسجّل به من قبل.",
           }),
           pick(locale, {
             en: "If that was you, sign in instead, or reset your password if you have forgotten it.",
-            ar: "إن كنت أنت، فسجّل الدخول، أو أعد تعيين كلمة المرور إن نسيتها.",
+            ar: "إذا كنت أنت، فسجّل الدخول. وإذا نسيت كلمة المرور، فاختر كلمة جديدة.",
           }),
         ],
         action: { label: pick(locale, { en: "Sign in", ar: "تسجيل الدخول" }), url: appLink("/sign-in") },
         footnote: pick(locale, {
           en: "If this was not you, you can ignore this email. Nothing has changed.",
-          ar: "إن لم تكن أنت، فيمكنك تجاهل هذه الرسالة. لم يتغيّر شيء.",
+          ar: "إذا لم تكن أنت، فتجاهل هذه الرسالة. لم يتغيّر شيء.",
         }),
       });
     },
@@ -267,13 +267,13 @@ export const auth = betterAuth({
           paragraphs: [
             pick(locale, {
               en: `Confirm ${claims.updateTo} as the new sign-in address of your FinanceOS account.`,
-              ar: `أكّد أن ${isolateIn(locale, claims.updateTo)} هو عنوان تسجيل الدخول الجديد لحسابك في FinanceOS.`,
+              ar: `أكّد أنك تريد الدخول إلى حسابك في FinanceOS بالبريد ${isolateIn(locale, claims.updateTo)} من الآن.`,
             }),
           ],
           action: { label: pick(locale, { en: "Confirm new email", ar: "أكّد البريد الجديد" }), url: landOn(url, "email-changed") },
           footnote: pick(locale, {
             en: "This link expires in 24 hours. Until you confirm, you keep signing in with your current address.",
-            ar: "تنتهي صلاحية هذا الرابط خلال 24 ساعة. إلى أن تؤكّد، ستبقى تسجّل الدخول بعنوانك الحالي.",
+            ar: "يعمل هذا الرابط لمدة 24 ساعة. وحتى تؤكد، ادخل ببريدك الحالي.",
           }),
         });
         return;
@@ -281,20 +281,20 @@ export const auth = betterAuth({
       await authMail.send({
         to: user.email,
         locale,
-        subject: pick(locale, { en: "Verify your email for FinanceOS", ar: "تحقق من بريدك الإلكتروني في FinanceOS" }),
-        preview: pick(locale, { en: "One click to finish setting up your account.", ar: "نقرة واحدة لإكمال إعداد حسابك." }),
+        subject: pick(locale, { en: "Verify your email for FinanceOS", ar: "أكّد بريدك الإلكتروني في FinanceOS" }),
+        preview: pick(locale, { en: "One click to finish setting up your account.", ar: "ضغطة واحدة ويصبح حسابك جاهزاً." }),
         heading: pick(locale, { en: "Confirm your email address", ar: "أكّد عنوان بريدك الإلكتروني" }),
         paragraphs: [
           greeting(locale, user.name),
           pick(locale, {
             en: "Confirm this is your email address to finish setting up FinanceOS.",
-            ar: "أكّد أن هذا عنوان بريدك الإلكتروني لإكمال إعداد FinanceOS.",
+            ar: "اضغط الزر أدناه لتؤكد أن هذا بريدك، فيصبح حسابك جاهزاً.",
           }),
         ],
-        action: { label: pick(locale, { en: "Verify email", ar: "تحقق من البريد" }), url: landOn(url, "verified") },
+        action: { label: pick(locale, { en: "Verify email", ar: "تأكيد البريد" }), url: landOn(url, "verified") },
         footnote: pick(locale, {
           en: "This link expires in 24 hours. If you did not create a FinanceOS account, you can ignore this email.",
-          ar: "تنتهي صلاحية هذا الرابط خلال 24 ساعة. إن لم تنشئ حساب FinanceOS، فيمكنك تجاهل هذه الرسالة.",
+          ar: "يعمل هذا الرابط لمدة 24 ساعة. إذا لم تنشئ حساباً في FinanceOS، فتجاهل هذه الرسالة.",
         }),
       });
     },
@@ -314,7 +314,7 @@ export const auth = betterAuth({
             greeting(locale, user.name),
             pick(locale, {
               en: "Someone, hopefully you, asked to change the sign-in email of your FinanceOS account. If this was you, approve it below and we will send a last link to the new address.",
-              ar: "طلب شخص ما، نأمل أن يكون أنت، تغيير بريد تسجيل الدخول في حساب FinanceOS. إن كنت أنت، فوافق بالزر أدناه وسنرسل رابطاً أخيراً إلى البريد الجديد.",
+              ar: "وصلنا طلب لتغيير البريد الإلكتروني لحسابك في FinanceOS. إذا كنت أنت من طلب ذلك، فاضغط الزر أدناه، وسنرسل رابطاً أخيراً إلى البريد الجديد.",
             }),
           ],
           details: [
@@ -324,7 +324,7 @@ export const auth = betterAuth({
           action: { label: pick(locale, { en: "Approve the change", ar: "وافق على التغيير" }), url: landOn(url, "change-confirmed") },
           footnote: pick(locale, {
             en: "If you did not ask for this, ignore this email and consider changing your password. Your email stays the same.",
-            ar: "إن لم تطلب ذلك، فتجاهل هذه الرسالة وفكّر في تغيير كلمة المرور. يبقى بريدك كما هو.",
+            ar: "إذا لم تطلب ذلك، فتجاهل هذه الرسالة، والأفضل أن تغيّر كلمة المرور. سيبقى بريدك كما هو.",
           }),
         });
       },

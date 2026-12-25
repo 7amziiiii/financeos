@@ -43,41 +43,41 @@ export function renewalCopyAr(alert: RenewalAlert, ctx: RenewalCopyContext): { t
   if (alert.kind === "unconfirmed") {
     if (ctx.reworded && ctx.incoming) {
       return {
-        title: `لم يُسجَّل استلام ${name}`,
-        body: `كان متوقعاً في ${date} (${amount}) ولم يُسجَّل استلامه.`,
+        title: `لم تسجّل استلام ${name}`,
+        body: `كان موعده ${date} (${amount}). هل استلمته؟ سجّله.`,
       };
     }
     return {
-      title: `لم تُسجَّل دفعة ${name}`,
-      body: `كان مستحقاً ${alert.days === -1 ? "أمس" : `قبل ${daysAr(-alert.days)}`} (${date}) ولم تُسجَّل أي دفعة.`,
+      title: `لم تسجّل دفعة ${name}`,
+      body: `كان موعدها ${alert.days === -1 ? "أمس" : `قبل ${daysAr(-alert.days)}`} (${date}). إذا دفعتها، فسجّلها.`,
     };
   }
 
   if (alert.kind === "renewal") {
     if (ctx.reworded) {
       if (ctx.incoming) {
-        return { title: `من المتوقع ${name} ${when}`, body: `المتوقع: ${amount} في ${date}.` };
+        return { title: `ستستلم ${name} ${when}`, body: `المبلغ المتوقّع: ${amount} في ${date}.` };
       }
       return {
-        title: `${name} مستحق ${when}`,
-        body: ctx.autoPay ? `دفعة تلقائية بقيمة ${amount} متوقعة في ${date}.` : `دفعة بقيمة ${amount} مستحقة في ${date}. سجّلها بعد دفعها.`,
+        title: `موعد دفع ${name} ${when}`,
+        body: ctx.autoPay ? `سيُخصم ${amount} تلقائياً في ${date}.` : `عليك دفع ${amount} في ${date}. سجّل الدفعة بعد أن تدفعها.`,
       };
     }
     const title = alert.days === 0 ? `موعد تجديد ${name} اليوم` : alert.days === 1 ? `تجديد ${name} غداً` : `يُجدَّد ${name} ${when}`;
-    const body = ctx.autoRenew ? `دفعة التجديد المتوقعة: ${amount} في ${date}.` : `التجديد يدوي قبل ${date} (${amount}).`;
+    const body = ctx.autoRenew ? `سيُخصم ${amount} في ${date}.` : `لن يتجدد وحده. جدّده بنفسك قبل ${date} (${amount}).`;
     return { title, body };
   }
 
   if (alert.kind === "expiry") {
     return {
       title: alert.days === 0 ? `ينتهي ${name} اليوم` : alert.days === 1 ? `ينتهي ${name} غداً` : `ينتهي ${name} ${when}`,
-      body: `ينتهي ${name} ${when}. سيلزمك إتمام التجديد يدوياً.`,
+      body: `إذا أردت الاستمرار، جدّد ${name} بنفسك قبل أن ينتهي.`,
     };
   }
 
   // cancellation_deadline
   return {
     title: alert.days === 0 ? `آخر يوم لإلغاء ${name}` : `آخر موعد لإلغاء ${name} ${when}`,
-    body: `ألغِ في موعد أقصاه ${date} لتجنّب خصم ${amount} عن الفترة القادمة.`,
+    body: `ألغِه في موعد أقصاه ${date} حتى لا تدفع ${amount} عن الفترة القادمة.`,
   };
 }

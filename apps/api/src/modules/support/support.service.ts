@@ -86,10 +86,10 @@ export class SupportService {
         }),
         pick(locale, {
           en: "If you have more to add, just reply to this email.",
-          ar: "إن كان لديك ما تضيفه، فقط ردّ على هذه الرسالة.",
+          ar: "إذا أردت إضافة شيء، فاكتبه رداً على هذه الرسالة.",
         }),
       ],
-      details: [{ label: pick(locale, { en: "Reference", ar: "المرجع" }), value: request.id.slice(-8).toUpperCase() }],
+      details: [{ label: pick(locale, { en: "Reference", ar: "رقم رسالتك" }), value: request.id.slice(-8).toUpperCase() }],
       replyTo: to[0],
     });
     return { id: request.id, reference: request.id.slice(-8).toUpperCase() };

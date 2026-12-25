@@ -356,12 +356,25 @@ export async function undoPayment(
 }
 
 /** The small "Record / Skip" pair on a due row. */
-export function DueActions({ onPay, onSkip, className, compact }: { onPay: () => void; onSkip: () => void; className?: string; compact?: boolean }) {
+export function DueActions({
+  onPay,
+  onSkip,
+  className,
+  compact,
+  incoming,
+}: {
+  onPay: () => void;
+  onSkip: () => void;
+  className?: string;
+  compact?: boolean;
+  /** Money coming in (salary, expected income): it is received, not paid. */
+  incoming?: boolean;
+}) {
   const { t } = useLocale();
   return (
     <div className={cn("flex shrink-0 items-center gap-1", className)}>
       <Button size="xs" variant="outline" onClick={onPay}>
-        {pk(t, compact ? "paid" : "markPaid")}
+        {pk(t, incoming ? "received" : compact ? "paid" : "markPaid")}
       </Button>
       <Button size="xs" variant="ghost" onClick={onSkip}>
         {pk(t, "skip")}

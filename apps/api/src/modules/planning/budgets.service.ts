@@ -338,10 +338,10 @@ export class BudgetsService {
         const titleAr =
           level >= 100
             ? over
-              ? `تجاوزت ميزانية ${budget.name} حدّها`
-              : `استنفدت ميزانية ${budget.name} بالكامل`
-            : `استخدمت ${budget.name} ${metrics.utilization}% من ميزانيتها`;
-        const bodyAr = `أنفقت ${money(metrics.actual)} من أصل ${money(budget.amount)} بين ${dayAr(range.from)} و${range.to === OPEN_END ? "الآن" : dayAr(range.to)} (${metrics.utilization}%).`;
+              ? `صرفت أكثر من ميزانية ${budget.name}`
+              : `صرفت ميزانية ${budget.name} كلها`
+            : `صرفت ${metrics.utilization}% من ميزانية ${budget.name}`;
+        const bodyAr = `صرفت ${money(metrics.actual)} من أصل ${money(budget.amount)} بين ${dayAr(range.from)} و${range.to === OPEN_END ? "الآن" : dayAr(range.to)} (${metrics.utilization}%).`;
         await db.transaction(async (tx) => {
           await this.inbox.upsert(
             {

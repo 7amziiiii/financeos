@@ -479,8 +479,8 @@ export class PipelineService {
         body: `${connection.name} sent a transaction that looks like one already in your books (${match.reasons.join(", ").toLowerCase()}). It was saved as a draft: confirm it if it is new money, or void it if it is the same.`,
         i18n: {
           "ar-PS": {
-            title: `احتمال أن تكون معاملة مكررة من ${connection.name}: ${match.transaction.merchant ?? match.transaction.description ?? "معاملة"} ${amount}`,
-            body: `أرسل ${connection.name} معاملة تشبه أخرى موجودة في دفترك (${duplicateReasonsArabic(match.reasons)}). حُفظت كمسودة: أكّدها إن كانت مالاً جديداً، أو ألغِها إن كانت المعاملة نفسها.`,
+            title: `معاملة قد تكون مكررة من ${connection.name}: ${match.transaction.merchant ?? match.transaction.description ?? "معاملة"} ${amount}`,
+            body: `أرسل ${connection.name} معاملة تشبه معاملة مسجّلة لديك (${duplicateReasonsArabic(match.reasons)}). حُفظت كمسودة: أكّدها إذا كانت معاملة جديدة، أو ألغِها إذا كانت هي نفسها.`,
           },
         },
         data: {

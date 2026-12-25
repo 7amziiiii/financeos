@@ -218,9 +218,7 @@ export function ImportWizard({
             ) : (
               <span className="truncate">{batch.filename}</span>
             )}
-            <span className="tabular-nums">
-              · {batch.totalRows.toLocaleString(numberLocale)} {t("integrations.importWizard.rows")}
-            </span>
+            <span className="tabular-nums">· {t("integrations.importWizard.rowsCount", { count: batch.totalRows.toLocaleString(numberLocale) })}</span>
           </span>
         )}
       </div>
@@ -687,7 +685,7 @@ function MapStep({
             <Trash2 className="size-3.5" /> {t("integrations.importWizard.cancelImport")}
           </Button>
           <Button size="sm" loading={saving} onClick={() => void preview()}>
-            {t("integrations.importWizard.preview")} {batch.totalRows.toLocaleString(numberLocale)} {t("integrations.importWizard.rows")}{" "}
+            {t("integrations.importWizard.previewRows", { count: batch.totalRows.toLocaleString(numberLocale) })}{" "}
             <ArrowRight className="size-3.5 rtl:rotate-180" />
           </Button>
         </div>
@@ -986,7 +984,7 @@ function PreviewStep({
           </Button>
         </div>
         <Button size="sm" loading={committing} disabled={total === 0} onClick={() => void commit()}>
-          <Upload className="size-3.5" /> {t("integrations.importWizard.import")} {total.toLocaleString(locale)} {t("integrations.importWizard.transactions")}
+          <Upload className="size-3.5" /> {t("integrations.importWizard.importTransactions", { count: total.toLocaleString(locale) })}
         </Button>
       </div>
 
@@ -1052,9 +1050,7 @@ function DoneStep({
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-6 py-12 text-center">
         <Loader2 className="size-8 animate-spin text-muted-foreground" />
-        <p className="text-sm font-medium">
-          {t("integrations.importWizard.importing")} {batch.validRows.toLocaleString(locale)} {t("integrations.importWizard.rowsDetailDetail")}
-        </p>
+        <p className="text-sm font-medium">{t("integrations.importWizard.importingRows", { count: batch.validRows.toLocaleString(locale) })}</p>
         <p className="max-w-md text-xs text-muted-foreground">{t("integrations.importWizard.largeFilesImportInTheBackground")}</p>
       </div>
     );

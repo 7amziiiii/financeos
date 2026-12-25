@@ -147,15 +147,15 @@ const MODEL_IMAGE_TYPE = "image/jpeg" as const;
 function cycleLabelAr(cycle: SubscriptionSuggestion["billingCycle"]): string {
   switch (cycle) {
     case "monthly":
-      return "شهري";
+      return "كل شهر";
     case "quarterly":
-      return "ربع سنوي";
+      return "كل 3 أشهر";
     case "half_yearly":
-      return "نصف سنوي";
+      return "كل 6 أشهر";
     case "yearly":
-      return "سنوي";
+      return "كل سنة";
     default:
-      return "دوري";
+      return "يتجدد";
   }
 }
 
@@ -959,8 +959,8 @@ export class CaptureService implements OnModuleInit {
         body: `${cycleLabel(suggestion.billingCycle)}${renewal}. Detected from a ${capture.kind} capture.`,
         i18n: {
           "ar-PS": {
-            title: `هل تريد تتبّع ${suggestion.provider}${suggestion.planName ? ` ${suggestion.planName}` : ""} كاشتراك؟`,
-            body: `${cycleLabelAr(suggestion.billingCycle)}${suggestion.nextRenewalDate ? ` · التجديد القادم ${suggestion.renewalDateEstimated ? "حوالي " : ""}${suggestion.nextRenewalDate}` : ""}. رُصد من التقاط.`,
+            title: `هل تريد إضافة ${suggestion.provider}${suggestion.planName ? ` ${suggestion.planName}` : ""} إلى اشتراكاتك؟`,
+            body: `${cycleLabelAr(suggestion.billingCycle)}${suggestion.nextRenewalDate ? ` · التجديد القادم ${suggestion.renewalDateEstimated ? "حوالي " : ""}${suggestion.nextRenewalDate}` : ""}. وجدناه فيما أضفته.`,
           },
         },
         data: {

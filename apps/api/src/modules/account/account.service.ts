@@ -30,19 +30,19 @@ export type DeletionCheck = {
 
 /** The Arabic for the workspaces deleted with an account, in the singular, dual or plural the count asks for. */
 export function ownedWorkspacesAr(count: number): string {
-  if (count === 1) return "مع مساحة العمل التي كنت تملكها وكل ما فيها من سجلات وملفات";
-  if (count === 2) return "مع مساحتَي العمل اللتين كنت تملكهما وكل ما فيهما من سجلات وملفات";
+  if (count === 1) return "مع الدفتر الذي كنت تملكه وكل ما فيه من سجلات وملفات";
+  if (count === 2) return "مع الدفترين اللذين كنت تملكهما وكل ما فيهما من سجلات وملفات";
   return `مع ${count} ${workspaceNounAr(count)} كنت تملكها وكل ما فيها من سجلات وملفات`;
 }
 
 /** The Arabic sentence about the workspaces an account simply left. */
 export function leftWorkspacesAr(count: number): string {
-  if (count === 1) return "أُزلت أيضاً من مساحة عمل يملكها شخص آخر؛ دفاترها لم تتغيّر.";
-  if (count === 2) return "أُزلت أيضاً من مساحتَي عمل يملكهما آخرون؛ دفاترهما لم تتغيّر.";
-  return `أُزلت أيضاً من ${count} ${workspaceNounAr(count)} يملكها آخرون؛ دفاترها لم تتغيّر.`;
+  if (count === 1) return "لم تعد أيضاً عضواً في دفتر يملكه شخص آخر، ولم يتغيّر فيه شيء.";
+  if (count === 2) return "لم تعد أيضاً عضواً في دفترين يملكهما آخرون، ولم يتغيّر فيهما شيء.";
+  return `لم تعد أيضاً عضواً في ${count} ${workspaceNounAr(count)} يملكها آخرون، ولم يتغيّر فيها شيء.`;
 }
 
-const workspaceNounAr = (count: number) => (count % 100 >= 3 && count % 100 <= 10 ? "مساحات عمل" : "مساحة عمل");
+const workspaceNounAr = (count: number) => (count % 100 >= 3 && count % 100 <= 10 ? "دفاتر" : "دفتراً");
 
 function validTimezone(timezone: string) {
   try {
@@ -174,12 +174,12 @@ export class AccountService {
     await this.email.send({
       to: check.email,
       locale,
-      subject: pick(locale, { en: "Your FinanceOS account was deleted", ar: "تم حذف حساب FinanceOS الخاص بك" }),
+      subject: pick(locale, { en: "Your FinanceOS account was deleted", ar: "تم حذف حسابك في FinanceOS" }),
       heading: pick(locale, { en: "Your account was deleted", ar: "تم حذف حسابك" }),
       paragraphs: [
         pick(locale, {
           en: `Your FinanceOS account (${check.email}) has been deleted${deletedByOther ? " by the people who run this service" : ""}${workspacesOwned ? `, together with ${workspacesOwned === 1 ? "the workspace" : `the ${workspacesOwned} workspaces`} you owned and every record and file in ${workspacesOwned === 1 ? "it" : "them"}` : ""}. This cannot be undone.`,
-          ar: `تم حذف حسابك في FinanceOS (${isolateIn(locale, check.email)})${deletedByOther ? " من قِبل القائمين على هذه الخدمة" : ""}${workspacesOwned ? `، ${ownedWorkspacesAr(workspacesOwned)}` : ""}. لا يمكن التراجع عن هذا.`,
+          ar: `تم حذف حسابك في FinanceOS (${isolateIn(locale, check.email)})${deletedByOther ? " بواسطة إدارة الخدمة" : ""}${workspacesOwned ? `، ${ownedWorkspacesAr(workspacesOwned)}` : ""}. لا يمكن التراجع عن هذا.`,
         }),
         ...(workspacesLeft
           ? [
@@ -191,7 +191,7 @@ export class AccountService {
           : []),
         pick(locale, {
           en: "Thank you for using FinanceOS. You are welcome back any time.",
-          ar: "شكراً لاستخدامك FinanceOS. نرحّب بعودتك في أي وقت.",
+          ar: "شكراً لاستخدامك FinanceOS. يمكنك العودة في أي وقت.",
         }),
       ],
       action: { label: pick(locale, { en: "Visit FinanceOS", ar: "زيارة FinanceOS" }), url: appLink("/") },
@@ -199,11 +199,11 @@ export class AccountService {
         ? env.SUPPORT_EMAIL
           ? pick(locale, {
               en: `If you did not delete your account, write to ${env.SUPPORT_EMAIL} straight away.`,
-              ar: `إن لم تحذف حسابك، فراسل ${env.SUPPORT_EMAIL} فوراً.`,
+              ar: `إذا لم تحذف حسابك بنفسك، فاكتب فوراً إلى ${env.SUPPORT_EMAIL}.`,
             })
           : pick(locale, {
               en: "If you did not delete your account, contact the people who run this service straight away.",
-              ar: "إن لم تحذف حسابك، فتواصل فوراً مع القائمين على هذه الخدمة.",
+              ar: "إذا لم تحذف حسابك بنفسك، فتواصل فوراً مع إدارة الخدمة.",
             })
         : env.SUPPORT_EMAIL
           ? pick(locale, { en: `Questions? Write to ${env.SUPPORT_EMAIL}.`, ar: `لديك سؤال؟ راسلنا على ${env.SUPPORT_EMAIL}.` })

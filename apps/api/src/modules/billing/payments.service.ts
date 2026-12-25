@@ -229,33 +229,33 @@ export class PaymentsService {
       const amount = formatMoney(payment.amount, payment.currency);
       const whatAr =
         payment.purpose === "credits"
-          ? `${(payment.credits ?? 0).toLocaleString("en-US")} وحدة ذكاء اصطناعي`
-          : `خطة ${config.plans[payment.plan ?? "pro"]?.name ?? payment.plan}${payment.interval ? ` (${payment.interval === "year" ? "سنوية" : "شهرية"})` : ""}`;
+          ? `${(payment.credits ?? 0).toLocaleString("en-US")} من وحدات الذكاء الاصطناعي`
+          : `باقة ${config.plans[payment.plan ?? "pro"]?.name ?? payment.plan}${payment.interval ? ` (${payment.interval === "year" ? "سنوية" : "شهرية"})` : ""}`;
       await sendEmail({
         to: user.email,
         locale,
         subject: pick(locale, { en: `Receipt: ${what}`, ar: `إيصال: ${whatAr}` }),
-        preview: pick(locale, { en: `Thanks for your payment of ${amount}.`, ar: `شكراً لدفعتك بقيمة ${amount}.` }),
-        heading: pick(locale, { en: "Thanks — payment received", ar: "شكراً، تم استلام الدفعة" }),
+        preview: pick(locale, { en: `Thanks for your payment of ${amount}.`, ar: `وصلتنا دفعتك بقيمة ${amount}. شكراً لك.` }),
+        heading: pick(locale, { en: "Thanks — payment received", ar: "شكراً لك، وصلتنا دفعتك" }),
         paragraphs: [
           pick(locale, {
             en:
               payment.purpose === "credits"
                 ? `Your ${what} are in your balance and never expire.`
                 : `Your ${what} is active. It covers every workspace you own.`,
-            ar: payment.purpose === "credits" ? `أُضيفت ${whatAr} إلى حسابك، ولا تنتهي صلاحيتها.` : `${whatAr} فعّالة الآن، وتشمل كل مساحة عمل تملكها.`,
+            ar: payment.purpose === "credits" ? `تمت إضافة ${whatAr} إلى حسابك، ولا تنتهي مدتها.` : `${whatAr} فعّالة الآن، وتشمل كل الدفاتر التي تملكها.`,
           }),
         ],
         details: [
-          { label: pick(locale, { en: "Item", ar: "البند" }), value: pick(locale, { en: what, ar: whatAr }) },
+          { label: pick(locale, { en: "Item", ar: "ما دفعت ثمنه" }), value: pick(locale, { en: what, ar: whatAr }) },
           { label: pick(locale, { en: "Amount", ar: "المبلغ" }), value: amount },
           { label: pick(locale, { en: "Paid", ar: "تاريخ الدفع" }), value: (payment.paidAt ?? new Date()).toISOString().slice(0, 10) },
-          { label: pick(locale, { en: "Reference", ar: "المرجع" }), value: payment.providerRef },
+          { label: pick(locale, { en: "Reference", ar: "رقم العملية" }), value: payment.providerRef },
         ],
         action: payment.receiptUrl
           ? { label: pick(locale, { en: "View receipt", ar: "عرض الإيصال" }), url: payment.receiptUrl }
-          : { label: pick(locale, { en: "Plan & billing", ar: "الخطة والفوترة" }), url: appLink("/settings/billing") },
-        footnote: pick(locale, { en: "Keep this email for your records.", ar: "احتفظ بهذه الرسالة لسجلاتك." }),
+          : { label: pick(locale, { en: "Plan & billing", ar: "الباقة والدفع" }), url: appLink("/settings/billing") },
+        footnote: pick(locale, { en: "Keep this email for your records.", ar: "احتفظ بهذه الرسالة، فقد تحتاج إليها لاحقاً." }),
       });
     } catch (error) {
       this.logger.warn(`Receipt for payment ${payment.id} not sent: ${error instanceof Error ? error.message : String(error)}`);

@@ -400,8 +400,8 @@ export class SyncService implements OnModuleInit {
             body: `The last ${failures} syncs failed: ${message}. Check the credentials and settings, or reconnect.`,
             i18n: {
               "ar-PS": {
-                title: `${current.name} يحتاج إلى انتباهك`,
-                body: `فشلت آخر ${failures} مزامنات: ${messageAr}. تحقق من بيانات الاعتماد والإعدادات، أو أعد الربط.`,
+                title: `توقف جلب البيانات من ${current.name}`,
+                body: `لم ننجح في جلب البيانات عدة مرات متتالية (${failures}): ${messageAr}. راجع بيانات الدخول والإعدادات، أو أعد الربط.`,
               },
             },
             data: { connectionId: current.id, href: `/integrations/${current.id}?tab=runs&run=${runId}` },
@@ -416,11 +416,11 @@ export class SyncService implements OnModuleInit {
             workspaceId: ctx.workspaceId,
             kind: "integration_error",
             severity: "critical",
-            title: (locale) => pick(locale, { en: `${current.name} stopped syncing`, ar: `توقفت مزامنة ${current.name}` }),
+            title: (locale) => pick(locale, { en: `${current.name} stopped syncing`, ar: `توقف جلب البيانات من ${current.name}` }),
             body: (locale) =>
               pick(locale, {
                 en: `${failures} syncs in a row failed: ${message}`,
-                ar: `فشلت ${failures} مزامنات متتالية: ${messageAr}`,
+                ar: `لم ننجح في جلب البيانات عدة مرات متتالية (${failures}): ${messageAr}`,
               }),
             link: `/integrations/${current.id}?tab=runs&run=${runId}`,
             entityType: "integration_connection",
