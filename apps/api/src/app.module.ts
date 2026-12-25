@@ -1,8 +1,9 @@
 import { Module } from "@nestjs/common";
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ScheduleModule } from "@nestjs/schedule";
 import { AppExceptionFilter } from "./common/exception.filter.js";
 import { SessionGuard } from "./common/guards.js";
+import { LocalizeResponseInterceptor } from "./i18n/response.ar.js";
 import { AccountModule } from "./modules/account/account.module.js";
 import { AdminModule } from "./modules/admin/admin.module.js";
 import { AiModule } from "./modules/ai/ai.module.js";
@@ -48,6 +49,7 @@ import { WorkspacesModule } from "./modules/workspaces/workspaces.module.js";
     { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_GUARD, useExisting: RateLimitGuard },
     { provide: APP_FILTER, useClass: AppExceptionFilter },
+    { provide: APP_INTERCEPTOR, useClass: LocalizeResponseInterceptor },
   ],
 })
 export class AppModule {}

@@ -229,7 +229,9 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
           {(item.kind === "recurring_candidate" || item.kind === "subscription_candidate") && (
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
               {data.cadence && <span>{cadenceLabel(data.cadence, t)}</span>}
-              {typeof data.amount === "number" && data.currency && <span className="tabular-nums">about {money(data.amount, data.currency)}</span>}
+              {typeof data.amount === "number" && data.currency && (
+                <span className="tabular-nums">{t("ai.inboxItems.aboutAmount", { amount: money(data.amount, data.currency) })}</span>
+              )}
               {typeof data.occurrences === "number" && (
                 <span>
                   {data.occurrences}

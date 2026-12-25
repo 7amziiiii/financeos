@@ -246,6 +246,7 @@ export class OverviewService {
         severity: item.severity,
         title: item.title,
         body: item.body,
+        i18n: item.data.i18n,
         href:
           (item.data.href as string | undefined) ??
           (item.data.transactionIds?.length ? `/transactions?ids=${item.data.transactionIds.join(",")}&period=all_time` : null),

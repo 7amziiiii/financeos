@@ -267,6 +267,7 @@ const ai = {
     cancelBy: "آخر موعد للإلغاء",
   },
   insightsView: {
+    wasAmount: "كان {amount}",
     reports: "التقارير",
     inbox: "في صندوق الوارد",
     review: "مراجعة",
@@ -328,6 +329,7 @@ const ai = {
     copilot: "المساعد",
   },
   inboxItems: {
+    aboutAmount: "حوالي {amount}",
     duplicate: "معاملة مكرّرة",
     recurring_candidate: "دفعة متكرّرة محتملة",
     subscription_candidate: "اشتراك محتمل",

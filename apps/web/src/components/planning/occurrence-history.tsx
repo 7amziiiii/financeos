@@ -20,6 +20,7 @@ import type { OccurrenceView } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
+import { serverCopy } from "@/lib/server-copy";
 import { DueActions } from "./payment-dialogs";
 import { PriceChangeBadge } from "./shared";
 
@@ -114,7 +115,7 @@ export function OccurrenceTable({
                   {o.paidOn && o.paidOn !== o.dueDate && (
                     <div className="text-xs text-muted-foreground">{o_("paidOn", { date: formatDay(o.paidOn, "medium", dateLocale) })}</div>
                   )}
-                  {o.note && <div className="max-w-56 truncate text-xs text-muted-foreground">{o.note}</div>}
+                  {o.note && <div className="max-w-56 truncate text-xs text-muted-foreground">{serverCopy(o.note, locale)}</div>}
                   <div className="sm:hidden">
                     <StatusBadge status={o.overdue ? "overdue" : o.status} label={statusLabel} />
                   </div>

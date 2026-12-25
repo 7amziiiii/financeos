@@ -267,6 +267,7 @@ const ai = {
     cancelBy: "Cancel by",
   },
   insightsView: {
+    wasAmount: "was {amount}",
     reports: "Reports",
     inbox: "In the inbox",
     review: "Review",
@@ -328,6 +329,7 @@ const ai = {
     copilot: "Copilot",
   },
   inboxItems: {
+    aboutAmount: "about {amount}",
     duplicate: "Duplicate",
     recurring_candidate: "Recurring candidate",
     subscription_candidate: "Subscription candidate",

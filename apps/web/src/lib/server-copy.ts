@@ -20,6 +20,9 @@ const ARABIC: Record<string, string> = {
   "Everything in Pro": "كل ما في Pro",
   "50 GB of receipts": "50 غيغابايت للإيصالات",
   "Priority support": "دعم ذو أولوية",
+  // Notes FinanceOS writes on records it creates.
+  Purchase: "الشراء",
+  "Initial value": "القيمة الأولية",
   // Forecast assumptions, returned by the finance engine.
   "Starts from the current balance of cash, bank and wallet accounts.": "يبدأ من الرصيد الحالي لحسابات النقد والبنوك والمحافظ.",
   "Adds scheduled commitments, receivables and payables on their due dates.": "يضيف الالتزامات المجدولة والمستحقات لك وعليك في تواريخ استحقاقها.",

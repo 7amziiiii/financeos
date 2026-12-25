@@ -149,7 +149,7 @@ export function InsightsView({
                     <p className="truncate text-xs text-muted-foreground">
                       {row.previousHref ? (
                         <Link href={row.previousHref} className="hover:underline">
-                          was {money(row.previous, undefined, { trimZeroFraction: true })}
+                          {t("ai.insightsView.wasAmount", { amount: money(row.previous, undefined, { trimZeroFraction: true }) })}
                         </Link>
                       ) : (
                         t("ai.insightsView.newThisMonth")

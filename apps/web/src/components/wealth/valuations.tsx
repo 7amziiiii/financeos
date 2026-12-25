@@ -12,6 +12,7 @@ import { Dialog, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTit
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Valuation } from "@/lib/api/types/wealth";
 import { useLocale } from "@/lib/locale-context";
+import { serverCopy } from "@/lib/server-copy";
 import { toast } from "@/lib/toast";
 import { Field, FormError, MoneyInput, toMinor, useRefresh } from "./shared";
 
@@ -163,7 +164,7 @@ export function ValuationHistory({
               <span className="block text-sm tabular-nums">{money(v.value, currency)}</span>
               <span className="block truncate text-xs text-muted-foreground">
                 {formatDay(v.date, undefined, locale === "en" ? undefined : locale)}
-                {v.note ? ` · ${v.note}` : ""}
+                {v.note ? ` · ${serverCopy(v.note, locale)}` : ""}
               </span>
             </span>
             {canEdit && (

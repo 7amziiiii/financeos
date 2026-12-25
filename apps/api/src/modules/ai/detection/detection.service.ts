@@ -22,6 +22,7 @@ import { and, asc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm
 import { contextFor, todayFor, type WorkspaceContext } from "../../../common/context.js";
 import { db } from "../../../db/index.js";
 import { categories, commitmentOccurrences, commitments, counterparties, projects, transactions, workspaces } from "../../../db/schema/index.js";
+import { anomalyArabic } from "../../../i18n/anomaly.ar.js";
 import { SchedulerService } from "../../jobs/scheduler.service.js";
 import { FxService } from "../../ledger/fx.service.js";
 import { TransactionsService } from "../../ledger/transactions.service.js";
@@ -467,6 +468,7 @@ export class DetectionService implements OnModuleInit {
         severity: a.severity,
         title: a.title,
         body: a.body,
+        i18n: { "ar-PS": { title: anomalyArabic(a.title), body: anomalyArabic(a.body) } },
         data: {
           ...item.data,
           metric: a.kind,
