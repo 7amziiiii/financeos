@@ -65,7 +65,7 @@ export function ConnectionDetailView({
   initialStatus: string | null;
 }) {
   const { t } = useLocale();
-  const { canManage, locale } = useApp();
+  const { canManage, locale, dateLocale } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<DetailTab>(initialTab === "events" && !detail.capabilities.webhook ? "overview" : initialTab);
   const [runId, setRunId] = useState<string | null>(initialRun);
@@ -274,7 +274,7 @@ export function ConnectionDetailView({
             <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
               <Clock className="size-3.5" />
               {detail.lastSyncedAt
-                ? t("integrations.connectionDetail.lastActivity", { time: timeAgo(detail.lastSyncedAt) })
+                ? t("integrations.connectionDetail.lastActivity", { time: timeAgo(detail.lastSyncedAt, dateLocale) })
                 : detail.capabilities.sync
                   ? t("integrations.connectionDetail.notSyncedYet")
                   : t("integrations.connectionDetail.noEventsReceivedYet")}
@@ -307,7 +307,7 @@ export function ConnectionDetailView({
         <Notice tone={detail.status === "needs_attention" || detail.status === "error" ? "danger" : "warn"}>
           {detail.consecutiveFailures >= 2 ? t("integrations.connectionDetail.consecutiveFailures", { count: detail.consecutiveFailures }) : ""}
           {detail.errorMessage}
-          {detail.lastErrorAt ? ` · ${timeAgo(detail.lastErrorAt)}` : ""}
+          {detail.lastErrorAt ? ` · ${timeAgo(detail.lastErrorAt, dateLocale)}` : ""}
         </Notice>
       )}
       {testResult && (
@@ -404,8 +404,11 @@ export function ConnectionDetailView({
                     label: t("integrations.connectionDetail.recordsImported"),
                     value: <span className="tabular-nums">{detail.recordsTotal.toLocaleString(locale)}</span>,
                   },
-                  { label: t("integrations.connectionDetail.lastSuccess"), value: detail.lastSuccessAt ? formatDateTime(detail.lastSuccessAt) : "—" },
-                  { label: t("integrations.connectionDetail.connected"), value: formatDateTime(detail.createdAt) },
+                  {
+                    label: t("integrations.connectionDetail.lastSuccess"),
+                    value: detail.lastSuccessAt ? formatDateTime(detail.lastSuccessAt, dateLocale) : "—",
+                  },
+                  { label: t("integrations.connectionDetail.connected"), value: formatDateTime(detail.createdAt, dateLocale) },
                 ]}
               />
             </Section>

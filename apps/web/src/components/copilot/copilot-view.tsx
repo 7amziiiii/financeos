@@ -219,7 +219,7 @@ function ThreadList({
   onDelete: (id: string) => void;
   onNew: () => void;
 }) {
-  const { locale } = useApp();
+  const { locale, dateLocale } = useApp();
   const { t } = useLocale();
   return (
     <>
@@ -240,7 +240,7 @@ function ThreadList({
                 )}
               >
                 <span className="truncate text-sm">{thread.title}</span>
-                <span className="text-xs text-muted-foreground">{timeAgo(thread.updatedAt, locale)}</span>
+                <span className="text-xs text-muted-foreground">{timeAgo(thread.updatedAt, dateLocale)}</span>
               </button>
               <Button
                 variant="ghost"

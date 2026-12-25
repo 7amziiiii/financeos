@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useApp } from "@/components/app/app-context";
 import { HelpDialog } from "@/components/app/help-dialog";
-import { activeHref, navFor } from "@/components/app/nav";
+import { activeHref, navFor, translateNavLabel } from "@/components/app/nav";
 import { WorkspaceSwitcher } from "@/components/app/workspace-switcher";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Kbd } from "@/components/ui/kbd";
@@ -32,28 +32,12 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const groups = navFor(workspace.kind);
-  const { t } = useLocale();
-  const navLabel = (value: string) => {
-    const key: Record<string, string> = {
-      Home: "home",
-      Overview: "overview",
-      "AI Inbox": "aiInbox",
-      Insights: "insights",
-      Money: "money",
-      Transactions: "transactions",
-      Accounts: "accounts",
-      Planning: "planning",
-      Business: "business",
-      Grow: "grow",
-      Wealth: "wealth",
-      Goals: "goals",
-    };
-    return key[value] ? t(`shell.nav.${key[value]}` as never) : value;
-  };
+  const { locale, t } = useLocale();
+  const navLabel = (value: string) => translateNavLabel(value, t);
   const active = activeHref(pathname, groups);
 
   return (
-    <Sidebar collapsible="offcanvas" variant="inset" className="border-none pt-1.5">
+    <Sidebar side={locale === "ar-PS" ? "right" : "left"} collapsible="offcanvas" variant="inset" className="border-none pt-1.5">
       <SidebarHeader className="pt-1 pb-1.5">
         <WorkspaceSwitcher />
       </SidebarHeader>

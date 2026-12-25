@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/lib/locale-context";
+import { serverCopy } from "@/lib/server-copy";
 
 const GB = 1024 ** 3;
 const size = (bytes: number | null, unlimited: string) =>
@@ -19,7 +20,7 @@ const count = (value: number | null, unlimited: string) => (value === null ? unl
  * the plans show what they include and everything is free.
  */
 export function PricingTable({ plans, packs, billed }: { plans: PublicPlan[]; packs: CreditPack[]; billed: boolean }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const currencies = useMemo(() => [...new Set(plans.flatMap((plan) => plan.prices.map((price) => price.currency)))], [plans]);
   const [currency, setCurrency] = useState(currencies.includes("BDT") ? "BDT" : (currencies[0] ?? "USD"));
   const [interval, setInterval] = useState<BillingInterval>("month");
@@ -91,7 +92,7 @@ export function PricingTable({ plans, packs, billed }: { plans: PublicPlan[]; pa
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">{plan.tagline}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{serverCopy(plan.tagline, locale)}</p>
               <p className="mt-5 flex items-baseline gap-1">
                 {plan.id === "free" || !billed ? (
                   <span className="font-semibold text-3xl tracking-tight">{t("public.pricingTable.free")}</span>
@@ -121,7 +122,7 @@ export function PricingTable({ plans, packs, billed }: { plans: PublicPlan[]; pa
               <ul className="mt-6 space-y-2 text-sm">
                 {plan.highlights.map((item) => (
                   <li key={item} className="flex gap-2">
-                    <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden /> {item}
+                    <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden /> {serverCopy(item, locale)}
                   </li>
                 ))}
               </ul>

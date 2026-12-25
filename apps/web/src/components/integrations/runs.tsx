@@ -21,7 +21,7 @@ import { formatDuration, TRIGGER_LABEL, transactionsHref } from "./shared";
 /** Runs as a dense table; the row opens the run. */
 export function RunsTable({ runs, onOpen, showConnection = true }: { runs: RunSummary[]; onOpen: (id: string) => void; showConnection?: boolean }) {
   const { t } = useLocale();
-  const { locale } = useApp();
+  const { locale, dateLocale } = useApp();
   const n = (value: number) => value.toLocaleString(locale);
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
@@ -43,8 +43,8 @@ export function RunsTable({ runs, onOpen, showConnection = true }: { runs: RunSu
           {runs.map((run) => (
             <tr key={run.id} onClick={() => onOpen(run.id)} className="cursor-pointer transition-colors hover:bg-accent/40 [&>td]:px-3 [&>td]:py-2">
               <td className="whitespace-nowrap">
-                <span className="block text-xs tabular-nums" title={formatDateTime(run.startedAt)}>
-                  {timeAgo(run.startedAt)}
+                <span className="block text-xs tabular-nums" title={formatDateTime(run.startedAt, dateLocale)}>
+                  {timeAgo(run.startedAt, dateLocale)}
                 </span>
                 {showConnection && <span className="block max-w-40 truncate text-[11px] text-muted-foreground md:hidden">{run.connectionName}</span>}
               </td>
@@ -219,7 +219,7 @@ export function RunDetailDialog({
   accountName?: (id: string | null) => string | null;
 }) {
   const { t } = useLocale();
-  const { canManage } = useApp();
+  const { canManage, dateLocale } = useApp();
   const router = useRouter();
   const [run, setRun] = useState<RunDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -286,7 +286,7 @@ export function RunDetailDialog({
           <DialogDescription>
             {run ? (
               <>
-                {run.connectionName} {t("integrations.runs.startedDetail")} {formatDateTime(run.startedAt)}
+                {run.connectionName} {t("integrations.runs.startedDetail")} {formatDateTime(run.startedAt, dateLocale)}
                 {run.finishedAt ? t("integrations.runs.tookDuration", { duration: formatDuration(run.durationMs) }) : ""}
               </>
             ) : (

@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { formatDay } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
+import { serverCopy } from "@/lib/server-copy";
 import type { Forecast } from "./types";
 
 const KIND_KEYS: Record<string, MessageKey> = {
@@ -24,9 +25,8 @@ const KIND_KEYS: Record<string, MessageKey> = {
 };
 
 export function ForecastView({ forecast }: { forecast: Forecast }) {
-  const { money, workspace, locale } = useApp();
+  const { money, workspace, locale, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   const router = useRouter();
   const pathname = usePathname();
   const compact = (v: number) => formatMoney(v, workspace.baseCurrency, { locale, compact: true });
@@ -173,7 +173,7 @@ export function ForecastView({ forecast }: { forecast: Forecast }) {
               {forecast.assumptions.map((line) => (
                 <li key={line} className="flex gap-2">
                   <Info className="mt-0.5 size-3 shrink-0" />
-                  {line}
+                  {serverCopy(line, dateLocale === "ar-PS" ? "ar-PS" : "en")}
                 </li>
               ))}
               <li className="flex gap-2">

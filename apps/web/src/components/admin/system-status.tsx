@@ -3,6 +3,7 @@
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { relativeTime } from "@/components/accounts/relative-time";
+import { useApp } from "@/components/app/app-context";
 import { Section } from "@/components/app/blocks";
 import { cn } from "@/lib/cn";
 import { formatDateTime, timeAgo } from "@/lib/format";
@@ -37,14 +38,15 @@ function Row({ label, ok, children }: { label: string; ok?: boolean; children: R
 
 /** Admin overview: whether this installation is healthy — migrations, database, worker, schedules, error reporting. */
 export function SystemStatus({ data }: { data: AdminSystem }) {
+  const { dateLocale } = useApp();
   const { locale, t } = useLocale();
   const heartbeat = data.worker.heartbeat;
   const pending = data.migrations?.pending ?? [];
   const number = (value: number) => formatNumber(value, locale);
-  const age = (value: string) => (locale === "en" ? timeAgo(value) : relativeTime(value, locale));
+  const age = (value: string) => (locale === "en" ? timeAgo(value, dateLocale) : relativeTime(value, locale));
   const timestamp = (value: number) =>
     locale === "en"
-      ? formatDateTime(new Date(value).toISOString())
+      ? formatDateTime(new Date(value).toISOString(), dateLocale)
       : formatDate(value, locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
   const seconds = data.uptimeSeconds;
   const uptime =

@@ -28,6 +28,7 @@ import {
   Upload,
   Wallet,
 } from "lucide-react";
+import type { MessageKey } from "@/lib/i18n";
 
 export type NavItem = {
   title: string;
@@ -189,3 +190,21 @@ export function activeHref(pathname: string, groups: NavGroup[]): string | null 
 }
 
 export { Briefcase };
+
+/** Section names stay English in the nav data (they are compared and keyed on); translate them where shown. */
+const SECTION_KEYS: Record<string, MessageKey> = {
+  Home: "shell.nav.home",
+  Overview: "shell.nav.overview",
+  "AI Inbox": "shell.nav.aiInbox",
+  Insights: "shell.nav.insights",
+  Money: "shell.nav.money",
+  Transactions: "shell.nav.transactions",
+  Accounts: "shell.nav.accounts",
+  Planning: "shell.nav.planning",
+  Business: "shell.nav.business",
+  Grow: "shell.nav.grow",
+  Wealth: "shell.nav.wealth",
+  Goals: "shell.nav.goals",
+};
+
+export const translateNavLabel = (value: string, t: (key: MessageKey) => string) => (SECTION_KEYS[value] ? t(SECTION_KEYS[value]) : value);

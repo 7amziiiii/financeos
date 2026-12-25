@@ -22,7 +22,7 @@ import { DueDate, KindIcon } from "./shared";
 
 /** One commitment: schedule, payment history, stats and every action on it. */
 export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const { money, canWrite, workspace, isBusiness } = useApp();
+  const { money, canWrite, workspace, isBusiness, dateLocale } = useApp();
   const { t } = useLocale();
   const router = useRouter();
   const day = today(workspace.timezone);
@@ -154,7 +154,7 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                         }}
                       >
                         {t("planning.commitmentDetail.markAs", {
-                          date: formatDay(c.nextOccurrence.dueDate, "short"),
+                          date: formatDay(c.nextOccurrence.dueDate, "short", dateLocale),
                           status: c.direction === "in" ? t("planning.commitmentDetail.received") : t("planning.commitmentDetail.paid"),
                         })}
                       </Button>
@@ -220,7 +220,10 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                       ? { label: t("planning.commitmentDetail.loan"), value: c.liabilityName }
                       : { label: t("planning.commitmentDetail.category"), value: c.categoryName ?? t("planning.commitmentDetail.uncategorized") },
                     isBusiness ? { label: t("planning.commitmentDetail.project"), value: c.projectName ?? t("planning.shared.noProject") } : false,
-                    { label: t("planning.commitmentDetail.schedule"), value: `${formatDay(c.startDate)}${c.endDate ? ` → ${formatDay(c.endDate)}` : ""}` },
+                    {
+                      label: t("planning.commitmentDetail.schedule"),
+                      value: `${formatDay(c.startDate, "medium", dateLocale)}${c.endDate ? ` → ${formatDay(c.endDate, "medium", dateLocale)}` : ""}`,
+                    },
                     {
                       label: t("planning.commitmentDetail.monthlyEquivalent"),
                       value: (
@@ -262,7 +265,7 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                     <div className="flex flex-wrap gap-1.5">
                       {c.upcoming.map((u) => (
                         <span key={u.date} className="rounded-md bg-muted px-2 py-1 text-xs tabular-nums">
-                          {formatDay(u.date, "short")} · {money(u.amount, u.currency)}
+                          {formatDay(u.date, "short", dateLocale)} · {money(u.amount, u.currency)}
                         </span>
                       ))}
                     </div>

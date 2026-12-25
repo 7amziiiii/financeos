@@ -57,7 +57,7 @@ const SCOPE_LABEL: Record<ApiKeyScope, MessageKey> = {
 
 function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
   const { t } = useLocale();
-  const { canManage } = useApp();
+  const { canManage, dateLocale } = useApp();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<ApiKey | null>(null);
@@ -127,7 +127,7 @@ function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
                           label={key.status === "revoked" ? t("integrations.apiView.revoked") : t("integrations.apiView.expired")}
                         />
                       )}
-                      {t("integrations.apiView.created")} {timeAgo(key.createdAt)}
+                      {t("integrations.apiView.created")} {timeAgo(key.createdAt, dateLocale)}
                     </span>
                   </td>
                   <td className="hidden font-mono text-xs text-muted-foreground sm:table-cell">{key.prefix}…</td>
@@ -141,10 +141,10 @@ function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
                     </span>
                   </td>
                   <td className="hidden text-xs text-muted-foreground md:table-cell">
-                    {key.lastUsedAt ? timeAgo(key.lastUsedAt) : t("integrations.apiView.never")}
+                    {key.lastUsedAt ? timeAgo(key.lastUsedAt, dateLocale) : t("integrations.apiView.never")}
                   </td>
                   <td className="hidden text-xs text-muted-foreground lg:table-cell">
-                    {key.expiresAt ? formatDateTime(key.expiresAt) : t("integrations.apiView.never")}
+                    {key.expiresAt ? formatDateTime(key.expiresAt, dateLocale) : t("integrations.apiView.never")}
                   </td>
                   <td className="text-right">
                     {key.status === "active" && (

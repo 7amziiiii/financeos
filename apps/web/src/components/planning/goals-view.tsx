@@ -87,9 +87,8 @@ export function OnTrackBadge({ goal }: { goal: GoalView }) {
 }
 
 function GoalCard({ goal, onAdd }: { goal: GoalView; onAdd?: (goal: GoalView) => void }) {
-  const { money, canWrite, locale } = useApp();
+  const { money, canWrite, locale, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
       <Link href={`/goals/${goal.id}`} className="flex items-start justify-between gap-3">
@@ -148,9 +147,8 @@ function GoalCard({ goal, onAdd }: { goal: GoalView; onAdd?: (goal: GoalView) =>
 
 /** A dream asset: the thing, its price, how far along, and the monthly pace to get it. */
 function DreamCard({ goal, onAdd }: { goal: GoalView; onAdd: (goal: GoalView) => void }) {
-  const { money, canWrite, locale } = useApp();
+  const { money, canWrite, locale, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   const tone =
     goal.priority === "high"
       ? "from-violet-500/20 to-fuchsia-500/10"
@@ -218,9 +216,8 @@ function DreamCard({ goal, onAdd }: { goal: GoalView; onAdd: (goal: GoalView) =>
 
 /** A savings plan: planned vs actual per month. */
 function SavingsPlanCard({ goal, onAdd }: { goal: GoalDetail; onAdd: (goal: GoalView) => void }) {
-  const { money, locale, canWrite } = useApp();
+  const { money, locale, canWrite, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   const months = goal.monthly.slice(-12);
   const met = months.filter((m) => m.metPlan).length;
   return (
@@ -268,9 +265,8 @@ function SavingsPlanCard({ goal, onAdd }: { goal: GoalDetail; onAdd: (goal: Goal
 }
 
 export function GoalsView({ list, variant, details = [] }: { list: GoalList; variant: GoalsVariant; details?: GoalDetail[] }) {
-  const { money, canWrite, locale } = useApp();
+  const { money, canWrite, locale, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [adding, setAdding] = useState<GoalView | null>(null);

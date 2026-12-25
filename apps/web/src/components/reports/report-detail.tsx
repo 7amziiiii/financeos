@@ -16,9 +16,8 @@ import type { Report } from "./types";
 const pct = (current: number, previous: number) => (previous ? Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10 : null);
 
 export function ReportDetail({ report }: { report: Report }) {
-  const { money, isBusiness, locale } = useApp();
+  const { money, isBusiness, locale, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   const router = useRouter();
   const d = report.data;
 
@@ -39,7 +38,7 @@ export function ReportDetail({ report }: { report: Report }) {
           <h1 className="text-xl font-semibold">{report.title}</h1>
           <p className="text-sm text-muted-foreground">
             {formatDay(d.range.from, "medium", dateLocale)} – {formatDay(d.range.to, "medium", dateLocale)} ·{" "}
-            {t("planningUi.reportsScreen.generated", { when: formatDateTime(report.createdAt, locale) })}
+            {t("planningUi.reportsScreen.generated", { when: formatDateTime(report.createdAt, dateLocale) })}
           </p>
         </div>
         <div className="flex gap-2 print:hidden">

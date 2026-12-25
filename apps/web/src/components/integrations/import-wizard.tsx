@@ -747,7 +747,7 @@ function RowsTable({
   onOpenTransaction: (id: string) => void;
 }) {
   const { t } = useLocale();
-  const { money } = useApp();
+  const { money, dateLocale } = useApp();
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-sm">
@@ -777,9 +777,9 @@ function RowsTable({
                   </td>
                 )}
                 <td className="text-xs tabular-nums text-muted-foreground">{row.rowNumber}</td>
-                <td className="hidden text-xs tabular-nums text-muted-foreground sm:table-cell">{n?.date ? formatDay(n.date) : "—"}</td>
+                <td className="hidden text-xs tabular-nums text-muted-foreground sm:table-cell">{n?.date ? formatDay(n.date, "medium", dateLocale) : "—"}</td>
                 <td className="max-w-0">
-                  <p className="text-xs tabular-nums text-muted-foreground sm:hidden">{n?.date ? formatDay(n.date) : ""}</p>
+                  <p className="text-xs tabular-nums text-muted-foreground sm:hidden">{n?.date ? formatDay(n.date, "medium", dateLocale) : ""}</p>
                   <p className="truncate font-medium">{label || "—"}</p>
                   {n?.merchant && n.description && <p className="truncate text-xs text-muted-foreground">{n.description}</p>}
                   {(row.error || n?.categoryHint || n?.reference) && (
@@ -1009,7 +1009,7 @@ function DoneStep({
   onStartOver: () => void;
 }) {
   const { t } = useLocale();
-  const { locale } = useApp();
+  const { locale, dateLocale } = useApp();
   const router = useRouter();
   const { batch, counts } = detail;
   const [confirmRevert, setConfirmRevert] = useState(false);
@@ -1082,7 +1082,7 @@ function DoneStep({
             <p className="text-xs text-muted-foreground">
               {cancelled
                 ? (batch.error ?? t("integrations.importWizard.nothingFromItIsInYour"))
-                : `${batch.filename} → ${batch.accountName ?? t("integrations.importWizard.theAccount")}${batch.completedAt ? ` · ${timeAgo(batch.completedAt)}` : ""}`}
+                : `${batch.filename} → ${batch.accountName ?? t("integrations.importWizard.theAccount")}${batch.completedAt ? ` · ${timeAgo(batch.completedAt, dateLocale)}` : ""}`}
             </p>
           </div>
         </div>
@@ -1151,7 +1151,7 @@ function DoneStep({
 /** The latest imports, to resume or review. */
 export function RecentImports({ batches }: { batches: ImportBatch[] }) {
   const { t } = useLocale();
-  const { locale } = useApp();
+  const { locale, dateLocale } = useApp();
   if (!batches.length) return null;
   return (
     <section className="space-y-2">
@@ -1202,7 +1202,7 @@ export function RecentImports({ batches }: { batches: ImportBatch[] }) {
                 </td>
                 <td className="text-right text-xs tabular-nums">{batch.totalRows.toLocaleString(locale)}</td>
                 <td className="hidden text-right text-xs tabular-nums sm:table-cell">{batch.importedRows.toLocaleString(locale)}</td>
-                <td className="hidden text-xs text-muted-foreground md:table-cell">{timeAgo(batch.createdAt)}</td>
+                <td className="hidden text-xs text-muted-foreground md:table-cell">{timeAgo(batch.createdAt, dateLocale)}</td>
               </tr>
             ))}
           </tbody>

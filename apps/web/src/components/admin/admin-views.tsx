@@ -4,6 +4,7 @@ import { Activity, Ban, Bot, Building2, CheckCircle2, CircleAlert, Database, Log
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { authErrorMessage } from "@/app/(auth)/auth-form";
 import { EmptyNote, Section, StatCard, StatusBadge } from "@/components/app/blocks";
 import { BarsChart, SERIES } from "@/components/charts/charts";
 import { Badge } from "@/components/ui/badge";
@@ -191,7 +192,10 @@ export function AdminUsersView({ page, currentUserId }: { page: { items: AdminUs
     setBusy(id);
     const result = await work();
     setBusy(null);
-    if (result.error) return toast.error(result.error.message ?? t("adminUi.common.didNotWork"));
+    if (result.error)
+      return toast.error(
+        locale === "en" ? (result.error.message ?? t("adminUi.common.didNotWork")) : authErrorMessage(result.error, t("adminUi.common.didNotWork"), t),
+      );
     toast.success(done);
     router.refresh();
   };

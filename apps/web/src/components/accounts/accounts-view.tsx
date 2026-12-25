@@ -25,7 +25,7 @@ const KIND_ICON: Partial<Record<AccountKind, typeof Wallet>> = {
 const ORDER: AccountKind[] = ["bank", "mobile_wallet", "cash", "digital_wallet", "payment_processor", "crypto_wallet", "savings", "card", "loan", "other"];
 
 export function AccountsView({ accounts }: { accounts: Account[] }) {
-  const { money, canWrite, locale } = useApp();
+  const { money, canWrite, locale, dateLocale } = useApp();
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
 
@@ -123,9 +123,9 @@ export function AccountsView({ accounts }: { accounts: Account[] }) {
                     </span>
                     <span className="shrink-0">
                       {account.lastReconciledAt
-                        ? t("money.accounts.reconciled", { when: relativeTime(account.lastReconciledAt, locale) })
+                        ? t("money.accounts.reconciled", { when: relativeTime(account.lastReconciledAt, dateLocale) })
                         : account.lastActivity
-                          ? t("money.accounts.lastUsed", { date: formatDay(account.lastActivity, "short", locale) })
+                          ? t("money.accounts.lastUsed", { date: formatDay(account.lastActivity, "short", dateLocale) })
                           : t("money.accounts.noActivity")}
                     </span>
                   </div>

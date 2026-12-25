@@ -5,6 +5,7 @@ import { Copy, Download, KeyRound, Laptop, LogOut, MailCheck, ShieldCheck, Shiel
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
 import { encode } from "uqr";
+import { authErrorMessage } from "@/app/(auth)/auth-form";
 import { useApp } from "@/components/app/app-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -119,7 +120,7 @@ function VerifyEmailNow({ email }: { email: string }) {
 }
 
 export function ProfileSettings() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { me } = useApp();
   const id = useId();
   const router = useRouter();
@@ -137,7 +138,10 @@ export function ProfileSettings() {
     setBusy("name");
     const result = await authClient.updateUser({ name: name.trim() });
     setBusy(null);
-    if (result.error) return toast.error(result.error.message ?? t("settingsDetail.nameSaveFailed"));
+    if (result.error)
+      return toast.error(
+        locale === "en" ? (result.error.message ?? t("settingsDetail.nameSaveFailed")) : authErrorMessage(result.error, t("settingsDetail.nameSaveFailed"), t),
+      );
     toast.success(t("settingsDetail.nameUpdated"));
     router.refresh();
   };
@@ -147,7 +151,12 @@ export function ProfileSettings() {
     setBusy("password");
     const result = await authClient.changePassword({ currentPassword: current, newPassword: next, revokeOtherSessions: signOutOthers });
     setBusy(null);
-    if (result.error) return toast.error(result.error.message ?? t("settingsDetail.passwordChangeFailed"));
+    if (result.error)
+      return toast.error(
+        locale === "en"
+          ? (result.error.message ?? t("settingsDetail.passwordChangeFailed"))
+          : authErrorMessage(result.error, t("settingsDetail.passwordChangeFailed"), t),
+      );
     setCurrent("");
     setNext("");
     toast.success(signOutOthers ? t("settingsDetail.passwordChangedSignedOut") : t("settingsDetail.passwordChanged"));
@@ -667,14 +676,22 @@ export function SecuritySettings() {
 
   const revoke = async (token: string) => {
     const result = await authClient.revokeSession({ token });
-    if (result.error) return toast.error(result.error.message ?? t("settingsDetail.signOutFailed"));
+    if (result.error)
+      return toast.error(
+        locale === "en" ? (result.error.message ?? t("settingsDetail.signOutFailed")) : authErrorMessage(result.error, t("settingsDetail.signOutFailed"), t),
+      );
     toast.success(t("settingsDetail.signedOut"));
     void load();
   };
 
   const revokeOthers = async () => {
     const result = await authClient.revokeOtherSessions();
-    if (result.error) return toast.error(result.error.message ?? t("settingsDetail.signOutOthersFailed"));
+    if (result.error)
+      return toast.error(
+        locale === "en"
+          ? (result.error.message ?? t("settingsDetail.signOutOthersFailed"))
+          : authErrorMessage(result.error, t("settingsDetail.signOutOthersFailed"), t),
+      );
     toast.success(t("settingsDetail.otherDevicesSignedOut"));
     void load();
   };

@@ -1,8 +1,9 @@
 import { type StorageConfigInput, type StorageConfigTestInput, storageConfigInput, storageConfigTestInput } from "@financeos/core";
-import { Body, Controller, Delete, Get, HttpCode, Inject, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Post, Put, Query, UseGuards, UseInterceptors } from "@nestjs/common";
 import type { SessionUser } from "../../common/context.js";
 import { AdminGuard, CurrentUser } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
+import { LocalizeCatalogInterceptor } from "../../i18n/catalog.ar.js";
 import { RateLimit } from "../system/rate-limit.js";
 import { StorageAdminService } from "./storage-admin.service.js";
 
@@ -12,6 +13,7 @@ import { StorageAdminService } from "./storage-admin.service.js";
 export class StorageAdminController {
   constructor(@Inject(StorageAdminService) private readonly storage: StorageAdminService) {}
 
+  @UseInterceptors(LocalizeCatalogInterceptor)
   @Get()
   view() {
     return this.storage.view();

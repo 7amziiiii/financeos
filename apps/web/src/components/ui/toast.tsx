@@ -4,6 +4,7 @@ import { Toast } from "@base-ui/react/toast";
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, LoaderCircleIcon, TriangleAlertIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 
 const toastManager = Toast.createToastManager();
 const anchoredToastManager = Toast.createToastManager();
@@ -32,12 +33,14 @@ function ToastProvider({ children, position = "bottom-right", ...props }: ToastP
 }
 
 function Toasts({ position = "bottom-right" }: { position: ToastPosition }) {
+  const { t } = useLocale();
   const { toasts } = Toast.useToastManager();
   const isTop = position.startsWith("top");
 
   return (
     <Toast.Portal data-slot="toast-portal">
       <Toast.Viewport
+        aria-label={t("shell.notifications")}
         className={cn(
           "fixed z-[200] mx-auto flex w-[calc(100%-var(--toast-inset)*2)] max-w-90 [--toast-inset:--spacing(4)] sm:[--toast-inset:--spacing(8)]",
           // Vertical positioning. A bottom toast clears the phone's tab bar and

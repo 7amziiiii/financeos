@@ -134,9 +134,8 @@ export function SummaryView({
   merchants: Merchant[];
   monthly: MonthPoint[];
 }) {
-  const { money, isBusiness, locale, workspace } = useApp();
+  const { money, isBusiness, locale, workspace, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   const compact = (v: number) => formatMoney(v, workspace.baseCurrency, { locale, compact: true });
   const { current } = compare;
   const range = compare.range;
@@ -259,9 +258,8 @@ function ShareList({ rows }: { rows: CategoryShare[] }) {
 }
 
 export function CashFlowView({ flow, series }: { flow: CashFlow; series: CashFlowPoint[] }) {
-  const { money, workspace, locale } = useApp();
+  const { money, workspace, locale, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   const compact = (v: number) => formatMoney(v, workspace.baseCurrency, { locale, compact: true });
   const s = flow.statement;
   const q = `from=${flow.range.from}&to=${flow.range.to}`;
@@ -366,9 +364,8 @@ export function CashFlowView({ flow, series }: { flow: CashFlow; series: CashFlo
 }
 
 export function SavedReports({ reports }: { reports: ReportSummary[] }) {
-  const { locale } = useApp();
+  const { locale, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   if (!reports.length) {
     return (
       <EmptyState
@@ -389,7 +386,7 @@ export function SavedReports({ reports }: { reports: ReportSummary[] }) {
               <span className="block truncate text-sm font-medium">{report.title}</span>
               <span className="text-xs text-muted-foreground">
                 {formatDay(report.periodStart, "medium", dateLocale)} – {formatDay(report.periodEnd, "medium", dateLocale)} ·{" "}
-                {t("planningUi.reportsScreen.generated", { when: timeAgo(report.createdAt, locale) })}
+                {t("planningUi.reportsScreen.generated", { when: timeAgo(report.createdAt, dateLocale) })}
               </span>
             </span>
             <Badge variant={report.narrativeSource === "ai" ? "info" : "outline"}>

@@ -377,9 +377,8 @@ function CalendarTab({
   ...handlers
 }: { data: CalendarData; month: string; filters: Record<string, string> } & Handlers & { today: string }) {
   const { update } = useQueryNav();
-  const { money, locale, isBusiness } = useApp();
+  const { money, locale, isBusiness, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "ar-PS" ? "ar-PS" : undefined;
   const weekdays = Array.from({ length: 7 }, (_, i) =>
     new Intl.DateTimeFormat(locale === "ar-PS" ? "ar-PS" : "en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, i + 1))),
   );

@@ -129,9 +129,8 @@ export function ProjectProfileView({
   /** Loaded only on the payroll tab. */
   employees: EmployeeList | null;
 }) {
-  const { money, locale, canWrite } = useApp();
+  const { money, locale, canWrite, dateLocale } = useApp();
   const { t, locale: uiLocale } = useLocale();
-  const dateLocale = uiLocale === "en" ? undefined : uiLocale;
   const monthLocale = uiLocale === "en" ? "en-GB" : uiLocale;
   const [editing, setEditing] = useState(false);
   const { actual, estimated } = profile;

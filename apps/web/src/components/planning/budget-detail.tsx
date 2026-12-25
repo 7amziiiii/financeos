@@ -40,9 +40,8 @@ function periodLabel(
 }
 
 export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail; periods: number }) {
-  const { money, canWrite, locale } = useApp();
+  const { money, canWrite, locale, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   const router = useRouter();
   const { update } = useQueryNav();
   const [editing, setEditing] = useState(false);

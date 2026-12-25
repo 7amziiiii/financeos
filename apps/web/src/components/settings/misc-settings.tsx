@@ -351,6 +351,7 @@ type AuditRow = {
 };
 
 export function AuditLog({ page }: { page: { items: AuditRow[]; total: number; page: number; pageSize: number } }) {
+  const { dateLocale } = useApp();
   const { locale, t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -371,7 +372,7 @@ export function AuditLog({ page }: { page: { items: AuditRow[]; total: number; p
             <button type="button" onClick={() => setOpen(open === row.id ? null : row.id)} className="flex w-full items-center gap-3 text-start">
               <span className="w-36 shrink-0 text-xs text-muted-foreground tabular-nums">
                 {locale === "en"
-                  ? formatDateTime(row.createdAt)
+                  ? formatDateTime(row.createdAt, dateLocale)
                   : formatDate(new Date(row.createdAt), locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
               </span>
               <span className="min-w-0 flex-1 truncate text-sm">

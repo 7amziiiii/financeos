@@ -30,7 +30,7 @@ import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 
 export function TransactionDetailDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const { money, canWrite, locale } = useApp();
+  const { money, canWrite, locale, dateLocale } = useApp();
   const { t } = useLocale();
   const router = useRouter();
   const [detail, setDetail] = useState<TransactionDetail | null>(null);
@@ -123,8 +123,8 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                       {detail.type === "income" ? (
                         <span>
                           {t("money.transactions.detail.profitMonth", {
-                            month: formatMonth(monthKey(detail.date), locale),
-                            date: new Date(detail.createdAt).toLocaleString(locale, {
+                            month: formatMonth(monthKey(detail.date), dateLocale),
+                            date: new Date(detail.createdAt).toLocaleString(dateLocale, {
                               day: "numeric",
                               month: "short",
                               year: "numeric",
@@ -134,7 +134,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                           })}
                         </span>
                       ) : (
-                        <span>{formatDay(detail.date, "long", locale)}</span>
+                        <span>{formatDay(detail.date, "long", dateLocale)}</span>
                       )}
                       <StatusBadge status={detail.status} label={t(`money.transactions.statuses.${detail.status}` as never)} />
                     </div>
@@ -156,7 +156,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                     </p>
                     {detail.possibleDuplicates.map((match) => (
                       <p key={match.id} className="text-xs text-muted-foreground">
-                        {formatDay(match.transaction.date, "medium", locale)} · {money(match.transaction.amount, match.transaction.currency)} ·{" "}
+                        {formatDay(match.transaction.date, "medium", dateLocale)} · {money(match.transaction.amount, match.transaction.currency)} ·{" "}
                         {match.transaction.merchant ?? match.transaction.description ?? "—"} — {match.reasons.join(", ")} ({Math.round(match.score * 100)}%)
                       </p>
                     ))}
@@ -214,7 +214,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
 
                 {detail.commitment && (
                   <p className="text-sm">
-                    {t("money.transactions.detail.pays", { name: detail.commitment.name, date: formatDay(detail.commitment.dueDate) })}{" "}
+                    {t("money.transactions.detail.pays", { name: detail.commitment.name, date: formatDay(detail.commitment.dueDate, "medium", dateLocale) })}{" "}
                     <Link href={`/commitments?focus=${detail.commitment.commitmentId}`} className="text-muted-foreground underline-offset-4 hover:underline">
                       {t("money.transactions.detail.viewCommitment")}
                     </Link>
@@ -278,7 +278,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                         <span className="text-muted-foreground">
                           {" "}
                           · {event.actorType === "user" ? t("money.transactions.detail.you") : event.actorType} ·{" "}
-                          {new Date(event.createdAt).toLocaleString(locale, {
+                          {new Date(event.createdAt).toLocaleString(dateLocale, {
                             day: "numeric",
                             month: "short",
                             year: "numeric",

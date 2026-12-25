@@ -1,8 +1,9 @@
 import { type AiConfigInput, type AiConfigTestInput, aiConfigInput, aiConfigTestInput } from "@financeos/core";
-import { Body, Controller, Delete, Get, HttpCode, Inject, Post, Put, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Post, Put, UseGuards, UseInterceptors } from "@nestjs/common";
 import type { SessionUser } from "../../common/context.js";
 import { AdminGuard, CurrentUser } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
+import { LocalizeCatalogInterceptor } from "../../i18n/catalog.ar.js";
 import { RateLimit } from "../system/rate-limit.js";
 import { AiConfigService } from "./ai-config.service.js";
 
@@ -12,6 +13,7 @@ import { AiConfigService } from "./ai-config.service.js";
 export class AiConfigController {
   constructor(@Inject(AiConfigService) private readonly config: AiConfigService) {}
 
+  @UseInterceptors(LocalizeCatalogInterceptor)
   @Get()
   view() {
     return this.config.view();

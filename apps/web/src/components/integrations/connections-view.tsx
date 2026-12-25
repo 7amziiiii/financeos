@@ -31,7 +31,7 @@ export function ConnectionsView({
   projects: Project[];
 }) {
   const { t } = useLocale();
-  const { canManage, locale } = useApp();
+  const { canManage, locale, dateLocale } = useApp();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -108,7 +108,7 @@ export function ConnectionsView({
             <StatCard
               icon={History}
               label={t("integrations.connectionsView.lastSync")}
-              value={lastSync ? timeAgo(lastSync) : "—"}
+              value={lastSync ? timeAgo(lastSync, dateLocale) : "—"}
               hint={t("integrations.connectionsView.seeEveryRun")}
               href="/integrations/sync-history"
             />
@@ -138,7 +138,7 @@ export function ConnectionsView({
 
 function ConnectionCard({ connection }: { connection: Connection }) {
   const { t } = useLocale();
-  const { canManage, locale } = useApp();
+  const { canManage, locale, dateLocale } = useApp();
   const router = useRouter();
   const [syncing, setSyncing] = useState(false);
   const canSync = canManage && connection.capabilities.sync && connection.status !== "disconnected";
@@ -162,7 +162,7 @@ function ConnectionCard({ connection }: { connection: Connection }) {
   };
 
   const lastLine = connection.lastSyncedAt
-    ? t("integrations.connectionsView.syncedTime", { time: timeAgo(connection.lastSyncedAt) })
+    ? t("integrations.connectionsView.syncedTime", { time: timeAgo(connection.lastSyncedAt, dateLocale) })
     : connection.capabilities.sync
       ? t("integrations.connectionsView.notSyncedYet")
       : connection.capabilities.webhook

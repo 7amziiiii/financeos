@@ -202,7 +202,7 @@ export function RecordsTab({ connectionId, initialStatus }: { connectionId: stri
 
 function RecordRow({ tx, onOpen }: { tx: TransactionListItem; onOpen: () => void }) {
   const { t } = useLocale();
-  const { money } = useApp();
+  const { money, dateLocale } = useApp();
   const incoming = tx.type !== "transfer" && tx.direction === "in";
   const title =
     tx.type === "transfer"
@@ -210,9 +210,9 @@ function RecordRow({ tx, onOpen }: { tx: TransactionListItem; onOpen: () => void
       : (tx.counterpartyName ?? tx.merchant ?? tx.description ?? t(`money.transactions.typeLabels.${tx.type}`));
   return (
     <tr onClick={onOpen} className="cursor-pointer transition-colors hover:bg-accent/40 [&>td]:px-3 [&>td]:py-2">
-      <td className="hidden text-xs tabular-nums text-muted-foreground md:table-cell">{formatDay(tx.date)}</td>
+      <td className="hidden text-xs tabular-nums text-muted-foreground md:table-cell">{formatDay(tx.date, "medium", dateLocale)}</td>
       <td className="max-w-0">
-        <p className="text-xs tabular-nums text-muted-foreground md:hidden">{formatDay(tx.date)}</p>
+        <p className="text-xs tabular-nums text-muted-foreground md:hidden">{formatDay(tx.date, "medium", dateLocale)}</p>
         <div className="flex min-w-0 items-center gap-2">
           <span className={cn("truncate font-medium", tx.status === "void" && "text-muted-foreground line-through")}>{title}</span>
           {tx.categoryName && <CategoryChip name={tx.categoryName} icon={tx.categoryIcon} />}
@@ -312,6 +312,7 @@ const EVENT_STATUS: Record<WebhookEventView["status"], string> = {
 
 /** Deliveries to this connection's endpoint, including refused ones. */
 export function WebhookEventsTab({ connectionId, onTest }: { connectionId: string; onTest?: () => void }) {
+  const { dateLocale } = useApp();
   const { t } = useLocale();
   const { data, loading, error, reload } = useApi<WebhookEventView[]>(`/integrations/${connectionId}/webhook-events`);
   return (
@@ -354,8 +355,8 @@ export function WebhookEventsTab({ connectionId, onTest }: { connectionId: strin
             <tbody className="divide-y divide-border">
               {data.map((event) => (
                 <tr key={event.id} className="align-top [&>td]:px-3 [&>td]:py-2">
-                  <td className="whitespace-nowrap text-xs tabular-nums" title={formatDateTime(event.receivedAt)}>
-                    {timeAgo(event.receivedAt)}
+                  <td className="whitespace-nowrap text-xs tabular-nums" title={formatDateTime(event.receivedAt, dateLocale)}>
+                    {timeAgo(event.receivedAt, dateLocale)}
                   </td>
                   <td className="max-w-48">
                     <span className="block truncate font-mono text-xs">{event.eventType}</span>

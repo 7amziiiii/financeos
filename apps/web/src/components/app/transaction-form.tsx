@@ -139,7 +139,7 @@ export function TransactionFormDialog({
   const id = useId();
   const router = useRouter();
   const { t } = useLocale();
-  const { workspace, isBusiness } = useApp();
+  const { workspace, isBusiness, dateLocale } = useApp();
   const accounts = useApi<Account[]>(open ? "/accounts" : null);
   const categories = useApi<Category[]>(open ? "/categories" : null);
   const projects = useApi<Project[]>(open && isBusiness ? "/projects" : null);
@@ -444,7 +444,7 @@ export function TransactionFormDialog({
             </div>
             {form.type === "income" && (
               <p className="-mt-2 text-xs text-muted-foreground">
-                {t("shell.form.monthReportHint", { month: formatMonth(monthKey(form.date)) })}
+                {t("shell.form.monthReportHint", { month: formatMonth(monthKey(form.date), dateLocale) })}
                 {transaction ? "" : t("shell.form.recordedDateHint")}
               </p>
             )}

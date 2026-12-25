@@ -187,6 +187,7 @@ function isToday(iso: string) {
 }
 
 function NotificationRow({ item, onOpen }: { item: Notification; onOpen: (item: Notification) => void }) {
+  const { dateLocale } = useApp();
   const Icon = NOTIFICATION_ICONS[item.kind] ?? Bell;
   const unread = !item.readAt;
   return (
@@ -205,7 +206,7 @@ function NotificationRow({ item, onOpen }: { item: Notification; onOpen: (item: 
             <span className={cn("line-clamp-2 flex-1 text-[13px] leading-snug", unread ? "font-semibold" : "font-medium text-foreground/80")}>
               {item.title}
             </span>
-            <span className="mt-px shrink-0 text-[11px] text-muted-foreground tabular-nums">{timeAgo(item.createdAt)}</span>
+            <span className="mt-px shrink-0 text-[11px] text-muted-foreground tabular-nums">{timeAgo(item.createdAt, dateLocale)}</span>
           </span>
           {item.body && <span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{item.body}</span>}
         </span>

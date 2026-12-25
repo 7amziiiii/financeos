@@ -300,4 +300,5 @@ export const shell = {
   },
   errors: { generic: "حدث خطأ ما. حاول مرة أخرى." },
   loading: "جارٍ التحميل",
+  notifications: "الإشعارات",
 } as const;

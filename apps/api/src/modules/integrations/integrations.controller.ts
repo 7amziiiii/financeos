@@ -1,10 +1,11 @@
 import { connectInput } from "@financeos/core";
 import { connectionPatch, connectionRecordsQuery, syncRunQuery, webhookTestInput } from "@financeos/core/contracts/integrations-extra";
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Query, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseInterceptors } from "@nestjs/common";
 import type { z } from "zod";
 import type { AppRequest, WorkspaceContext } from "../../common/context.js";
 import { Ctx, Public, RequireManage, WorkspaceScoped } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
+import { LocalizeCatalogInterceptor } from "../../i18n/catalog.ar.js";
 import { ConnectionsService } from "./connections.service.js";
 import { SyncService } from "./sync.service.js";
 import { WebhooksService } from "./webhooks.service.js";
@@ -20,6 +21,7 @@ export class IntegrationsController {
   ) {}
 
   /** Every provider: connectable ones with their form fields, the file importer, and "coming soon". */
+  @UseInterceptors(LocalizeCatalogInterceptor)
   @Get("catalog")
   catalog() {
     return this.connections.catalog();

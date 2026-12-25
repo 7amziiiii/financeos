@@ -34,7 +34,7 @@ const dateLocale = (locale: string) => (locale === "en" ? "en-GB" : locale);
 
 export function timeAgo(iso: string, locale = "en", now = Date.now()) {
   const seconds = Math.round((now - new Date(iso).getTime()) / 1000);
-  if (locale !== "en") {
+  if (!locale.startsWith("en")) {
     const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" });
     if (seconds < 60) return relative.format(0, "second");
     if (seconds < 3600) return relative.format(-Math.round(seconds / 60), "minute");

@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useApp } from "@/components/app/app-context";
 import { GlobalActions } from "@/components/app/global-actions";
-import { sectionFor } from "@/components/app/nav";
+import { sectionFor, translateNavLabel } from "@/components/app/nav";
 import { SectionTabs } from "@/components/app/section-tabs";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import { Button } from "@/components/ui/button";
@@ -51,8 +51,8 @@ export function PageShell({ title, crumbs = [], actions, mobileActions, mobileMe
   const settingsFrame = frame === "settings";
   const trail: Crumb[] = settingsFrame
     ? [{ label: t("shell.nav.settings"), href: "/settings" }, ...crumbs.filter((crumb) => crumb.label !== "Settings")]
-    : section && section.title !== title && !crumbs.some((crumb) => crumb.label === section.title)
-      ? [{ label: section.title, href: section.tabs[0]?.href }, ...crumbs]
+    : section && ![section.title, translateNavLabel(section.title, t)].some((name) => name === title || crumbs.some((crumb) => crumb.label === name))
+      ? [{ label: translateNavLabel(section.title, t), href: section.tabs[0]?.href }, ...crumbs]
       : crumbs;
 
   return (
@@ -116,14 +116,16 @@ export function PageShell({ title, crumbs = [], actions, mobileActions, mobileMe
         <GlobalActions />
       </header>
 
-      {section && !section.settings && !settingsFrame && <SectionTabs label={section.title} tabs={section.tabs} active={pathname} width={width} />}
+      {section && !section.settings && !settingsFrame && (
+        <SectionTabs label={translateNavLabel(section.title, t)} tabs={section.tabs} active={pathname} width={width} />
+      )}
 
       {settingsFrame ? (
         <main className={cn("mx-auto flex w-full max-w-[96rem] flex-col p-4 md:p-0", className)}>
           <div className="flex min-h-0 flex-1 flex-col md:flex-row">
             <SettingsNav />
             <div className="flex min-w-0 flex-1 flex-col gap-4 md:p-6">
-              {section?.settings && <SectionTabs label={section.title} tabs={section.tabs} active={pathname} variant="inline" />}
+              {section?.settings && <SectionTabs label={translateNavLabel(section.title, t)} tabs={section.tabs} active={pathname} variant="inline" />}
               {children}
             </div>
           </div>

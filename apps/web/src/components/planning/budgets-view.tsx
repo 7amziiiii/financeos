@@ -43,9 +43,8 @@ export function AddBudgetButton() {
 
 /** "Spent ৳8,500 of ৳10,000 · ৳1,500 left" and the pace line under it. */
 export function BudgetFigures({ metrics, range, compact }: { metrics: BudgetMetrics; range: { from: string; to: string }; compact?: boolean }) {
-  const { money, locale } = useApp();
+  const { money, locale, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   const over = metrics.remaining < 0;
   return (
     <div className="space-y-1.5">
@@ -82,9 +81,8 @@ export function scopeLabel(budget: BudgetView, t: (key: MessageKey) => string) {
 }
 
 export function BudgetsView({ list, today }: { list: BudgetList; today: string }) {
-  const { money, canWrite, locale } = useApp();
+  const { money, canWrite, locale, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   const { update, pending } = useQueryNav();
   const router = useRouter();
   const [creating, setCreating] = useState(false);

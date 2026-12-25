@@ -26,7 +26,7 @@ import { relativeTime } from "./relative-time";
 type ReconcileResult = { bookBalance: number; statementBalance: number; difference: number; reconciled: boolean; adjustmentId: string | null };
 
 export function AccountHeader({ account }: { account: AccountDetail }) {
-  const { money, canWrite, locale } = useApp();
+  const { money, canWrite, locale, dateLocale } = useApp();
   const { t } = useLocale();
   const router = useRouter();
   const id = useId();
@@ -90,13 +90,13 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
             <p className="mt-2 text-xs text-muted-foreground">
               {t("money.accounts.detail.opening", {
                 amount: formatMoney(account.openingBalance, account.currency, { locale }),
-                date: formatDay(account.openingDate, "medium", locale),
+                date: formatDay(account.openingDate, "medium", dateLocale),
                 count: account.entryCount,
               })}
             </p>
             <p className="text-xs text-muted-foreground">
               {account.lastReconciledAt
-                ? `${t("money.accounts.reconciled", { when: relativeTime(account.lastReconciledAt, locale) })} (${money(account.lastReconciledBalance ?? 0, account.currency)})`
+                ? `${t("money.accounts.reconciled", { when: relativeTime(account.lastReconciledAt, dateLocale) })} (${money(account.lastReconciledBalance ?? 0, account.currency)})`
                 : t("money.accounts.detail.neverReconciled")}
             </p>
           </div>
@@ -126,8 +126,8 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
             series={[{ key: "balance", label: t("money.accounts.detail.balance"), color: SERIES.primary }]}
             format={(v) => money(v, account.currency)}
             axisFormat={(v) => formatMoney(v, account.currency, { locale, compact: true })}
-            tickFormat={(label) => formatMonth(label, locale, true)}
-            labelFormat={(label) => formatMonth(label, locale)}
+            tickFormat={(label) => formatMonth(label, dateLocale, true)}
+            labelFormat={(label) => formatMonth(label, dateLocale)}
             height={180}
             zeroLine
           />

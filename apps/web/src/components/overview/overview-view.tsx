@@ -51,8 +51,7 @@ export function OverviewView({
   monthTotals: TransactionPage["totals"];
   today: string;
 }) {
-  const { money, locale, isBusiness, canWrite } = useApp();
-  const dateLocale = locale === "en" ? undefined : locale;
+  const { money, locale, isBusiness, canWrite, dateLocale } = useApp();
   const { t } = useLocale();
   const compact = (v: number) => formatMoney(v, workspace.baseCurrency, { locale, compact: true });
   const cash = overview?.cash.total ?? accounts.reduce((sum, a) => sum + Math.max(0, a.baseBalance ?? 0), 0);
@@ -303,7 +302,7 @@ export function OverviewView({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{item.name}</span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {item.overdue ? t("shell.overview.notRecorded") : relativeDays(item.date, today, locale)} ·{" "}
+                        {item.overdue ? t("shell.overview.notRecorded") : relativeDays(item.date, today, dateLocale)} ·{" "}
                         {item.autoPay ? t("shell.overview.autoPay") : t("shell.overview.manual")}
                       </span>
                     </span>
@@ -517,7 +516,7 @@ export function OverviewView({
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{item.name}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {item.lastSyncedAt ? t("shell.overview.synced", { timeAgo: timeAgo(item.lastSyncedAt, locale) }) : t("shell.overview.notSynced")}
+                        {item.lastSyncedAt ? t("shell.overview.synced", { timeAgo: timeAgo(item.lastSyncedAt, dateLocale) }) : t("shell.overview.notSynced")}
                       </span>
                     </span>
                     <StatusBadge status={item.status} />

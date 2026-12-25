@@ -300,4 +300,5 @@ export const shell = {
   },
   errors: { generic: "Something went wrong. Try again." },
   loading: "Loading",
+  notifications: "Notifications",
 } as const;

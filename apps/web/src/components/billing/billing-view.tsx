@@ -26,6 +26,7 @@ import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format";
 import type { Locale } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
+import { serverCopy } from "@/lib/server-copy";
 import { toast } from "@/lib/toast";
 
 type CheckoutProvider = "stripe" | "sslcommerz";
@@ -433,7 +434,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
                     {plan.name}
                     {current && <Badge variant="outline">{t("billingUi.view.current")}</Badge>}
                   </p>
-                  <p className="text-xs text-muted-foreground">{plan.tagline}</p>
+                  <p className="text-xs text-muted-foreground">{serverCopy(plan.tagline, locale)}</p>
                 </div>
                 <p className="text-2xl font-semibold tabular-nums">
                   {plan.id === "free"
@@ -449,7 +450,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
                   {plan.highlights.map((line) => (
                     <li key={line} className="flex items-start gap-1.5">
                       <Check className="mt-0.5 size-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
-                      {line}
+                      {serverCopy(line, locale)}
                     </li>
                   ))}
                 </ul>

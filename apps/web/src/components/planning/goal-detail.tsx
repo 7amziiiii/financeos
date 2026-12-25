@@ -22,9 +22,8 @@ import { OnTrackBadge, paceStatement } from "./goals-view";
 import { ConfirmDialog } from "./occurrence-history";
 
 export function GoalDetailView({ goal: g }: { goal: GoalDetail }) {
-  const { money, canWrite, locale } = useApp();
+  const { money, canWrite, locale, dateLocale } = useApp();
   const { t } = useLocale();
-  const dateLocale = locale === "en" ? undefined : locale;
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [contributing, setContributing] = useState<"add" | "withdraw" | null>(null);

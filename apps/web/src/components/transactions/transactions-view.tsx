@@ -43,7 +43,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "in
 }
 
 export function TransactionsView({ page, filters, range, accounts, categories, projects, lockedTab, emptyTitle, emptyDescription }: TransactionsViewProps) {
-  const { money, isBusiness, locale, canWrite } = useApp();
+  const { money, isBusiness, locale, canWrite, dateLocale } = useApp();
   const { t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -111,7 +111,7 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
 
   const periodLabel =
     filters.period === "custom"
-      ? `${range.from ? formatDay(range.from, "medium", locale) : "…"} – ${range.to ? formatDay(range.to, "medium", locale) : "…"}`
+      ? `${range.from ? formatDay(range.from, "medium", dateLocale) : "…"} – ${range.to ? formatDay(range.to, "medium", dateLocale) : "…"}`
       : t(`money.transactions.periods.${filters.period}` as never);
 
   return (
@@ -325,7 +325,7 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
 }
 
 function Row({ tx, isBusiness, onOpen }: { tx: TransactionListItem; isBusiness: boolean; onOpen: () => void }) {
-  const { money, locale } = useApp();
+  const { money, locale, dateLocale } = useApp();
   const { t } = useLocale();
   const incoming = tx.type !== "transfer" && tx.direction === "in";
   const title =
@@ -335,7 +335,7 @@ function Row({ tx, isBusiness, onOpen }: { tx: TransactionListItem; isBusiness: 
   const secondary = tx.type === "transfer" ? tx.description : tx.counterpartyName || tx.merchant ? tx.description : null;
   const foreign = tx.baseCurrency && tx.currency !== tx.baseCurrency;
   // Income is entered per profit month, so it shows the month and year, not a day.
-  const when = tx.type === "income" ? formatMonth(monthKey(tx.date), locale, true) : formatDay(tx.date, "medium", locale);
+  const when = tx.type === "income" ? formatMonth(monthKey(tx.date), dateLocale, true) : formatDay(tx.date, "medium", dateLocale);
 
   return (
     <tr onClick={onOpen} className="cursor-pointer transition-colors hover:bg-accent/40 [&>td]:px-3 [&>td]:py-2">

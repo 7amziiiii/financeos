@@ -22,7 +22,7 @@ import { toast } from "@/lib/toast";
 export function AgentMemorySettings({ items }: { items: AgentMemoryItem[] }) {
   const { locale, t } = useLocale();
   const router = useRouter();
-  const { canWrite } = useApp();
+  const { canWrite, dateLocale } = useApp();
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -68,7 +68,9 @@ export function AgentMemorySettings({ items }: { items: AgentMemoryItem[] }) {
                   <p dir="auto" className="text-sm break-words">
                     {item.text}
                   </p>
-                  <p className="text-xs text-muted-foreground">{locale === "en" ? timeAgo(item.createdAt) : new Date(item.createdAt).toLocaleString(locale)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {locale === "en" ? timeAgo(item.createdAt, dateLocale) : new Date(item.createdAt).toLocaleString(locale)}
+                  </p>
                 </div>
                 {canWrite && (
                   <Button
