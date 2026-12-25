@@ -10,7 +10,7 @@ describe("Arabic responses", () => {
       finding: { title: "Spike", body: "b", data: { i18n: { "ar-PS": { title: "ارتفاع" } } } },
     });
     expect(out).toMatchObject({
-      items: [{ title: "Rent", statusLabel: "التجديد مستحق", frequencyLabel: "كل 2 (أسبوع)", name: "Monthly", at }],
+      items: [{ title: "Rent", statusLabel: "التجديد مستحق", frequencyLabel: "كل أسبوعين", name: "Monthly", at }],
       finding: { title: "ارتفاع", body: "b" },
     });
   });

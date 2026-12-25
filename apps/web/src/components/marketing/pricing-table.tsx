@@ -1,11 +1,12 @@
 "use client";
 
-import { type BillingInterval, type CreditPack, formatMoney, type PublicPlan } from "@financeos/core";
+import type { BillingInterval, CreditPack, PublicPlan } from "@financeos/core";
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { formatMoney } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
 import { serverCopy } from "@/lib/server-copy";
 

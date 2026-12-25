@@ -1,6 +1,6 @@
 "use client";
 
-import { formatMoney, relativeDays } from "@financeos/core";
+import { relativeDays } from "@financeos/core";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -29,7 +29,7 @@ import { BarsChart, SERIES } from "@/components/charts/charts";
 import { Button } from "@/components/ui/button";
 import type { Account, CurrentWorkspace, Me, TransactionPage } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { formatDay, timeAgo } from "@/lib/format";
+import { formatDay, formatMoney, timeAgo } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import { useLocale } from "@/lib/locale-context";
 import type { OverviewData } from "./types";
@@ -52,7 +52,7 @@ export function OverviewView({
   today: string;
 }) {
   const { money, locale, isBusiness, canWrite, dateLocale } = useApp();
-  const { t } = useLocale();
+  const { t, locale: uiLocale } = useLocale();
   const compact = (v: number) => formatMoney(v, workspace.baseCurrency, { locale, compact: true });
   const cash = overview?.cash.total ?? accounts.reduce((sum, a) => sum + Math.max(0, a.baseBalance ?? 0), 0);
   const income = overview?.month.income ?? monthTotals.income;
@@ -79,7 +79,7 @@ export function OverviewView({
                     ? "shell.overview.goodAfternoon"
                     : "shell.overview.goodEvening",
             )}
-            , {firstName}
+            {uiLocale === "ar-PS" ? "،" : ","} {firstName}
           </h1>
           <p className="text-sm text-muted-foreground">
             {formatDay(today, "long", dateLocale)} · {workspace.name}

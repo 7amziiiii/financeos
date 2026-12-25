@@ -1,6 +1,6 @@
 "use client";
 
-import { addDays, addMonths, COMMITMENT_KINDS, formatDay, formatMoney } from "@financeos/core";
+import { addDays, addMonths, COMMITMENT_KINDS, formatDay } from "@financeos/core";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -27,6 +27,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { AnnualCommitments, CalendarData, CommitmentList, CommitmentView, ScheduleItem, ScheduleTotals, Upcoming } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
+import { formatMoney } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";

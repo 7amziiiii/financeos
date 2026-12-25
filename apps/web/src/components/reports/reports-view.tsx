@@ -1,6 +1,5 @@
 "use client";
 
-import { formatMoney } from "@financeos/core";
 import { ArrowDownLeft, ArrowUpRight, FileText, Loader2, PiggyBank, Sparkles, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -13,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { formatDay, timeAgo } from "@/lib/format";
+import { formatDay, formatMoney, timeAgo } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";

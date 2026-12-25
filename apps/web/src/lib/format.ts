@@ -1,6 +1,14 @@
-import { formatDay, formatMoney, type MoneyFormatOptions, relativeDays } from "@financeos/core";
+import { formatDay, formatMoney as formatMoneyText, type MoneyFormatOptions, relativeDays } from "@financeos/core";
 
 export { formatDay, relativeDays };
+
+/** A leading sign has no direction of its own, so right-to-left text would move it behind the number. */
+const keepSign = (text: string) => (/^[+\-−]/.test(text) ? `\u200E${text}` : text);
+
+/** Use this instead of the core formatter for anything shown on screen. */
+export function formatMoney(minor: number, currency: string, options?: MoneyFormatOptions) {
+  return keepSign(formatMoneyText(minor, currency, options));
+}
 
 /** Signed display for a transaction row: money in green with +, out plain. */
 export function signedAmount(amount: number, currency: string, direction: "in" | "out", locale?: string) {
@@ -14,7 +22,7 @@ export function money(minor: number | null | undefined, currency: string, option
 
 export function percentText(value: number | null | undefined, digits = 1) {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
-  return `${value.toFixed(digits).replace(/\.0+$/, "")}%`;
+  return keepSign(`${value.toFixed(digits).replace(/\.0+$/, "")}%`);
 }
 
 export function titleFromKind(kind: string) {

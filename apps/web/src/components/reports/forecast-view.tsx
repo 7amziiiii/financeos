@@ -1,6 +1,5 @@
 "use client";
 
-import { formatMoney } from "@financeos/core";
 import { AlertTriangle, CalendarClock, Info, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -9,7 +8,7 @@ import { EmptyNote, Section, StatCard } from "@/components/app/blocks";
 import { ForecastChart } from "@/components/charts/charts";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
-import { formatDay } from "@/lib/format";
+import { formatDay, formatMoney } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { serverCopy } from "@/lib/server-copy";

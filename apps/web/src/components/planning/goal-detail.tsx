@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDay, formatMoney } from "@financeos/core";
+import { formatDay } from "@financeos/core";
 import { ArrowRightLeft, CalendarClock, Minus, Pencil, PiggyBank, Plus, Target, Trash2, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,6 +13,7 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import { fileUrl } from "@/lib/api/files";
 import type { GoalContribution, GoalDetail } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
+import { formatMoney } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";

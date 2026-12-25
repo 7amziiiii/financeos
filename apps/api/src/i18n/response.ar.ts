@@ -36,11 +36,24 @@ const LABELS: Record<string, string> = {
   Expired: "منتهٍ",
   Paused: "موقوف مؤقتًا",
 };
-const UNITS: Record<string, string> = { day: "يوم", week: "أسبوع", month: "شهر", year: "سنة" };
+// [one, two, three to ten, eleven and more]
+const UNITS: Record<string, [string, string, string, string]> = {
+  day: ["يوم", "يومين", "أيام", "يومًا"],
+  week: ["أسبوع", "أسبوعين", "أسابيع", "أسبوعًا"],
+  month: ["شهر", "شهرين", "أشهر", "شهرًا"],
+  year: ["سنة", "سنتين", "سنوات", "سنة"],
+};
+
+function every(count: number, unit: string): string {
+  const [one, two, few, many] = UNITS[unit] as [string, string, string, string];
+  if (count === 1) return `كل ${one}`;
+  if (count === 2) return `كل ${two}`;
+  return `كل ${count} ${count % 100 >= 3 && count % 100 <= 10 ? few : many}`;
+}
 
 export function arabicLabel(label: string): string {
-  const every = /^Every (?:(\d+) )?(day|week|month|year)s?$/.exec(label);
-  if (every) return every[1] ? `كل ${every[1]} (${UNITS[every[2] as string]})` : `كل ${UNITS[every[2] as string]}`;
+  const custom = /^Every (?:(\d+) )?(day|week|month|year)s?$/.exec(label);
+  if (custom) return every(Number(custom[1] ?? 1), custom[2] as string);
   return LABELS[label] ?? label;
 }
 

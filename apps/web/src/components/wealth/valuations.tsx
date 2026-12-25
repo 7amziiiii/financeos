@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDay, formatMoney, minorToInput, today } from "@financeos/core";
+import { formatDay, minorToInput, today } from "@financeos/core";
 import { Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { useApp } from "@/components/app/app-context";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "@/components/ui/side-dialog";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Valuation } from "@/lib/api/types/wealth";
+import { formatMoney } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
 import { serverCopy } from "@/lib/server-copy";
 import { toast } from "@/lib/toast";

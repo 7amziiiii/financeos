@@ -96,6 +96,7 @@ export const subscriptionsUi = {
     noProject: "بدون مشروع",
     uncategorized: "غير مصنّف",
     defaultReminders: "{reminders} (الافتراضي)",
+    daysBefore: "قبل {count} يوم",
     onTheDay: "في اليوم نفسه",
     details: "التفاصيل",
     facts: {

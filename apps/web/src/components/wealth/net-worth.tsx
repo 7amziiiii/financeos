@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDay, formatMoney } from "@financeos/core";
+import { formatDay } from "@financeos/core";
 import { ArrowRight, Car, ChartLine, CircleAlert, CircleCheck, HandCoins, Landmark, Plus, Scale, Wallet } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
@@ -10,6 +10,7 @@ import { SERIES, TrendChart } from "@/components/charts/charts";
 import { Button } from "@/components/ui/button";
 import type { NetWorthCurrent, NetWorthHistory, NetWorthWarning } from "@/lib/api/types/wealth";
 import { cn } from "@/lib/cn";
+import { formatMoney } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import { useLocale } from "@/lib/locale-context";
 import { useWealthKindLabels } from "./shared";

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatMoney, minorToInput, parseMoneyInput, today } from "@financeos/core";
+import { minorToInput, parseMoneyInput, today } from "@financeos/core";
 import { Archive, Pencil, Scale } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
@@ -15,7 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { AccountDetail } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { formatDay } from "@/lib/format";
+import { formatDay, formatMoney } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";

@@ -1,10 +1,11 @@
 "use client";
 
-import { formatMoney, type MoneyFormatOptions } from "@financeos/core";
+import type { MoneyFormatOptions } from "@financeos/core";
 import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
 import { clientApi } from "@/lib/api/client";
 import type { CurrentWorkspace, Me } from "@/lib/api/types";
+import { formatMoney } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
 
 type AppContextValue = {

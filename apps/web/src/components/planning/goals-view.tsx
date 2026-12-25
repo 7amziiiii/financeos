@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDay, formatMoney, type GoalKind } from "@financeos/core";
+import { formatDay, type GoalKind } from "@financeos/core";
 import { CheckCircle2, Gem, PiggyBank, Plus, Target, TrendingUp, Trophy, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { fileUrl } from "@/lib/api/files";
 import type { GoalDetail, GoalList, GoalView } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
+import { formatMoney } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import { useLocale } from "@/lib/locale-context";
 import { ContributionDialog, GOAL_KIND_MESSAGE_KEYS, GoalFormDialog } from "./goal-form";

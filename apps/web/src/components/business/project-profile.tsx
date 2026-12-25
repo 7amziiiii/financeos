@@ -1,6 +1,6 @@
 "use client";
 
-import { FREQUENCIES, formatDay, formatMoney } from "@financeos/core";
+import { FREQUENCIES, formatDay } from "@financeos/core";
 import { ArrowDownLeft, ArrowUpRight, CircleAlert, Flame, HandCoins, Hourglass, Landmark, Pencil, PiggyBank, Receipt, Repeat, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
@@ -13,7 +13,7 @@ import { ParamTabs } from "@/components/wealth/shared";
 import type { Project } from "@/lib/api/types";
 import type { EmployeeList, ProjectProfile, RecurringSummary } from "@/lib/api/types/business";
 import { cn } from "@/lib/cn";
-import { percentText } from "@/lib/format";
+import { formatMoney, percentText } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import { useLocale } from "@/lib/locale-context";
 import { drillHref, groupDrillHref } from "./drill";

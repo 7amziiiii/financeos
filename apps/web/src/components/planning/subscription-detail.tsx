@@ -98,7 +98,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
   };
 
   const reminders = s.reminderOffsets?.length ? s.reminderOffsets : (workspace.settings.reminderOffsets ?? DEFAULT_REMINDER_OFFSETS);
-  const reminderList = reminders.map((o) => (o === 0 ? d("onTheDay") : `${o}d`)).join(", ");
+  const reminderList = reminders.map((o) => (o === 0 ? d("onTheDay") : d("daysBefore", { count: o }))).join(locale === "ar-PS" ? "، " : ", ");
 
   return (
     <div className="space-y-4">

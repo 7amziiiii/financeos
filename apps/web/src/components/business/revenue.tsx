@@ -1,6 +1,6 @@
 "use client";
 
-import { FREQUENCIES, formatDay, formatMoney, TRANSACTION_SOURCES } from "@financeos/core";
+import { FREQUENCIES, formatDay, TRANSACTION_SOURCES } from "@financeos/core";
 import { ArrowDownLeft, CalendarRange, Receipt, Repeat, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useApp } from "@/components/app/app-context";
@@ -10,6 +10,7 @@ import { BarsChart, SERIES } from "@/components/charts/charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Drill, RevenueAnalytics } from "@/lib/api/types/business";
+import { formatMoney } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import { useLocale } from "@/lib/locale-context";
 import { drillHref } from "./drill";

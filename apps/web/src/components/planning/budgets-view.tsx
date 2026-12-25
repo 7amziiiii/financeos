@@ -1,6 +1,6 @@
 "use client";
 
-import { addMonths, formatDay, formatMoney } from "@financeos/core";
+import { addMonths, formatDay } from "@financeos/core";
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, ExternalLink, PiggyBank, Plus, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,6 +11,7 @@ import { BarsChart, SERIES } from "@/components/charts/charts";
 import { Button } from "@/components/ui/button";
 import type { BudgetList, BudgetMetrics, BudgetView } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
+import { formatMoney } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
