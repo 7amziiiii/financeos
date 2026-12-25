@@ -125,7 +125,7 @@ const money = {
       selected: "المعاملات المحددة: {count}",
     },
     tabs: { all: "الكل", expenses: "المصروفات", income: "الدخل", transfers: "التحويلات", other: "أخرى" },
-    search: "ابحث عن متجر أو شخص أو ملاحظة أو رقم المعاملة…",
+    search: "ابحث: متجر أو ملاحظة أو رقم…",
     searchLabel: "البحث في المعاملات",
     empty: {
       filtered: "لا توجد معاملات بهذه الشروط",

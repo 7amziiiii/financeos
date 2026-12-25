@@ -333,7 +333,7 @@ function Row({ tx, isBusiness, onOpen }: { tx: TransactionListItem; isBusiness: 
 
   return (
     <tr onClick={onOpen} className="cursor-pointer transition-colors hover:bg-accent/40 [&>td]:px-3 [&>td]:py-2">
-      <td className="hidden text-xs tabular-nums text-muted-foreground md:table-cell">{when}</td>
+      <td className="hidden whitespace-nowrap text-xs tabular-nums text-muted-foreground md:table-cell">{when}</td>
       <td className="max-w-0">
         <p className="text-xs tabular-nums text-muted-foreground md:hidden">
           {when} · {tx.accountName}
