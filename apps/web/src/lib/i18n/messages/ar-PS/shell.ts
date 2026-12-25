@@ -38,6 +38,7 @@ export const shell = {
     apiWebhooks: "واجهة API وخطافات الويب",
   },
   actions: {
+    scanHint: "bKash، بنك، إيصال — يملأه الذكاء الاصطناعي",
     add: "إضافة",
     more: "المزيد",
     back: "رجوع",
@@ -196,6 +197,7 @@ export const shell = {
   workspace: { workspaces: "مساحات العمل", personal: "شخصي", business: "أعمال", add: "إضافة مساحة عمل" },
   breadcrumb: "مسار التنقل",
   overview: {
+    openCount: "المفتوحة: {count}",
     goodNight: "مساء الخير",
     goodMorning: "صباح الخير",
     goodAfternoon: "نهارك سعيد",

@@ -38,6 +38,7 @@ export const shell = {
     apiWebhooks: "API & webhooks",
   },
   actions: {
+    scanHint: "bKash, bank, receipt — AI fills it in",
     add: "Add",
     more: "More",
     back: "Back",
@@ -196,6 +197,7 @@ export const shell = {
   workspace: { workspaces: "Workspaces", personal: "Personal", business: "Business", add: "Add workspace" },
   breadcrumb: "Breadcrumb",
   overview: {
+    openCount: "{count} open",
     goodNight: "Good night",
     goodMorning: "Good morning",
     goodAfternoon: "Good afternoon",

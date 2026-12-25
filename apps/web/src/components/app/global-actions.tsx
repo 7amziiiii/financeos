@@ -219,7 +219,7 @@ function NotificationRow({ item, onOpen }: { item: Notification; onOpen: (item: 
 }
 
 function Notifications({ compact }: { compact?: boolean }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [items, setItems] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
@@ -277,7 +277,7 @@ function Notifications({ compact }: { compact?: boolean }) {
             variant="ghost"
             size={compact ? "icon" : "icon-sm"}
             className={cn("relative", compact && "size-10")}
-            aria-label={`${t("shell.actions.notifications")}${unread ? `، ${unread} ${t("shell.actions.unread")}` : ""}`}
+            aria-label={`${t("shell.actions.notifications")}${unread ? `${locale === "ar-PS" ? "،" : ","} ${unread} ${t("shell.actions.unread")}` : ""}`}
           />
         }
       >

@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { arPS } from "./i18n/messages/ar-PS";
 import { en } from "./i18n/messages/en";
@@ -47,5 +48,16 @@ describe("message catalogs", () => {
       }
       expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([]);
     }
+  });
+
+  it("keeps Arabic out of the English copy and out of components", () => {
+    const arabicLetter = /[\u0621-\u064a]/;
+    expect([...english].filter(([k, v]) => k !== "common.language.arabic" && arabicLetter.test(v)).map(([k]) => k)).toEqual([]);
+    // Text written straight into a component shows in both languages.
+    const root = new URL("../", import.meta.url);
+    const hardcoded = readdirSync(new URL("components/", root), { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".tsx"))
+      .filter((file) => arabicLetter.test(readFileSync(new URL(`components/${file.replaceAll("\\", "/")}`, root), "utf8")));
+    expect(hardcoded).toEqual([]);
   });
 });

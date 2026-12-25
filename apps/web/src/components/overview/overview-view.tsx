@@ -398,13 +398,13 @@ export function OverviewView({
               <p className="text-xs text-muted-foreground">
                 {overview?.receivables.overdue
                   ? `${money(overview.receivables.overdue)} ${t("shell.overview.overdue")}`
-                  : `${overview?.receivables.count ?? 0} مفتوح`}
+                  : t("shell.overview.openCount", { count: overview?.receivables.count ?? 0 })}
               </p>
             </Link>
             <Link href="/wealth/liabilities?view=payables" className="rounded-lg border border-border p-3 hover:bg-accent/40">
               <p className="text-xs text-muted-foreground">{t("shell.overview.owedByYou")}</p>
               <p className="text-lg font-semibold tabular-nums">{overview ? money(overview.payables.outstanding) : "—"}</p>
-              <p className="text-xs text-muted-foreground">{overview?.payables.count ?? 0} مفتوح</p>
+              <p className="text-xs text-muted-foreground">{t("shell.overview.openCount", { count: overview?.payables.count ?? 0 })}</p>
             </Link>
           </div>
         </Section>

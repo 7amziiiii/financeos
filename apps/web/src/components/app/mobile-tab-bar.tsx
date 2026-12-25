@@ -107,7 +107,7 @@ export function MobileTabBar({ inboxCount }: { inboxCount: number }) {
               <Camera className="size-6" />
               <span>
                 <span className="block font-medium">{t("shell.actions.scanScreenshot")}</span>
-                <span className="block text-xs opacity-80">bKash، بنك، إيصال — يملأه الذكاء الاصطناعي</span>
+                <span className="block text-xs opacity-80">{t("shell.actions.scanHint")}</span>
               </span>
             </button>
             {[
