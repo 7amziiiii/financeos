@@ -19,20 +19,6 @@ import { invalidateApiCache, useApi } from "@/lib/use-api";
 import { useLocale } from "@/lib/locale-context";
 import { accountOptions, Field, FormError, fromOption, NONE, OptionSelect, useCatalog } from "./shared";
 
-export const GOAL_KIND_LABELS: Record<GoalKind, string> = {
-  savings: "Savings",
-  emergency_fund: "Emergency fund",
-  asset_purchase: "Asset purchase",
-  business_capital: "Business capital",
-  travel: "Travel",
-  investment: "Investment",
-  education: "Education",
-  dream_asset: "Dream asset",
-  custom: "Other",
-};
-
-export const PRIORITY_LABELS: Record<Priority, string> = { high: "High", medium: "Medium", low: "Low" };
-const STATUS_LABELS: Record<GoalStatus, string> = { active: "Active", paused: "Paused", achieved: "Achieved", archived: "Archived" };
 export const GOAL_KIND_MESSAGE_KEYS: Record<GoalKind, MessageKey> = {
   savings: "planning.goalForm.savings", emergency_fund: "planning.goalForm.emergencyFund", asset_purchase: "planning.goalForm.assetPurchase",
   business_capital: "planning.goalForm.businessCapital", travel: "planning.goalForm.travel", investment: "planning.goalForm.investment",
@@ -117,7 +103,7 @@ export function GoalFormDialog({ open, onOpenChange, goal, defaultKind = "saving
     if (start === null) return setError(t("planning.goalForm.startingInvalid"));
     const body = {
       kind,
-      name: name.trim() || GOAL_KIND_LABELS[kind],
+      name: name.trim() || t(GOAL_KIND_MESSAGE_KEYS[kind]),
       targetAmount,
       currency,
       targetDate: targetDate || null,

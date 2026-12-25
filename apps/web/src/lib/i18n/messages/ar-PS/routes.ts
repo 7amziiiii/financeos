@@ -54,4 +54,8 @@ export const routes = {
   adminStorage: "التخزين · الإدارة",
   adminJobs: "المهام · الإدارة",
   adminIntegrations: "التكاملات · الإدارة",
+  transferEmptyTitle: "لا توجد تحويلات في هذه الفترة",
+  transferEmptyDescription: "نقل الأموال بين حساباتك — من البنك إلى bKash أو سحب نقدي — هو تحويل وليس مصروفًا.",
+  expenseEmptyTitle: "لا توجد مصروفات في هذه الفترة",
+  expenseEmptyDescription: "امسح لقطة شاشة من bKash أو البطاقة، أو اكتب «٥٠٠ للمشتريات»، أو أضف مصروفًا يدويًا.",
 } as const;

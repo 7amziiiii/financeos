@@ -1,4 +1,3 @@
-import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { en } from "./i18n/messages/en";
 import { arPS } from "./i18n/messages/ar-PS";
@@ -29,26 +28,21 @@ describe("message catalogs", () => {
 
   it("writes Arabic copy in Arabic", () => {
     // Names, codes and symbol-only values are legitimately Latin.
-    const names = new Set(["English", "City Bank", "CSV", "Excel", "PDF", "Webhook", "API", "APP", "Copilot"]);
+    const names = new Set(["English", "City Bank", "CSV", "Excel", "PDF", "Webhook", "API", "APP", "Copilot", "INV-001"]);
     const bad = [...arabic].filter(([, v]) => !names.has(v) && /[A-Za-z]{2}/.test(v.replace(/\{\w+\}/g, "")) && !/[\u0600-\u06ff]/.test(v));
     expect(bad.map(([k, v]) => `${k} = ${v}`)).toEqual([]);
   });
 
-  it("never merges two catalog files over the same key", async () => {
+  it("never merges two root-level catalogs over the same key", async () => {
+    // Only these files are spread into the root object; the others are nested under their own name.
+    const spread = ["base", "settings", "settings-detail"];
     for (const locale of ["en", "ar-PS"]) {
-      const seen = new Map<string, string>();
-      const clashes: string[] = [];
-      for (const file of readdirSync(new URL(`./i18n/messages/${locale}/`, import.meta.url))) {
-        const module = await import(`./i18n/messages/${locale}/${file.replace(/\.ts$/, "")}.ts`);
-        for (const exported of Object.values(module)) {
-          for (const key of Object.keys(exported as object)) {
-            if (seen.has(key)) clashes.push(`${locale}: ${key} in ${seen.get(key)} and ${file}`);
-            seen.set(key, file);
-          }
-        }
+      const keys: string[] = [];
+      for (const file of spread) {
+        const module = await import(`./i18n/messages/${locale}/${file}.ts`);
+        for (const exported of Object.values(module)) keys.push(...Object.keys(exported as object));
       }
-      // Namespaced files (money, admin, ...) export their contents, nested by the root module.
-      expect(clashes.filter((c) => /settings|base/.test(c))).toEqual([]);
+      expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([]);
     }
   });
 });

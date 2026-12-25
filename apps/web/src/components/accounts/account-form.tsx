@@ -70,13 +70,17 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
     setNotes(account?.notes ?? "");
   }, [open, account, workspace.baseCurrency, workspace.timezone]);
 
+  // Generic presets are words, not brands, so they follow the interface language.
+  const providerName = (p: (typeof PROVIDERS)[number]) =>
+    ["bank", "card", "cash", "crypto", "other"].includes(p.value) ? t(`money.accounts.providers.${p.value}` as never) : p.label;
+
   const chooseProvider = (value: string) => {
     setProvider(value);
     const preset = PROVIDERS.find((p) => p.value === value);
     if (!preset) return;
     setKind(preset.kind);
     if (preset.currency && !account) setCurrency(preset.currency);
-    if (!name || PROVIDERS.some((p) => p.label === name)) setName(preset.label);
+    if (!name || PROVIDERS.some((p) => providerName(p) === name)) setName(providerName(preset));
   };
 
   const submit = async (event: FormEvent) => {
@@ -127,7 +131,7 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
             <div className="flex flex-wrap gap-1.5">
               {PROVIDERS.map((p) => (
                 <Button key={p.value} type="button" size="xs" variant={provider === p.value ? "default" : "outline"} onClick={() => chooseProvider(p.value)}>
-                  {p.value === "bank" || p.value === "card" || p.value === "cash" || p.value === "crypto" || p.value === "other" ? t(`money.accounts.providers.${p.value}` as never) : p.label}
+                  {providerName(p)}
                 </Button>
               ))}
             </div>
@@ -180,7 +184,7 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor={`${id}-institution`}>{t("money.accounts.form.institution")}</Label>
-                <Input id={`${id}-institution`} value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="City Bank" />
+                <Input id={`${id}-institution`} value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder={t("appUi.accountForm.institutionPlaceholder")} dir="auto" />
               </div>
               <div className="space-y-1">
                 <Label htmlFor={`${id}-mask`}>{t("money.accounts.form.lastDigits")}</Label>

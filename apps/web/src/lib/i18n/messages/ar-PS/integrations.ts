@@ -617,7 +617,8 @@ const integrations = {
     noRunsMatchTheseFilters: "لا توجد عمليات تطابق هذه الفلاتر",
     tryAWiderDateRangeOr: "جرّب نطاقًا زمنيًا أوسع أو امسح الفلاتر.",
     clearFilters: "امسح الفلاتر"
-  }
+  },
+  detailExtra: { posted: "المعاملات المرحّلة: {count}", runResult: "المنشأة: {created}، المتخطاة: {skipped}، الأخطاء: {errors}" },
 } as const;
 
 export { integrations };

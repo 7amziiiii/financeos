@@ -1,6 +1,5 @@
 "use client";
 
-import { ROLE_DESCRIPTIONS } from "@financeos/core";
 import { Briefcase, Clock, MailWarning, ShieldAlert, User, UserX } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
@@ -11,8 +10,9 @@ import { clientApi } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/shared";
 import { signOut } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
-import { expiresIn, type InvitationLookup, ROLE_LABELS } from "./shared";
+import { expiresIn, type InvitationLookup, ROLE_DESCRIPTION_KEYS, ROLE_LABEL_KEYS } from "./shared";
 
 const invitePath = (token: string) => `/invite?token=${encodeURIComponent(token)}`;
 const withNext = (path: string, token: string) => `${path}?next=${encodeURIComponent(invitePath(token))}`;
@@ -24,14 +24,15 @@ function openApp() {
 
 /** The invitation page: who invited you where, and the one thing to do next. */
 export function InviteCard({ token, invitation }: { token: string; invitation: InvitationLookup }) {
+  const { t } = useLocale();
   const { viewer } = invitation;
 
   if (invitation.status === "revoked") {
     return (
       <InviteProblem
         icon={UserX}
-        title="This invitation was withdrawn"
-        description={`${invitation.inviterName} withdrew the invitation to ${invitation.workspaceName}, or sent a newer one. Ask them for a new link if you still need access.`}
+        title={t("appUi.teams.invite.withdrawnTitle")}
+        description={t("appUi.teams.invite.withdrawnBody", { inviter: invitation.inviterName, workspace: invitation.workspaceName })}
         signedIn={Boolean(viewer)}
       />
     );
@@ -41,16 +42,16 @@ export function InviteCard({ token, invitation }: { token: string; invitation: I
       <InviteProblem
         icon={Briefcase}
         tone="good"
-        title={`You're in ${invitation.workspaceName}`}
-        description="This invitation has been accepted."
+        title={t("appUi.teams.invite.joinedTitle", { workspace: invitation.workspaceName })}
+        description={t("appUi.teams.invite.acceptedBody")}
         action={<OpenWorkspaceButton workspaceId={viewer.workspaceId} />}
         signedIn
       />
     ) : (
       <InviteProblem
         icon={UserX}
-        title="This invitation has already been used"
-        description={`Each link works once. Ask ${invitation.inviterName} for a new one if you still need access to ${invitation.workspaceName}.`}
+        title={t("appUi.teams.invite.usedTitle")}
+        description={t("appUi.teams.invite.usedBody", { inviter: invitation.inviterName, workspace: invitation.workspaceName })}
         signedIn={Boolean(viewer)}
       />
     );
@@ -59,8 +60,8 @@ export function InviteCard({ token, invitation }: { token: string; invitation: I
     return (
       <InviteProblem
         icon={Clock}
-        title="This invitation has expired"
-        description={`Invitation links last 7 days. Ask ${invitation.inviterName} to send you a new one for ${invitation.workspaceName}.`}
+        title={t("appUi.teams.invite.expiredTitle")}
+        description={t("appUi.teams.invite.expiredBody", { inviter: invitation.inviterName, workspace: invitation.workspaceName })}
         signedIn={Boolean(viewer)}
       />
     );
@@ -73,7 +74,7 @@ export function InviteCard({ token, invitation }: { token: string; invitation: I
         <SignedOut token={token} invitation={invitation} />
       ) : viewer.alreadyMember && !viewer.matches ? (
         <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">You're already a member of {invitation.workspaceName}.</p>
+          <p className="text-sm text-muted-foreground">{t("appUi.teams.invite.alreadyMember", { workspace: invitation.workspaceName })}</p>
           <OpenWorkspaceButton workspaceId={viewer.workspaceId} />
         </div>
       ) : !viewer.matches ? (
@@ -88,6 +89,7 @@ export function InviteCard({ token, invitation }: { token: string; invitation: I
 }
 
 function InviteHeader({ invitation }: { invitation: InvitationLookup }) {
+  const { t } = useLocale();
   const Icon = invitation.workspaceKind === "business" ? Briefcase : User;
   return (
     <div className="space-y-3">
@@ -96,34 +98,35 @@ function InviteHeader({ invitation }: { invitation: InvitationLookup }) {
       </span>
       <div className="space-y-1">
         <h1 className="text-lg font-semibold leading-snug">
-          {invitation.inviterName} invited you to join {invitation.workspaceName}
+          {t("appUi.teams.invite.headline", { inviter: invitation.inviterName, workspace: invitation.workspaceName })}
         </h1>
         <p className="text-sm text-muted-foreground">
-          A {invitation.workspaceKind} workspace on FinanceOS. Sent to <span className="font-medium text-foreground">{invitation.email}</span>, expires{" "}
-          {expiresIn(invitation.expiresAt)}.
+          {t("appUi.teams.invite.subline", {
+            kind: t(invitation.workspaceKind === "business" ? "appUi.teams.invite.kindBusiness" : "appUi.teams.invite.kindPersonal"),
+            email: invitation.email,
+            when: expiresIn(invitation.expiresAt, t),
+          })}
         </p>
       </div>
       <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
-        <Badge variant="outline">{ROLE_LABELS[invitation.role]}</Badge>
-        <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[invitation.role]}</p>
+        <Badge variant="outline">{t(ROLE_LABEL_KEYS[invitation.role])}</Badge>
+        <p className="text-xs text-muted-foreground">{t(ROLE_DESCRIPTION_KEYS[invitation.role])}</p>
       </div>
     </div>
   );
 }
 
 function SignedOut({ token, invitation }: { token: string; invitation: InvitationLookup }) {
+  const { t } = useLocale();
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Sign in, or create an account, with <span className="font-medium text-foreground">{invitation.email}</span> to accept. Come back to this link afterwards
-        if it doesn't open by itself.
-      </p>
+      <p className="text-sm text-muted-foreground">{t("appUi.teams.invite.signedOutBody", { email: invitation.email })}</p>
       <div className="grid gap-2">
         <Button className="w-full" render={<Link href={withNext("/sign-in", token)} />}>
-          Sign in to accept
+          {t("appUi.teams.invite.signInAccept")}
         </Button>
         <Button className="w-full" variant="outline" render={<Link href={withNext("/sign-up", token)} />}>
-          Create an account
+          {t("appUi.teams.invite.createAccount")}
         </Button>
       </div>
     </div>
@@ -131,6 +134,7 @@ function SignedOut({ token, invitation }: { token: string; invitation: Invitatio
 }
 
 function WrongAccount({ token, invitation, signedInAs }: { token: string; invitation: InvitationLookup; signedInAs: string }) {
+  const { t } = useLocale();
   const [busy, setBusy] = useState(false);
   const switchAccount = async () => {
     setBusy(true);
@@ -141,45 +145,39 @@ function WrongAccount({ token, invitation, signedInAs }: { token: string; invita
     <div className="space-y-3">
       <Alert variant="warning">
         <ShieldAlert />
-        <AlertTitle>This invitation is for a different email</AlertTitle>
+        <AlertTitle>{t("appUi.teams.invite.differentEmailTitle")}</AlertTitle>
         <AlertDescription>
-          <span>
-            It was sent to <span className="font-medium text-foreground">{invitation.email}</span>, but you're signed in as{" "}
-            <span className="font-medium text-foreground">{signedInAs}</span>. Only the invited address can accept it.
-          </span>
+          <span>{t("appUi.teams.invite.differentEmailBody", { email: invitation.email, signedInAs })}</span>
         </AlertDescription>
       </Alert>
       <Button className="w-full" loading={busy} onClick={() => void switchAccount()}>
-        Sign in with the invited email
+        {t("appUi.teams.invite.signInInvited")}
       </Button>
-      <p className="text-center text-xs text-muted-foreground">
-        Should it be this account? Ask {invitation.inviterName} to invite {signedInAs} instead.
-      </p>
+      <p className="text-center text-xs text-muted-foreground">{t("appUi.teams.invite.sameAccountHint", { inviter: invitation.inviterName, signedInAs })}</p>
     </div>
   );
 }
 
 function Unverified({ token, email }: { token: string; email: string }) {
+  const { t } = useLocale();
   return (
     <div className="space-y-3">
       <Alert variant="warning">
         <MailWarning />
-        <AlertTitle>Verify your email first</AlertTitle>
+        <AlertTitle>{t("appUi.teams.invite.verifyTitle")}</AlertTitle>
         <AlertDescription>
-          <span>
-            To keep invitations safe, only a verified address can accept one. Confirm <span className="font-medium text-foreground">{email}</span> with the link
-            we emailed you, then open this invitation again.
-          </span>
+          <span>{t("appUi.teams.invite.verifyBody", { email })}</span>
         </AlertDescription>
       </Alert>
       <Button className="w-full" render={<Link href={withNext("/verify-email", token)} />}>
-        Verify my email
+        {t("appUi.teams.invite.verifyMine")}
       </Button>
     </div>
   );
 }
 
 function Accept({ token, invitation }: { token: string; invitation: InvitationLookup }) {
+  const { t } = useLocale();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ code: string; message: string } | null>(null);
 
@@ -188,32 +186,32 @@ function Accept({ token, invitation }: { token: string; invitation: InvitationLo
     setProblem(null);
     try {
       await clientApi("/invitations/accept", { method: "POST", body: { token } });
-      toast.success(`Welcome to ${invitation.workspaceName}`);
+      toast.success(t("appUi.teams.invite.welcomeToast", { workspace: invitation.workspaceName }));
       openApp();
     } catch (error) {
       setBusy(false);
       if (error instanceof ApiError) setProblem({ code: error.code, message: error.message });
-      else setProblem({ code: "error", message: "Something went wrong. Try again." });
+      else setProblem({ code: "error", message: t("appUi.teams.invite.genericError") });
     }
   };
 
   return (
     <div className="space-y-3">
       <Button className="w-full" loading={busy} onClick={() => void accept()}>
-        Accept and open {invitation.workspaceName}
+        {t("appUi.teams.invite.acceptAndOpen", { workspace: invitation.workspaceName })}
       </Button>
       {problem && (
         <Alert variant={problem.code === "plan_limit" ? "warning" : "error"}>
-          <AlertTitle>{problem.code === "plan_limit" ? "The workspace is full" : "Couldn't accept the invitation"}</AlertTitle>
+          <AlertTitle>{problem.code === "plan_limit" ? t("appUi.teams.invite.fullTitle") : t("appUi.teams.invite.acceptFailedTitle")}</AlertTitle>
           <AlertDescription>
             <span>
               {problem.message}
-              {problem.code === "plan_limit" && ` Ask ${invitation.inviterName} to upgrade their plan or free up a seat, then try again.`}
+              {problem.code === "plan_limit" && ` ${t("appUi.teams.invite.planFullHint", { inviter: invitation.inviterName })}`}
               {problem.code === "email_unverified" && (
                 <>
                   {" "}
                   <Link href={withNext("/verify-email", token)} className="font-medium text-foreground underline underline-offset-4">
-                    Verify your email
+                    {t("appUi.teams.invite.verifyEmailLink")}
                   </Link>
                 </>
               )}
@@ -226,6 +224,7 @@ function Accept({ token, invitation }: { token: string; invitation: InvitationLo
 }
 
 function OpenWorkspaceButton({ workspaceId }: { workspaceId: string | null }) {
+  const { t } = useLocale();
   const [busy, setBusy] = useState(false);
   const open = async () => {
     setBusy(true);
@@ -238,22 +237,18 @@ function OpenWorkspaceButton({ workspaceId }: { workspaceId: string | null }) {
   };
   return (
     <Button className="w-full" loading={busy} onClick={() => void open()}>
-      Open the workspace
+      {t("appUi.teams.invite.openWorkspace")}
     </Button>
   );
 }
 
 /** No invitation behind the link: mistyped, cut off, or replaced by a newer one. */
 export function InviteNotFound({ reason, signedIn }: { reason: "invalid" | "rate_limited"; signedIn: boolean }) {
+  const { t } = useLocale();
   return reason === "rate_limited" ? (
-    <InviteProblem icon={Clock} title="Too many attempts" description="Wait a minute, then open the invitation link again." signedIn={signedIn} />
+    <InviteProblem icon={Clock} title={t("appUi.teams.invite.rateLimitedTitle")} description={t("appUi.teams.invite.rateLimitedBody")} signedIn={signedIn} />
   ) : (
-    <InviteProblem
-      icon={UserX}
-      title="This invitation link doesn't work"
-      description="It may be incomplete, or a newer invitation replaced it. Open the latest invitation email, or ask the person who invited you to send it again."
-      signedIn={signedIn}
-    />
+    <InviteProblem icon={UserX} title={t("appUi.teams.invite.invalidTitle")} description={t("appUi.teams.invite.invalidBody")} signedIn={signedIn} />
   );
 }
 
@@ -273,6 +268,7 @@ function InviteProblem({
   signedIn: boolean;
   tone?: "warn" | "good";
 }) {
+  const { t } = useLocale();
   return (
     <div className="space-y-4">
       <span
@@ -289,7 +285,7 @@ function InviteProblem({
       </div>
       {action ?? (
         <Button className="w-full" variant="outline" render={<Link href={signedIn ? "/" : "/sign-in"} />}>
-          {signedIn ? "Go to FinanceOS" : "Sign in"}
+          {signedIn ? t("appUi.teams.invite.goToApp") : t("appUi.teams.invite.signIn")}
         </Button>
       )}
     </div>

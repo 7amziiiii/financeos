@@ -4,6 +4,8 @@ import type { MemberRole } from "@financeos/core";
 import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ApiError } from "@/lib/api/shared";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 
 export type TeamMember = {
@@ -45,7 +47,21 @@ export type InvitationLookup = {
 /** What creating or resending an invitation returns: the link is shown once, to copy. */
 export type InvitationIssued = { invitation: TeamInvitation; link: string; emailSent: boolean };
 
-export const ROLE_LABELS: Record<MemberRole, string> = { owner: "Owner", admin: "Admin", member: "Member", viewer: "Viewer" };
+export type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string;
+
+export const ROLE_LABEL_KEYS: Record<MemberRole, MessageKey> = {
+  owner: "appUi.teams.roles.owner",
+  admin: "appUi.teams.roles.admin",
+  member: "appUi.teams.roles.member",
+  viewer: "appUi.teams.roles.viewer",
+};
+
+export const ROLE_DESCRIPTION_KEYS: Record<MemberRole, MessageKey> = {
+  owner: "appUi.teams.roleDescriptions.owner",
+  admin: "appUi.teams.roleDescriptions.admin",
+  member: "appUi.teams.roleDescriptions.member",
+  viewer: "appUi.teams.roleDescriptions.viewer",
+};
 
 /** 402 plan_limit: the plan is full. The caller shows the upgrade path instead of a bare error. */
 export function isPlanLimit(error: unknown): error is ApiError {
@@ -53,24 +69,28 @@ export function isPlanLimit(error: unknown): error is ApiError {
 }
 
 /** An error toast; plan limits get a way to the plans page. */
-export function toastTeamError(error: unknown, navigate: (href: string) => void) {
+export function toastTeamError(error: unknown, navigate: (href: string) => void, t: Translate) {
   if (isPlanLimit(error)) {
-    toast.error(error.message, { description: "Upgrade your plan to add more.", action: { label: "See plans", onClick: () => navigate("/settings/billing") } });
+    toast.error(error.message, {
+      description: t("appUi.teams.toast.upgradeDescription"),
+      action: { label: t("appUi.teams.toast.seePlans"), onClick: () => navigate("/settings/billing") },
+    });
     return;
   }
-  toast.error(error instanceof Error ? error.message : "Something went wrong. Try again.");
+  toast.error(error instanceof Error ? error.message : t("appUi.teams.toast.generic"));
 }
 
 /** The inline version of a plan-limit error, with the link to lift it. */
 export function PlanLimitNotice({ message }: { message: string }) {
+  const { t } = useLocale();
   return (
     <Alert variant="warning">
-      <AlertTitle>Your plan is full</AlertTitle>
+      <AlertTitle>{t("appUi.teams.planLimit.title")}</AlertTitle>
       <AlertDescription>
         <span>
           {message}{" "}
           <Link href="/settings/billing" className="font-medium text-foreground underline underline-offset-4">
-            See plans and upgrade
+            {t("appUi.teams.planLimit.seePlans")}
           </Link>
         </span>
       </AlertDescription>
@@ -79,9 +99,9 @@ export function PlanLimitNotice({ message }: { message: string }) {
 }
 
 /** "in 6 days", "tomorrow", "today". */
-export function expiresIn(iso: string, now = Date.now()) {
+export function expiresIn(iso: string, t: Translate, now = Date.now()) {
   const days = Math.ceil((new Date(iso).getTime() - now) / 86_400_000);
-  if (days <= 0) return "today";
-  if (days === 1) return "tomorrow";
-  return `in ${days} days`;
+  if (days <= 0) return t("appUi.teams.expires.today");
+  if (days === 1) return t("appUi.teams.expires.tomorrow");
+  return t("appUi.teams.expires.inDays", { count: days });
 }

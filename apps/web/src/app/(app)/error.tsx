@@ -4,8 +4,10 @@ import { RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { reportClientError } from "@/lib/client-errors";
+import { useLocale } from "@/lib/locale-context";
 
 export default function ErrorPage({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+  const { t } = useLocale();
   useEffect(() => {
     reportClientError(error, "boundary");
   }, [error]);
@@ -15,14 +17,14 @@ export default function ErrorPage({ error, retry }: { error: Error & { digest?: 
       <span className="flex size-10 items-center justify-center rounded-xl bg-red-500/10 text-red-600 dark:text-red-400">
         <TriangleAlert className="size-5" />
       </span>
-      <h1 className="text-lg font-semibold">This page could not load</h1>
+      <h1 className="text-lg font-semibold">{t("appUi.errors.page.title")}</h1>
       <p className="text-sm text-muted-foreground">
-        {error.message && !error.message.includes("digest") ? error.message : "Something went wrong while reading your data."} Your records are safe.
+        {error.message && !error.message.includes("digest") ? error.message : t("appUi.errors.page.body")} {t("appUi.errors.page.recordsSafe")}
       </p>
       <Button size="sm" onClick={retry}>
-        <RotateCcw className="size-3.5" /> Try again
+        <RotateCcw className="size-3.5" /> {t("appUi.errors.page.retry")}
       </Button>
-      {error.digest && <p className="text-[11px] text-muted-foreground">Reference {error.digest}</p>}
+      {error.digest && <p className="text-[11px] text-muted-foreground">{t("appUi.errors.page.reference", { reference: error.digest })}</p>}
     </div>
   );
 }

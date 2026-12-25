@@ -117,11 +117,21 @@
           language: "Language", description: "Connect to your FinanceOS server. Your books stay on that server; this app is a window onto it.",
           serverAddress: "Server address", connect: "Connect", connecting: "Connecting…",
           connectingTo: (url) => `Connecting to ${url}…`, unreachable: (url) => `Can't reach ${url}. Check the address and that the server is running.`,
+          errors: {
+            invalid_address: "That doesn't look like a server address.",
+            invalid_scheme: "Use an http:// or https:// address.",
+            not_allowed: "Not allowed from this page.",
+          },
         },
         "ar-PS": {
           language: "اللغة", description: "اتصل بخادم FinanceOS الخاص بك. تبقى بياناتك المالية على ذلك الخادم؛ هذا التطبيق نافذة للوصول إليها.",
           serverAddress: "عنوان الخادم", connect: "اتصال", connecting: "جارٍ الاتصال…",
           connectingTo: (url) => `جارٍ الاتصال بـ ${url}…`, unreachable: (url) => `تعذر الوصول إلى ${url}. تحقق من العنوان ومن تشغيل الخادم.`,
+          errors: {
+            invalid_address: "هذا لا يبدو كعنوان خادم.",
+            invalid_scheme: "استخدم عنواناً يبدأ بـ http:// أو https://.",
+            not_allowed: "غير مسموح من هذه الصفحة.",
+          },
         },
       };
       const savedLocale = localStorage.getItem("financeos-desktop-locale");
@@ -177,7 +187,8 @@
         } catch (error) {
           form.hidden = false;
           submit.disabled = false;
-          setStatus(String(error), true);
+          // Errors from the shell are codes; show them in the page's language.
+          setStatus(messages[language.value].errors[String(error)] ?? String(error), true);
         }
       }
 

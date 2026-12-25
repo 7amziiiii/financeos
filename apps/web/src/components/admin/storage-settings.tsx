@@ -39,6 +39,8 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/shared";
 import { cn } from "@/lib/cn";
 import { formatBytes, timeAgo } from "@/lib/format";
+import { formatNumber } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 
 type Form = {
@@ -54,9 +56,11 @@ type Form = {
   prefix: string;
 };
 
-const JURISDICTIONS = [
-  { value: "default", label: "Automatic (default)" },
-  { value: "eu", label: "European Union" },
+type Translate = ReturnType<typeof useLocale>["t"];
+
+const jurisdictionOptions = (t: Translate) => [
+  { value: "default", label: t("adminUi.storage.jurisdictions.default") },
+  { value: "eu", label: t("adminUi.storage.jurisdictions.eu") },
 ];
 
 function formFor(view: StorageConfigView): Form {
@@ -94,6 +98,8 @@ function toInput(form: Form): StorageConfigInput {
  */
 export function StorageSettings({ view }: { view: StorageConfigView }) {
   const router = useRouter();
+  const { t, locale } = useLocale();
+  const n = (value: number) => formatNumber(value, locale);
   const id = useId();
   const [form, setForm] = useState<Form>(() => formFor(view));
   const [saving, setSaving] = useState(false);
@@ -142,7 +148,7 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
     setSaving(true);
     try {
       await clientApi<StorageConfigView>("/admin/storage", { method: "PUT", body: toInput(form) });
-      toast.success("Storage saved: new files go there from now on");
+      toast.success(t("adminUi.storage.savedToast"));
       setForm((f) => ({ ...f, secretAccessKey: "" }));
       setResult(null);
       router.refresh();
@@ -158,7 +164,7 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
     setCopying(true);
     try {
       await clientApi("/admin/storage/copy", { method: "POST" });
-      toast.success("Copying in the background; this page updates as it goes");
+      toast.success(t("adminUi.storage.copyToast"));
       router.refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -171,7 +177,7 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
   const reset = async () => {
     try {
       await clientApi("/admin/storage", { method: "DELETE", query: { force: adminFiles > 0 ? "true" : undefined } });
-      toast.success("Back to the server's .env storage");
+      toast.success(t("adminUi.storage.resetToast"));
       setResetOpen(false);
       router.refresh();
     } catch (error) {
@@ -183,7 +189,7 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
     <div className="space-y-4">
       <ActiveStatus view={view} />
 
-      <Section title="Where files are now" hint="Every receipt, screenshot, statement and attachment, by where its bytes are stored.">
+      <Section title={t("adminUi.storage.filesTitle")} hint={t("adminUi.storage.filesHint")}>
         <ul className="divide-y divide-border rounded-lg border border-border">
           {view.files.map((row) => (
             <li key={row.backend} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
@@ -200,17 +206,22 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
                   {row.label}
                   {row.active && (
                     <span className="rounded-full bg-emerald-500/10 px-1.5 py-px text-[11px] font-normal text-emerald-700 dark:text-emerald-400">
-                      New uploads
+                      {t("adminUi.storage.newUploads")}
                     </span>
                   )}
                   {!row.readable && row.count > 0 && (
-                    <span className="rounded-full bg-red-500/10 px-1.5 py-px text-[11px] font-normal text-red-700 dark:text-red-400">Can't be opened</span>
+                    <span className="rounded-full bg-red-500/10 px-1.5 py-px text-[11px] font-normal text-red-700 dark:text-red-400">
+                      {t("adminUi.storage.cantOpen")}
+                    </span>
                   )}
                 </p>
-                <p className="truncate font-mono text-xs text-muted-foreground">{row.location}</p>
+                <p dir="ltr" className="truncate text-start font-mono text-xs text-muted-foreground">
+                  {row.location}
+                </p>
               </div>
               <p className="text-sm tabular-nums">
-                {row.count.toLocaleString()} file{row.count === 1 ? "" : "s"} <span className="text-muted-foreground">· {formatBytes(row.bytes)}</span>
+                {t(row.count === 1 ? "adminUi.storage.fileOne" : "adminUi.storage.fileMany", { count: n(row.count) })}{" "}
+                <span className="text-muted-foreground">· {formatBytes(row.bytes)}</span>
               </p>
             </li>
           ))}
@@ -218,33 +229,32 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
         {view.elsewhere > 0 && (
           <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/50 px-3 py-2.5">
             <p className="min-w-0 flex-1 text-sm">
-              <span className="font-medium tabular-nums">{view.elsewhere.toLocaleString()}</span> file{view.elsewhere === 1 ? " is" : "s are"} stored somewhere
-              other than {view.active.label}. They still open from where they are; copy them across to keep everything in one place.
+              {t(view.elsewhere === 1 ? "adminUi.storage.elsewhereOne" : "adminUi.storage.elsewhereMany", {
+                count: n(view.elsewhere),
+                label: view.active.label,
+              })}
             </p>
             <Button size="sm" variant="outline" onClick={copy} loading={copying} disabled={copyRunning || Boolean(view.problem)}>
-              <Copy aria-hidden /> Copy to {view.active.label}
+              <Copy aria-hidden /> {t("adminUi.storage.copyTo", { label: view.active.label })}
             </Button>
           </div>
         )}
         {view.copy && <CopyStatus copy={view.copy} />}
       </Section>
 
-      <Section
-        title="Cloud storage"
-        hint="Keep files in a bucket instead of on this server: they survive redeploys, and every server and worker sees the same files."
-      >
+      <Section title={t("adminUi.storage.cloudTitle")} hint={t("adminUi.storage.cloudHint")}>
         <div className="grid gap-2 sm:grid-cols-2">
           <ProviderCard
             selected={form.provider === "r2"}
             onSelect={() => set({ provider: "r2" })}
             title="Cloudflare R2"
-            detail="No egress fees; S3-compatible. Recommended."
+            detail={t("adminUi.storage.r2Detail")}
           />
           <ProviderCard
             selected={form.provider === "s3"}
             onSelect={() => set({ provider: "s3" })}
-            title="Other S3-compatible"
-            detail="AWS S3, Backblaze B2, Wasabi, DigitalOcean Spaces, MinIO…"
+            title={t("adminUi.storage.otherS3")}
+            detail={t("adminUi.storage.otherS3Detail")}
           />
         </div>
 
@@ -253,29 +263,18 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
             <button
               type="button"
               onClick={() => setShowHelp((v) => !v)}
-              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium"
+              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-sm font-medium"
               aria-expanded={showHelp}
             >
-              Where to find these in Cloudflare
+              {t("adminUi.storage.helpToggle")}
               <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", showHelp && "rotate-180")} aria-hidden />
             </button>
             {showHelp && (
               <ol className="list-decimal space-y-1 px-3 pb-3 ps-8 text-sm text-muted-foreground">
-                <li>
-                  Cloudflare dashboard → <span className="text-foreground">R2 Object Storage</span> → create a bucket (keep it private; no public access is
-                  needed).
-                </li>
-                <li>
-                  <span className="text-foreground">Manage API tokens</span> → Create API token → permission{" "}
-                  <span className="text-foreground">Object Read &amp; Write</span>, applied to that bucket only.
-                </li>
-                <li>
-                  Copy the <span className="text-foreground">Access Key ID</span> and <span className="text-foreground">Secret Access Key</span> (the secret is
-                  shown once).
-                </li>
-                <li>
-                  The <span className="text-foreground">Account ID</span> is on the R2 overview page. Pasting the whole S3 API URL works too.
-                </li>
+                <li>{t("adminUi.storage.helpDashboard")}</li>
+                <li>{t("adminUi.storage.helpToken")}</li>
+                <li>{t("adminUi.storage.helpKeys")}</li>
+                <li>{t("adminUi.storage.helpAccount")}</li>
                 <li>
                   <a
                     href="https://developers.cloudflare.com/r2/api/tokens/"
@@ -283,7 +282,7 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-foreground"
                   >
-                    Cloudflare's guide to R2 API tokens <ExternalLink className="size-3" aria-hidden />
+                    {t("adminUi.storage.helpGuide")} <ExternalLink className="size-3" aria-hidden />
                   </a>
                 </li>
               </ol>
@@ -294,32 +293,34 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
         <div className="grid gap-3 md:grid-cols-2">
           {form.provider === "r2" ? (
             <>
-              <Field id={`${id}-account`} label="Account ID">
+              <Field id={`${id}-account`} label={t("adminUi.storage.accountId")}>
                 <Input
                   id={`${id}-account`}
                   value={form.accountId}
                   onChange={(e) => set({ accountId: e.target.value })}
                   onBlur={() => form.accountId && set({ accountId: r2AccountId(form.accountId) })}
-                  placeholder="32 characters, or the S3 API URL"
+                  placeholder={t("adminUi.storage.accountPlaceholder")}
                   autoComplete="off"
+                  dir="ltr"
                   className="font-mono"
                 />
               </Field>
-              <Field id={`${id}-jurisdiction`} label="Data location">
+              <Field id={`${id}-jurisdiction`} label={t("adminUi.storage.dataLocation")}>
                 <OptionSelect
                   id={`${id}-jurisdiction`}
                   value={form.jurisdiction}
                   onChange={(v) => set({ jurisdiction: v as Form["jurisdiction"] })}
-                  options={JURISDICTIONS}
-                  placeholder="Automatic"
+                  options={jurisdictionOptions(t)}
+                  placeholder={t("adminUi.storage.automatic")}
                 />
               </Field>
             </>
           ) : (
             <>
-              <Field id={`${id}-endpoint`} label="Endpoint URL" hint="Leave blank for AWS S3 itself.">
+              <Field id={`${id}-endpoint`} label={t("adminUi.storage.endpointUrl")} hint={t("adminUi.storage.endpointHint")}>
                 <Input
                   id={`${id}-endpoint`}
+                  dir="ltr"
                   value={form.endpoint}
                   onChange={(e) => set({ endpoint: e.target.value })}
                   placeholder="https://s3.us-west-004.backblazeb2.com"
@@ -327,14 +328,22 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
                   autoComplete="off"
                 />
               </Field>
-              <Field id={`${id}-region`} label="Region">
-                <Input id={`${id}-region`} value={form.region} onChange={(e) => set({ region: e.target.value })} placeholder="us-east-1" autoComplete="off" />
+              <Field id={`${id}-region`} label={t("adminUi.storage.region")}>
+                <Input
+                  id={`${id}-region`}
+                  dir="ltr"
+                  value={form.region}
+                  onChange={(e) => set({ region: e.target.value })}
+                  placeholder="us-east-1"
+                  autoComplete="off"
+                />
               </Field>
             </>
           )}
-          <Field id={`${id}-bucket`} label="Bucket">
+          <Field id={`${id}-bucket`} label={t("adminUi.storage.bucket")}>
             <Input
               id={`${id}-bucket`}
+              dir="ltr"
               value={form.bucket}
               onChange={(e) => set({ bucket: e.target.value.toLowerCase() })}
               placeholder="financeos-files"
@@ -342,9 +351,10 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
               className="font-mono"
             />
           </Field>
-          <Field id={`${id}-key`} label="Access key ID">
+          <Field id={`${id}-key`} label={t("adminUi.storage.accessKeyId")}>
             <Input
               id={`${id}-key`}
+              dir="ltr"
               value={form.accessKeyId}
               onChange={(e) => set({ accessKeyId: e.target.value })}
               autoComplete="off"
@@ -354,28 +364,33 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
           </Field>
           <Field
             id={`${id}-secret`}
-            label="Secret access key"
-            hint={savedSecret?.set ? "Stored encrypted. Leave blank to keep the saved one." : "Stored encrypted and never shown again."}
+            label={t("adminUi.storage.secretKey")}
+            hint={savedSecret?.set ? t("adminUi.storage.secretStored") : t("adminUi.storage.secretNever")}
             className="md:col-span-2"
           >
             <div className="relative">
-              <KeyRound className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <KeyRound className="pointer-events-none absolute top-1/2 start-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
                 id={`${id}-secret`}
                 type="password"
+                dir="ltr"
                 autoComplete="new-password"
                 className="[&_input]:ps-8"
                 value={form.secretAccessKey}
                 onChange={(e) => set({ secretAccessKey: e.target.value })}
-                placeholder={savedSecret?.set ? `Saved ${savedSecret.masked ?? ""} — leave blank to keep` : "Paste the secret access key"}
+                placeholder={
+                  savedSecret?.set
+                    ? t("adminUi.storage.secretSaved", { masked: savedSecret.masked ?? "" })
+                    : t("adminUi.storage.secretPaste")
+                }
               />
             </div>
           </Field>
           {form.provider === "s3" && (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 md:col-span-2">
               <div>
-                <Label htmlFor={`${id}-path`}>Path-style addressing</Label>
-                <p className="text-xs text-muted-foreground">MinIO and most self-hosted stores need this on.</p>
+                <Label htmlFor={`${id}-path`}>{t("adminUi.storage.pathStyle")}</Label>
+                <p className="text-xs text-muted-foreground">{t("adminUi.storage.pathStyleHint")}</p>
               </div>
               <Switch id={`${id}-path`} checked={form.forcePathStyle} onCheckedChange={(v) => set({ forcePathStyle: v })} />
             </div>
@@ -387,12 +402,13 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
           onClick={() => setShowAdvanced((v) => !v)}
           className="inline-flex items-center gap-1 self-start text-xs text-muted-foreground hover:text-foreground"
         >
-          <ChevronDown className={cn("size-3.5 transition-transform", showAdvanced && "rotate-180")} aria-hidden /> Folder inside the bucket
+          <ChevronDown className={cn("size-3.5 transition-transform", showAdvanced && "rotate-180")} aria-hidden /> {t("adminUi.storage.folderToggle")}
         </button>
         {showAdvanced && (
-          <Field id={`${id}-prefix`} label="Folder (optional)" hint="Lets one bucket hold several installations, e.g. production and staging.">
+          <Field id={`${id}-prefix`} label={t("adminUi.storage.folder")} hint={t("adminUi.storage.folderHint")}>
             <Input
               id={`${id}-prefix`}
+              dir="ltr"
               value={form.prefix}
               onChange={(e) => set({ prefix: e.target.value })}
               placeholder="financeos/production"
@@ -405,13 +421,13 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
         {result && <TestResult result={result} />}
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-          <p className="text-xs text-muted-foreground">Saving runs the same test first; a bucket that fails it isn't saved.</p>
+          <p className="text-xs text-muted-foreground">{t("adminUi.storage.saveNote")}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={test} loading={testing} disabled={!ready || saving}>
-              <FlaskConical aria-hidden /> Test connection
+              <FlaskConical aria-hidden /> {t("adminUi.storage.testConnection")}
             </Button>
             <Button size="sm" onClick={save} loading={saving} disabled={!ready || testing}>
-              <Save aria-hidden /> Save and use for new files
+              <Save aria-hidden /> {t("adminUi.storage.saveAndUse")}
             </Button>
           </div>
         </div>
@@ -420,7 +436,7 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
       {view.source === "admin" && (
         <div className="flex justify-end">
           <Button variant="ghost" size="sm" onClick={() => setResetOpen(true)}>
-            <RotateCcw aria-hidden /> Use the server's .env storage instead
+            <RotateCcw aria-hidden /> {t("adminUi.storage.resetButton")}
           </Button>
         </div>
       )}
@@ -428,26 +444,26 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
       <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>Stop using this bucket?</AlertDialogTitle>
+            <AlertDialogTitle>{t("adminUi.storage.resetTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              New files go to {view.env.label.toLowerCase()} ({view.env.location}) again.
+              {t("adminUi.storage.resetNew", { label: view.env.label, location: view.env.location })}
               {adminFiles > 0 ? (
                 <>
                   {" "}
                   <span className="font-medium text-foreground">
-                    {adminFiles.toLocaleString()} file{adminFiles === 1 ? " is" : "s are"} stored only in this bucket and won't open
+                    {t(adminFiles === 1 ? "adminUi.storage.resetOnlyOne" : "adminUi.storage.resetOnlyMany", { count: n(adminFiles) })}
                   </span>{" "}
-                  until these settings are saved again. The files themselves stay in the bucket.
+                  {t("adminUi.storage.resetKeepFiles")}
                 </>
               ) : (
-                " No files are stored only in this bucket."
+                ` ${t("adminUi.storage.resetNone")}`
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="ghost" />}>Cancel</AlertDialogClose>
+            <AlertDialogClose render={<Button variant="ghost" />}>{t("adminUi.common.cancel")}</AlertDialogClose>
             <Button variant="destructive" onClick={reset}>
-              Remove saved settings
+              {t("adminUi.storage.resetRemove")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -457,10 +473,17 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
 }
 
 function ActiveStatus({ view }: { view: StorageConfigView }) {
+  const { t, locale } = useLocale();
   const source =
     view.source === "admin"
-      ? `saved here${view.updatedBy ? ` by ${view.updatedBy}` : ""}${view.updatedAt ? ` ${timeAgo(view.updatedAt)}` : ""}`
-      : "from the server's .env";
+      ? [
+          t("adminUi.storage.savedHere"),
+          view.updatedBy ? t("adminUi.storage.savedBy", { user: view.updatedBy }) : null,
+          view.updatedAt ? timeAgo(view.updatedAt, locale) : null,
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : t("adminUi.aiProvider.fromEnv");
   return (
     <div className={cn("rounded-xl border p-4", view.problem ? "border-red-500/40 bg-red-500/5" : "border-border bg-card")}>
       <div className="flex flex-wrap items-center gap-3">
@@ -473,20 +496,21 @@ function ActiveStatus({ view }: { view: StorageConfigView }) {
           {view.active.backend === "local" ? <HardDrive className="size-4" aria-hidden /> : <CloudUpload className="size-4" aria-hidden />}
         </span>
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">New uploads go to · {source}</p>
+          <p className="text-xs text-muted-foreground">{t("adminUi.storage.newUploadsTo", { source })}</p>
           <p className="font-semibold">{view.active.label}</p>
-          <p className="truncate font-mono text-xs text-muted-foreground">{view.active.location}</p>
+          <p dir="ltr" className="truncate text-start font-mono text-xs text-muted-foreground">
+            {view.active.location}
+          </p>
         </div>
       </div>
       {view.problem && (
         <p className="mt-3 flex items-start gap-2 text-sm text-red-700 dark:text-red-400">
-          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> Uploads are failing: {view.problem}
+          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {t("adminUi.storage.uploadsFailing", { problem: view.problem })}
         </p>
       )}
       {!view.problem && view.active.backend === "local" && (
         <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
-          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> Files on this server's disk are lost if the server is replaced, and other servers can't
-          see them. Set up a bucket below for anything beyond a single machine.
+          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {t("adminUi.storage.localDisk")}
         </p>
       )}
     </div>
@@ -494,6 +518,8 @@ function ActiveStatus({ view }: { view: StorageConfigView }) {
 }
 
 function CopyStatus({ copy }: { copy: NonNullable<StorageConfigView["copy"]> }) {
+  const { t, locale } = useLocale();
+  const n = (value: number) => formatNumber(value, locale);
   const running = copy.status === "queued" || copy.status === "running";
   const failed = copy.status === "failed" || copy.status === "dead";
   return (
@@ -506,8 +532,9 @@ function CopyStatus({ copy }: { copy: NonNullable<StorageConfigView["copy"]> }) 
         <Check className="mt-px size-3.5 shrink-0 text-emerald-600" aria-hidden />
       )}
       <span>
-        {running ? "Copying" : failed ? "The last copy stopped" : "Last copy finished"} · {copy.copied.toLocaleString()} copied
-        {copy.failed > 0 && `, ${copy.failed.toLocaleString()} couldn't be copied`} · {timeAgo(copy.updatedAt)}
+        {running ? t("adminUi.storage.copyRunning") : failed ? t("adminUi.storage.copyFailed") : t("adminUi.storage.copyFinished")} ·{" "}
+        {t("adminUi.storage.copied", { count: n(copy.copied) })}
+        {copy.failed > 0 && `, ${t("adminUi.storage.copyCouldNot", { count: n(copy.failed) })}`} · {timeAgo(copy.updatedAt, locale)}
         {copy.error && <span className="block">{copy.error}</span>}
       </span>
     </p>
@@ -521,7 +548,7 @@ function ProviderCard({ selected, onSelect, title, detail }: { selected: boolean
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        "flex min-w-0 flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-colors",
+        "flex min-w-0 flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-start transition-colors",
         selected ? "border-foreground bg-accent ring-1 ring-foreground" : "border-border bg-card hover:bg-accent/50",
       )}
     >
@@ -542,11 +569,18 @@ function Field({ id, label, hint, className, children }: { id: string; label: st
 }
 
 function TestResult({ result }: { result: StorageTestResult }) {
-  const names = { write: "Save a file", read: "Open it", delete: "Delete it" } as const;
+  const { t, locale } = useLocale();
+  const nameLabel = (name: string) =>
+    name === "write" ? t("adminUi.storage.saveFile") : name === "read" ? t("adminUi.storage.openFile") : name === "delete" ? t("adminUi.storage.deleteFile") : name;
   return (
     <div className={cn("rounded-xl border p-3 text-sm", result.ok ? "border-emerald-500/30 bg-emerald-500/5" : "border-red-500/30 bg-red-500/5")}>
       <p className="font-medium">
-        {result.ok ? "Works" : "Didn't work"} · <span className="font-normal text-muted-foreground tabular-nums">{(result.latencyMs / 1000).toFixed(1)}s</span>
+        {result.ok ? t("adminUi.storage.works") : t("adminUi.storage.didntWork")} ·{" "}
+        <span className="font-normal text-muted-foreground tabular-nums">
+          {t("adminUi.common.seconds", {
+            seconds: formatNumber(result.latencyMs / 1000, locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+          })}
+        </span>
       </p>
       <ul className="mt-1.5 space-y-1">
         {result.checks.map((check) => (
@@ -557,7 +591,7 @@ function TestResult({ result }: { result: StorageTestResult }) {
               <X className="mt-px size-3.5 shrink-0 text-red-600" aria-hidden />
             )}
             <span>
-              <span className="font-medium">{names[check.name]}</span> — {check.message}
+              <span className="font-medium">{nameLabel(check.name)}</span> — {check.message}
             </span>
           </li>
         ))}

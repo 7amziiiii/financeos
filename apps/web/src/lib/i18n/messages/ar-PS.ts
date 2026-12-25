@@ -21,6 +21,6 @@ import { settingsDetail } from "./ar-PS/settings-detail";
 import { integrations } from "./ar-PS/integrations";
 import { en } from "./en";
 
-export const arPS: DeepPartial<typeof en> = { ...base, money, planning, public: publicMessages, shell, ...settingsMessages, admin, business, wealth, ai, routes, ...settingsDetail, integrations };
+export const arPS: DeepPartial<typeof en> = { ...base, money, planning, public: publicMessages, shell, ...settingsMessages, admin, business, wealth, ai, routes, ...settingsDetail, integrations, liabilitiesUi, holdingsUi, businessUi, billingUi, adminUi, subscriptionsUi, planningUi, appUi };
 
 type DeepPartial<T> = T extends string ? string : { [K in keyof T]?: DeepPartial<T[K]> };

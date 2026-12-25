@@ -15,23 +15,25 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDay, timeAgo } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
+import { useLocale } from "@/lib/locale-context";
+import type { MessageKey } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { CashFlow, CashFlowPoint, CategoryShare, Compare, Merchant, MonthPoint, ReportSummary } from "./types";
 
 export const TABS = [
-  { value: "summary", label: "Summary" },
-  { value: "cash-flow", label: "Cash flow" },
-  { value: "saved", label: "AI reports" },
+  { value: "summary", label: "planningUi.reportsScreen.tabSummary" },
+  { value: "cash-flow", label: "planningUi.reportsScreen.tabCashFlow" },
+  { value: "saved", label: "planningUi.reportsScreen.tabSaved" },
 ] as const;
 
 export const PERIODS = [
-  { value: "this_month", label: "This month" },
-  { value: "last_month", label: "Last month" },
-  { value: "this_quarter", label: "This quarter" },
-  { value: "last_quarter", label: "Last quarter" },
-  { value: "this_year", label: "This year" },
-  { value: "last_12_months", label: "Last 12 months" },
-];
+  { value: "this_month", label: "planningUi.reportsScreen.periodThisMonth" },
+  { value: "last_month", label: "planningUi.reportsScreen.periodLastMonth" },
+  { value: "this_quarter", label: "planningUi.reportsScreen.periodThisQuarter" },
+  { value: "last_quarter", label: "planningUi.reportsScreen.periodLastQuarter" },
+  { value: "this_year", label: "planningUi.reportsScreen.periodThisYear" },
+  { value: "last_12_months", label: "planningUi.reportsScreen.periodLast12Months" },
+] as const;
 
 function useNav() {
   const router = useRouter();
@@ -49,34 +51,35 @@ function useNav() {
 
 export function ReportsTabs({ tab, period }: { tab: string; period: string }) {
   const nav = useNav();
+  const { t } = useLocale();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div role="tablist" className="flex items-center gap-1 rounded-lg bg-muted/50 p-1">
-        {TABS.map((t) => (
+        {TABS.map((item) => (
           <button
-            key={t.value}
+            key={item.value}
             type="button"
             role="tab"
-            aria-selected={tab === t.value}
-            onClick={() => nav({ tab: t.value })}
+            aria-selected={tab === item.value}
+            onClick={() => nav({ tab: item.value })}
             className={cn(
               "rounded-md px-2.5 py-1 text-xs transition-colors",
-              tab === t.value ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+              tab === item.value ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {t.label}
+            {t(item.label)}
           </button>
         ))}
       </div>
       {tab !== "saved" && (
         <Select value={period} onValueChange={(v) => typeof v === "string" && nav({ period: v })}>
           <SelectTrigger size="sm" className="w-44">
-            <SelectValue>{PERIODS.find((p) => p.value === period)?.label ?? "This month"}</SelectValue>
+            <SelectValue>{t(PERIODS.find((p) => p.value === period)?.label ?? "planningUi.reportsScreen.periodThisMonth")}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {PERIODS.map((p) => (
               <SelectItem key={p.value} value={p.value}>
-                {p.label}
+                {t(p.label)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -89,6 +92,7 @@ export function ReportsTabs({ tab, period }: { tab: string; period: string }) {
 
 export function GenerateReportButton() {
   const router = useRouter();
+  const { t } = useLocale();
   const [busy, setBusy] = useState<string | null>(null);
   const generate = async (kind: "weekly" | "monthly" | "quarterly") => {
     setBusy(kind);
@@ -106,7 +110,7 @@ export function GenerateReportButton() {
       {(["weekly", "monthly", "quarterly"] as const).map((kind) => (
         <Button key={kind} size="sm" variant={kind === "monthly" ? "default" : "outline"} disabled={Boolean(busy)} onClick={() => void generate(kind)}>
           {busy === kind ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-          {kind === "weekly" ? "Weekly brief" : kind === "monthly" ? "Monthly report" : "Quarterly review"}
+          {kind === "weekly" ? t("planningUi.reportsScreen.weeklyBrief") : kind === "monthly" ? t("planningUi.reportsScreen.monthlyReport") : t("planningUi.reportsScreen.quarterlyReview")}
         </Button>
       ))}
     </div>
@@ -127,6 +131,8 @@ export function SummaryView({
   monthly: MonthPoint[];
 }) {
   const { money, isBusiness, locale, workspace } = useApp();
+  const { t } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const compact = (v: number) => formatMoney(v, workspace.baseCurrency, { locale, compact: true });
   const { current } = compare;
   const range = compare.range;
@@ -134,60 +140,64 @@ export function SummaryView({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        {formatDay(range.from)} – {formatDay(range.to)}, compared with {formatDay(compare.previousRange.from)} – {formatDay(compare.previousRange.to)}. Actual,
-        posted figures only.
+        {t("planningUi.reportsScreen.comparedWith", {
+          from: formatDay(range.from, "medium", dateLocale),
+          to: formatDay(range.to, "medium", dateLocale),
+          previousFrom: formatDay(compare.previousRange.from, "medium", dateLocale),
+          previousTo: formatDay(compare.previousRange.to, "medium", dateLocale),
+        })}
       </p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard
           icon={ArrowDownLeft}
-          label={isBusiness ? "Revenue" : "Income"}
+          label={isBusiness ? t("planningUi.reportsScreen.revenue") : t("planningUi.reportsScreen.income")}
           value={money(current.income)}
           hint={<Delta value={compare.incomeChangePct} />}
           href={`/transactions?${q}&type=income`}
         />
         <StatCard
           icon={ArrowUpRight}
-          label="Spending"
+          label={t("planningUi.reportsScreen.spending")}
           value={money(current.expenses)}
           hint={<Delta value={compare.expenseChangePct} goodWhen="down" />}
           href={`/transactions?${q}&type=expense,refund`}
         />
         <StatCard
           icon={TrendingUp}
-          label="Net"
+          label={t("planningUi.reportsScreen.net")}
           value={money(current.net, undefined, { signed: true })}
           hint={<Delta value={compare.netChangePct} />}
           tone={current.net < 0 ? "danger" : "good"}
         />
         <StatCard
           icon={PiggyBank}
-          label={isBusiness ? "Net margin" : "Savings rate"}
+          label={isBusiness ? t("planningUi.reportsScreen.netMargin") : t("planningUi.reportsScreen.savingsRate")}
           value={current.rate === null ? "—" : `${current.rate}%`}
-          hint={`Previous: ${compare.previous.rate === null ? "—" : `${compare.previous.rate}%`}`}
+          hint={t("planningUi.reportsScreen.previous", { value: compare.previous.rate === null ? "—" : `${compare.previous.rate}%` })}
         />
       </div>
-      <Section title={isBusiness ? "Revenue and costs by month" : "Income and spending by month"} hint="Last 12 months">
+      <Section title={isBusiness ? t("planningUi.reportsScreen.revenueByMonth") : t("planningUi.reportsScreen.incomeByMonth")} hint={t("planningUi.reportsScreen.last12Months")}>
         <BarsChart
           data={monthly.map((m) => ({ label: m.month, income: m.income, expenses: m.expenses }))}
           series={[
-            { key: "income", label: isBusiness ? "Revenue" : "Income", color: SERIES.primary },
-            { key: "expenses", label: isBusiness ? "Costs" : "Spending", color: SERIES.secondary },
+            { key: "income", label: isBusiness ? t("planningUi.reportsScreen.revenue") : t("planningUi.reportsScreen.income"), color: SERIES.primary },
+            { key: "expenses", label: isBusiness ? t("planningUi.reportsScreen.costs") : t("planningUi.reportsScreen.spending"), color: SERIES.secondary },
           ]}
           format={(v) => money(v)}
           axisFormat={compact}
-          tickFormat={(label) => formatMonth(label, "en-GB", true).split(" ")[0] ?? label}
-          labelFormat={(label) => formatMonth(label)}
+          tickFormat={(label) => formatMonth(label, dateLocale, true).split(" ")[0] ?? label}
+          labelFormat={(label) => formatMonth(label, dateLocale)}
         />
       </Section>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Spending by category" hint="Subcategories roll up into their parent">
+        <Section title={t("planningUi.reportsScreen.spendingByCategory")} hint={t("planningUi.reportsScreen.subcategoriesRollUp")}>
           <ShareList rows={categories} />
         </Section>
         <div className="space-y-4">
-          <Section title={isBusiness ? "Revenue by category" : "Income by category"}>
+          <Section title={isBusiness ? t("planningUi.reportsScreen.revenueByCategory") : t("planningUi.reportsScreen.incomeByCategory")}>
             <ShareList rows={incomeCategories} />
           </Section>
-          <Section title="Where it went" hint="Top merchants and payees">
+          <Section title={t("planningUi.reportsScreen.whereItWent")} hint={t("planningUi.reportsScreen.topMerchants")}>
             {merchants.length ? (
               <ul className="divide-y divide-border">
                 {merchants.map((m) => (
@@ -195,7 +205,9 @@ export function SummaryView({
                     <Link href={m.href} className="flex items-center justify-between gap-3 py-2 hover:opacity-80">
                       <span className="min-w-0">
                         <span className="block truncate text-sm">{m.name}</span>
-                        <span className="text-xs text-muted-foreground">{m.count} payments</span>
+                        <span className="text-xs text-muted-foreground">
+                          {m.count === 1 ? t("planningUi.reportsScreen.paymentsOne") : t("planningUi.reportsScreen.paymentsMany", { count: m.count })}
+                        </span>
                       </span>
                       <span className="shrink-0 text-sm tabular-nums">{money(m.amount)}</span>
                     </Link>
@@ -203,7 +215,7 @@ export function SummaryView({
                 ))}
               </ul>
             ) : (
-              <EmptyNote>No payments in this period.</EmptyNote>
+              <EmptyNote>{t("planningUi.reportsScreen.noPayments")}</EmptyNote>
             )}
           </Section>
         </div>
@@ -214,7 +226,8 @@ export function SummaryView({
 
 function ShareList({ rows }: { rows: CategoryShare[] }) {
   const { money } = useApp();
-  if (!rows.length) return <EmptyNote>Nothing recorded in this period.</EmptyNote>;
+  const { t } = useLocale();
+  if (!rows.length) return <EmptyNote>{t("planningUi.reportsScreen.nothingRecorded")}</EmptyNote>;
   return (
     <ul className="space-y-1">
       {rows.map((row) => (
@@ -228,7 +241,7 @@ function ShareList({ rows }: { rows: CategoryShare[] }) {
               </span>
               <span className="mt-1 flex items-center gap-2">
                 <ProgressBar value={row.share} className="h-1" />
-                <span className="w-16 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{row.share}%</span>
+                <span className="w-16 shrink-0 text-end text-[11px] text-muted-foreground tabular-nums">{row.share}%</span>
               </span>
             </span>
           </Link>
@@ -240,30 +253,38 @@ function ShareList({ rows }: { rows: CategoryShare[] }) {
 
 export function CashFlowView({ flow, series }: { flow: CashFlow; series: CashFlowPoint[] }) {
   const { money, workspace, locale } = useApp();
+  const { t } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const compact = (v: number) => formatMoney(v, workspace.baseCurrency, { locale, compact: true });
   const s = flow.statement;
   const q = `from=${flow.range.from}&to=${flow.range.to}`;
-  const rows: Array<{ label: string; value: number; href?: string; muted?: boolean }> = [
-    { label: "Opening cash", value: s.opening, muted: true },
-    { label: "+ Income", value: s.income, href: `/transactions?${q}&type=income` },
-    { label: "− Expenses", value: -s.expenses, href: `/transactions?${q}&type=expense` },
-    { label: "± Refunds", value: s.refunds, href: `/transactions?${q}&type=refund` },
-    { label: "− Debt payments", value: -s.debtPayments, href: `/transactions?${q}&type=debt_payment` },
-    { label: "+ Repayments received", value: s.collections, href: `/transactions?${q}&type=debt_payment` },
-    { label: "+ Borrowed", value: s.borrowing, href: `/transactions?${q}&type=loan` },
-    { label: "− Lent", value: -s.lending, href: `/transactions?${q}&type=loan` },
-    { label: "± Investments & assets", value: s.investing, href: `/transactions?${q}&type=investment,asset_purchase` },
-    { label: "± Owner equity", value: s.equity, href: `/transactions?${q}&type=equity` },
-    { label: "± Transfers out of these accounts", value: s.transfersIn - s.transfersOut, href: `/transactions?${q}&type=transfer` },
-    { label: "± Adjustments", value: s.adjustments, href: `/transactions?${q}&type=adjustment` },
-  ].filter((row) => row.muted || row.value !== 0);
+  const allRows: Array<{ label: MessageKey; value: number; href?: string; muted?: boolean }> = [
+    { label: "planningUi.reportsScreen.openingCash", value: s.opening, muted: true },
+    { label: "planningUi.reportsScreen.rowIncome", value: s.income, href: `/transactions?${q}&type=income` },
+    { label: "planningUi.reportsScreen.rowExpenses", value: -s.expenses, href: `/transactions?${q}&type=expense` },
+    { label: "planningUi.reportsScreen.rowRefunds", value: s.refunds, href: `/transactions?${q}&type=refund` },
+    { label: "planningUi.reportsScreen.rowDebtPayments", value: -s.debtPayments, href: `/transactions?${q}&type=debt_payment` },
+    { label: "planningUi.reportsScreen.rowCollections", value: s.collections, href: `/transactions?${q}&type=debt_payment` },
+    { label: "planningUi.reportsScreen.rowBorrowed", value: s.borrowing, href: `/transactions?${q}&type=loan` },
+    { label: "planningUi.reportsScreen.rowLent", value: -s.lending, href: `/transactions?${q}&type=loan` },
+    { label: "planningUi.reportsScreen.rowInvesting", value: s.investing, href: `/transactions?${q}&type=investment,asset_purchase` },
+    { label: "planningUi.reportsScreen.rowEquity", value: s.equity, href: `/transactions?${q}&type=equity` },
+    { label: "planningUi.reportsScreen.rowTransfers", value: s.transfersIn - s.transfersOut, href: `/transactions?${q}&type=transfer` },
+    { label: "planningUi.reportsScreen.rowAdjustments", value: s.adjustments, href: `/transactions?${q}&type=adjustment` },
+  ];
+  const rows = allRows.filter((row) => row.muted || row.value !== 0);
 
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Section
-          title="Cash flow statement"
-          hint={`${formatDay(flow.range.from)} – ${formatDay(flow.range.to)} · actual · ${flow.accounts.length} cash accounts`}
+          title={t("planningUi.reportsScreen.cashFlowStatement")}
+          hint={t("planningUi.reportsScreen.cashHint", {
+            from: formatDay(flow.range.from, "medium", dateLocale),
+            to: formatDay(flow.range.to, "medium", dateLocale),
+            status: t("planningUi.reportsScreen.actual"),
+            accounts: flow.accounts.length === 1 ? t("planningUi.reportsScreen.cashAccountOne") : t("planningUi.reportsScreen.cashAccountMany", { count: flow.accounts.length }),
+          })}
         >
           <table className="w-full text-sm">
             <tbody className="divide-y divide-border">
@@ -272,55 +293,57 @@ export function CashFlowView({ flow, series }: { flow: CashFlow; series: CashFlo
                   <td className={cn("py-1.5", row.muted && "text-muted-foreground")}>
                     {row.href ? (
                       <Link href={row.href} className="hover:underline underline-offset-4">
-                        {row.label}
+                        {t(row.label)}
                       </Link>
                     ) : (
-                      row.label
+                      t(row.label)
                     )}
                   </td>
-                  <td className={cn("py-1.5 text-right tabular-nums", row.value > 0 && !row.muted && "text-money-in")}>
+                  <td className={cn("py-1.5 text-end tabular-nums", row.value > 0 && !row.muted && "text-money-in")}>
                     {money(row.value, undefined, { signed: !row.muted })}
                   </td>
                 </tr>
               ))}
               <tr className="font-semibold">
-                <td className="py-2">Closing cash</td>
-                <td className="py-2 text-right tabular-nums">{money(s.closing)}</td>
+                <td className="py-2">{t("planningUi.reportsScreen.closingCash")}</td>
+                <td className="py-2 text-end tabular-nums">{money(s.closing)}</td>
               </tr>
             </tbody>
           </table>
           {flow.fxDifference !== 0 && (
-            <p className="text-xs text-muted-foreground">
-              Exchange-rate movements on foreign balances: {money(flow.fxDifference, undefined, { signed: true })}.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("planningUi.reportsScreen.fxDifference", { amount: money(flow.fxDifference, undefined, { signed: true }) })}</p>
           )}
           {flow.unconvertedAccounts > 0 && (
-            <p className="text-xs text-amber-600">{flow.unconvertedAccounts} accounts have no exchange rate and are left out.</p>
+            <p className="text-xs text-amber-600">
+              {flow.unconvertedAccounts === 1
+                ? t("planningUi.reportsScreen.unconvertedOne")
+                : t("planningUi.reportsScreen.unconvertedMany", { count: flow.unconvertedAccounts })}
+            </p>
           )}
         </Section>
         <div className="space-y-4">
-          <Section title="Money in and out" hint="Per month, transfers between your accounts excluded">
+          <Section title={t("planningUi.reportsScreen.moneyInOut")} hint={t("planningUi.reportsScreen.moneyInOutHint")}>
             <BarsChart
               data={series.map((p) => ({ label: p.month, moneyIn: p.moneyIn, moneyOut: p.moneyOut }))}
               series={[
-                { key: "moneyIn", label: "In", color: SERIES.primary },
-                { key: "moneyOut", label: "Out", color: SERIES.secondary },
+                { key: "moneyIn", label: t("planningUi.reportsScreen.moneyIn"), color: SERIES.primary },
+                { key: "moneyOut", label: t("planningUi.reportsScreen.moneyOut"), color: SERIES.secondary },
               ]}
               format={(v) => money(v)}
               axisFormat={compact}
-              tickFormat={(label) => formatMonth(label, "en-GB", true).split(" ")[0] ?? label}
-              labelFormat={(label) => formatMonth(label)}
+              tickFormat={(label) => formatMonth(label, dateLocale, true).split(" ")[0] ?? label}
+              labelFormat={(label) => formatMonth(label, dateLocale)}
               height={180}
             />
           </Section>
-          <Section title="Cash at month end">
+          <Section title={t("planningUi.reportsScreen.cashAtMonthEnd")}>
             <TrendChart
               data={series.map((p) => ({ label: p.month, closing: p.closing }))}
-              series={[{ key: "closing", label: "Closing cash", color: SERIES.primary }]}
+              series={[{ key: "closing", label: t("planningUi.reportsScreen.closingCash"), color: SERIES.primary }]}
               format={(v) => money(v)}
               axisFormat={compact}
-              tickFormat={(label) => formatMonth(label, "en-GB", true).split(" ")[0] ?? label}
-              labelFormat={(label) => formatMonth(label)}
+              tickFormat={(label) => formatMonth(label, dateLocale, true).split(" ")[0] ?? label}
+              labelFormat={(label) => formatMonth(label, dateLocale)}
               height={160}
             />
           </Section>
@@ -331,12 +354,15 @@ export function CashFlowView({ flow, series }: { flow: CashFlow; series: CashFlo
 }
 
 export function SavedReports({ reports }: { reports: ReportSummary[] }) {
+  const { locale } = useApp();
+  const { t } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   if (!reports.length) {
     return (
       <EmptyState
         icon={FileText}
-        title="No reports yet"
-        description="Generate a weekly brief, monthly report or quarterly review. Numbers come from your ledger; the summary only restates them. Weekly and monthly reports are also created automatically."
+        title={t("planningUi.reportsScreen.noReportsTitle")}
+        description={t("planningUi.reportsScreen.noReportsDescription")}
         action={<GenerateReportButton />}
       />
     );
@@ -350,10 +376,13 @@ export function SavedReports({ reports }: { reports: ReportSummary[] }) {
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{report.title}</span>
               <span className="text-xs text-muted-foreground">
-                {formatDay(report.periodStart)} – {formatDay(report.periodEnd)} · generated {timeAgo(report.createdAt)}
+                {formatDay(report.periodStart, "medium", dateLocale)} – {formatDay(report.periodEnd, "medium", dateLocale)} ·{" "}
+                {t("planningUi.reportsScreen.generated", { when: timeAgo(report.createdAt, locale) })}
               </span>
             </span>
-            <Badge variant={report.narrativeSource === "ai" ? "info" : "outline"}>{report.narrativeSource === "ai" ? "AI summary" : "Template"}</Badge>
+            <Badge variant={report.narrativeSource === "ai" ? "info" : "outline"}>
+              {report.narrativeSource === "ai" ? t("planningUi.reportsScreen.aiSummary") : t("planningUi.reportsScreen.template")}
+            </Badge>
           </Link>
         </li>
       ))}

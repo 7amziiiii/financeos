@@ -100,7 +100,7 @@ export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { d
           placeholder={t("public.support.messagePlaceholder")}
         />
       </div>
-      <div className="absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden>
+      <div className="absolute -start-[9999px] h-0 w-0 overflow-hidden" aria-hidden>
         <label htmlFor={`${id}-website`}>{t("public.support.website")}</label>
         <input id={`${id}-website`} tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>

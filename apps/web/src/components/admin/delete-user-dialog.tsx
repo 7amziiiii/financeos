@@ -14,6 +14,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { clientApi, errorMessage } from "@/lib/api/client";
+import { formatNumber } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 
 type DeletionCheck = {
@@ -31,6 +33,8 @@ type DeletionCheck = {
  */
 export function DeleteUserDialog({ user, onOpenChange }: { user: { id: string; email: string } | null; onOpenChange: (open: boolean) => void }) {
   const router = useRouter();
+  const { t, locale } = useLocale();
+  const n = (value: number) => formatNumber(value, locale);
   const [check, setCheck] = useState<DeletionCheck | null>(null);
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,7 +53,7 @@ export function DeleteUserDialog({ user, onOpenChange }: { user: { id: string; e
     setBusy(true);
     try {
       await clientApi(`/admin/users/${encodeURIComponent(user.id)}`, { method: "DELETE" });
-      toast.success(`${user.email} was deleted`);
+      toast.success(t("adminUi.deleteUser.deleted", { email: user.email }));
       onOpenChange(false);
       router.refresh();
     } catch (error) {
@@ -63,50 +67,57 @@ export function DeleteUserDialog({ user, onOpenChange }: { user: { id: string; e
     <AlertDialog open={user !== null} onOpenChange={onOpenChange}>
       <AlertDialogPopup>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {user?.email}?</AlertDialogTitle>
+          <AlertDialogTitle>{t("adminUi.deleteUser.title", { email: user?.email ?? "" })}</AlertDialogTitle>
           <AlertDialogDescription>
             {!check
-              ? "Checking what belongs to this account…"
+              ? t("adminUi.deleteUser.checking")
               : !check.canDelete
-                ? "This person owns workspaces other people still use. Those need a new owner, or to be deleted, before the account can go."
-                : "Their sign-in, sessions and memberships are removed and a running card subscription is cancelled. This can't be undone."}
+                ? t("adminUi.deleteUser.blocked")
+                : t("adminUi.deleteUser.deletable")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {check && (
           <div className="space-y-2 px-6 text-sm">
             {check.blocking.length > 0 && (
               <p className="rounded-lg bg-destructive/8 px-3 py-2 text-destructive-foreground">
-                Shared: {check.blocking.map((w) => `${w.name} (${w.otherMembers} other ${w.otherMembers === 1 ? "person" : "people"})`).join(", ")}
+                {t("adminUi.deleteUser.shared", {
+                  list: check.blocking
+                    .map((w) => t("adminUi.deleteUser.sharedItem", { name: w.name, count: n(w.otherMembers) }))
+                    .join(", "),
+                })}
               </p>
             )}
             {check.canDelete && check.deletes.length > 0 && (
               <p>
-                Deleted with every record and file:{" "}
-                <span className="font-medium">{check.deletes.map((w) => `${w.name} (${w.transactions} transactions)`).join(", ")}</span>
+                {t("adminUi.deleteUser.deletedWith")}{" "}
+                <span className="font-medium">
+                  {check.deletes.map((w) => t("adminUi.deleteUser.deletedItem", { name: w.name, count: n(w.transactions) })).join(", ")}
+                </span>
               </p>
             )}
             {check.canDelete && check.leaves.length > 0 && (
-              <p className="text-muted-foreground">Removed from: {check.leaves.map((w) => w.name).join(", ")} (those stay with their owners).</p>
+              <p className="text-muted-foreground">{t("adminUi.deleteUser.removedFrom", { list: check.leaves.map((w) => w.name).join(", ") })}</p>
             )}
             {check.canDelete && (
               <Input
+                dir="ltr"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                placeholder={`Type ${check.email} to confirm`}
-                aria-label="Type the email to confirm"
+                placeholder={t("adminUi.deleteUser.confirmPlaceholder", { email: check.email })}
+                aria-label={t("adminUi.deleteUser.confirmLabel")}
               />
             )}
           </div>
         )}
         <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="ghost" />}>Cancel</AlertDialogClose>
+          <AlertDialogClose render={<Button variant="ghost" />}>{t("adminUi.common.cancel")}</AlertDialogClose>
           <Button
             variant="destructive"
             onClick={remove}
             loading={busy}
             disabled={!check?.canDelete || confirm.trim().toLowerCase() !== check.email.toLowerCase()}
           >
-            Delete user
+            {t("adminUi.deleteUser.deleteUser")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogPopup>

@@ -16,13 +16,6 @@ import { invalidateApiCache } from "@/lib/use-api";
 import { useLocale } from "@/lib/locale-context";
 import { categoryOptions, Field, FormError, fromOption, NONE, OptionSelect, projectOptions, useCatalog } from "./shared";
 
-export const PERIOD_LABELS: Record<BudgetPeriod, string> = {
-  monthly: "Monthly",
-  quarterly: "Quarterly",
-  yearly: "Yearly",
-  total: "One total (start to end)",
-};
-
 type Scope = "workspace" | "category" | "project" | "category_project";
 
 export function BudgetFormDialog({
@@ -180,7 +173,7 @@ export function BudgetFormDialog({
               <Field
                 label={t("planning.budget.amount", { currency: workspace.baseCurrency })}
                 htmlFor={`${id}-amount`}
-                hint={period === "total" ? t("planning.budget.totalHint") : t("planning.budget.perPeriod", { period: period.replace("ly", "") })}
+                hint={period === "total" ? t("planning.budget.totalHint") : t(period === "monthly" ? "planningUi.budgetFormScreen.perMonth" : period === "quarterly" ? "planningUi.budgetFormScreen.perQuarter" : "planningUi.budgetFormScreen.perYear")}
               >
                 <Input id={`${id}-amount`} inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} className="tabular-nums" />
               </Field>

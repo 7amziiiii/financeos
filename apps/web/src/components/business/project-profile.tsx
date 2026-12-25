@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDay, formatMoney } from "@financeos/core";
+import { formatDay, formatMoney, FREQUENCIES } from "@financeos/core";
 import { ArrowDownLeft, ArrowUpRight, CircleAlert, Flame, HandCoins, Hourglass, Landmark, Pencil, PiggyBank, Receipt, Repeat, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
@@ -15,6 +15,7 @@ import type { EmployeeList, ProjectProfile, RecurringSummary } from "@/lib/api/t
 import { cn } from "@/lib/cn";
 import { percentText } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
+import { useLocale } from "@/lib/locale-context";
 import { drillHref, groupDrillHref } from "./drill";
 import { ProjectPayroll } from "./payroll";
 import { ProjectFormDialog } from "./projects";
@@ -22,10 +23,11 @@ import { RangeSelect } from "./range-select";
 
 /** A labelled band that says whether the numbers under it happened or are expected. */
 function Band({ kind, title, hint, children }: { kind: "actual" | "estimated"; title: string; hint: string; children: ReactNode }) {
+  const { t } = useLocale();
   return (
     <section className={cn("space-y-3 rounded-xl p-3 sm:p-4", kind === "estimated" ? "border border-dashed border-border" : "bg-muted/30")}>
       <div className="flex flex-wrap items-center gap-2 px-1">
-        <Badge variant={kind === "actual" ? "success" : "info"}>{kind === "actual" ? "Actual" : "Estimated"}</Badge>
+        <Badge variant={kind === "actual" ? "success" : "info"}>{kind === "actual" ? t("businessUi.profile.actual") : t("businessUi.profile.estimated")}</Badge>
         <h2 className="text-sm font-semibold">{title}</h2>
         <span className="text-xs text-muted-foreground">{hint}</span>
       </div>
@@ -36,6 +38,12 @@ function Band({ kind, title, hint, children }: { kind: "actual" | "estimated"; t
 
 function RecurringList({ summary, empty }: { summary: RecurringSummary; empty: string }) {
   const { money } = useApp();
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
+  const frequencyLabel = (value: string) => {
+    const frequency = FREQUENCIES.find((frequency) => frequency === value);
+    return frequency ? t(`planning.schedule.${frequency}`) : value.replace(/_/g, "-");
+  };
   if (!summary.items.length) return <EmptyNote>{empty}</EmptyNote>;
   return (
     <ul className="divide-y divide-border">
@@ -44,12 +52,16 @@ function RecurringList({ summary, empty }: { summary: RecurringSummary; empty: s
           <span className="min-w-0">
             <span className="block truncate text-sm">{item.name}</span>
             <span className="block text-xs text-muted-foreground">
-              {money(item.amount, item.currency)} {item.frequency.replace(/_/g, "-")}
-              {item.nextDueDate ? ` · next ${formatDay(item.nextDueDate, "short")}` : ""}
+              {money(item.amount, item.currency)} {frequencyLabel(item.frequency)}
+              {item.nextDueDate ? ` · ${t("businessUi.profile.nextDate", { date: formatDay(item.nextDueDate, "short", dateLocale) })}` : ""}
             </span>
           </span>
-          <span className="shrink-0 text-right text-sm tabular-nums">
-            {item.baseMonthly === null ? <span className="text-xs text-amber-600 dark:text-amber-400">no rate</span> : `${money(item.baseMonthly)}/mo`}
+          <span className="shrink-0 text-end text-sm tabular-nums">
+            {item.baseMonthly === null ? (
+              <span className="text-xs text-amber-600 dark:text-amber-400">{t("businessUi.profile.noRate")}</span>
+            ) : (
+              t("business.projects.perMonth", { amount: money(item.baseMonthly) })
+            )}
           </span>
         </li>
       ))}
@@ -76,7 +88,7 @@ function CategoryList({ rows, tone, empty }: { rows: Actual["revenueByCategory"]
             </span>
             <span className="mt-1 flex items-center gap-2">
               <ProgressBar value={c.share ?? 0} className="h-1" />
-              <span className="w-12 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">{percentText(c.share)}</span>
+              <span className="w-12 shrink-0 text-end text-[11px] text-muted-foreground tabular-nums">{percentText(c.share)}</span>
             </span>
           </Link>
         </li>
@@ -87,16 +99,17 @@ function CategoryList({ rows, tone, empty }: { rows: Actual["revenueByCategory"]
 
 function OpenBalance({ kind, actual }: { kind: "receivables" | "payables"; actual: Actual }) {
   const { money } = useApp();
+  const { t } = useLocale();
   const b = actual[kind];
   const Icon = kind === "receivables" ? HandCoins : Receipt;
   return (
     <Link href={drillHref(b.drill)} className="rounded-lg px-1 hover:bg-accent/40">
       <p className="flex items-center gap-1 text-xs text-muted-foreground">
-        <Icon className="size-3" /> {kind === "receivables" ? "Owed to it" : "It owes"}
+        <Icon className="size-3" /> {kind === "receivables" ? t("businessUi.profile.owedToIt") : t("businessUi.profile.itOwes")}
       </p>
       <p className="text-lg font-semibold tabular-nums">{money(b.outstanding)}</p>
       <p className={cn("text-xs", b.overdueCount ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>
-        {b.overdueCount ? `${money(b.overdue)} overdue` : `${b.count} open`}
+        {b.overdueCount ? t("businessUi.profile.overdueAmount", { amount: money(b.overdue) }) : t("businessUi.profile.openCount", { count: b.count })}
       </p>
     </Link>
   );
@@ -117,6 +130,9 @@ export function ProjectProfileView({
   employees: EmployeeList | null;
 }) {
   const { money, locale, canWrite } = useApp();
+  const { t, locale: uiLocale } = useLocale();
+  const dateLocale = uiLocale === "en" ? undefined : uiLocale;
+  const monthLocale = uiLocale === "en" ? "en-GB" : uiLocale;
   const [editing, setEditing] = useState(false);
   const { actual, estimated } = profile;
   const compact = (v: number) => formatMoney(v, profile.currency, { locale, compact: true });
@@ -134,13 +150,13 @@ export function ProjectProfileView({
     <div className="space-y-4">
       <ParamTabs
         param="tab"
-        label="Project"
+        label={t("businessUi.profile.tabsLabel")}
         value={tab}
         options={[
-          { value: "overview", label: "Overview" },
-          { value: "revenue", label: "Revenue", count: actual.revenueByCategory.length },
-          { value: "cost", label: "Cost", count: actual.costByCategory.length },
-          { value: "payroll", label: "Payroll" },
+          { value: "overview", label: t("businessUi.profile.tabOverview") },
+          { value: "revenue", label: t("business.projects.revenue"), count: actual.revenueByCategory.length },
+          { value: "cost", label: t("business.projects.cost"), count: actual.costByCategory.length },
+          { value: "payroll", label: t("businessUi.profile.tabPayroll") },
         ]}
       />
 
@@ -148,12 +164,15 @@ export function ProjectProfileView({
         <div className="flex flex-wrap items-center gap-2">
           <RangeSelect preset={preset} fallback="all_time" range={profile.range} />
           {profile.project.status !== "active" && (
-            <StatusBadge status={profile.project.status === "completed" ? "paid" : "paused"} label={profile.project.status} />
+            <StatusBadge
+              status={profile.project.status === "completed" ? "paid" : "paused"}
+              label={t(`business.projects.${profile.project.status}`)}
+            />
           )}
         </div>
         {canWrite && project && (
           <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-            <Pencil className="size-3.5" /> Edit project
+            <Pencil className="size-3.5" /> {t("businessUi.profile.editProject")}
           </Button>
         )}
       </div>
@@ -164,7 +183,7 @@ export function ProjectProfileView({
             <p key={w} className="flex items-center gap-1.5">
               <CircleAlert className="size-3.5 shrink-0" /> {w}{" "}
               <Link href="/settings/currency" className="underline underline-offset-2">
-                Add a rate
+                {t("businessUi.profile.addRate")}
               </Link>
             </p>
           ))}
@@ -176,39 +195,39 @@ export function ProjectProfileView({
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             <StatCard
               icon={ArrowDownLeft}
-              label="Revenue"
+              label={t("business.projects.revenue")}
               value={money(actual.revenue.amount)}
               tone="good"
               href={drillHref(actual.revenue.drill)}
-              hint="Income less refunds paid out"
+              hint={t("businessUi.profile.revenueHint")}
             />
             <StatCard
               icon={TrendingUp}
-              label="Margin"
+              label={t("businessUi.profile.margin")}
               value={actual.margin === null ? "—" : percentText(actual.margin)}
               href={drillHref(actual.netContribution.drill)}
-              hint={`${money(net, undefined, { signed: true })} net`}
+              hint={t("businessUi.profile.netHint", { amount: money(net, undefined, { signed: true }) })}
             />
             <StatCard
               icon={Repeat}
-              label="Expected recurring"
-              value={`${money(estimated.expectedRecurringRevenue.amount)}/mo`}
+              label={t("businessUi.profile.expectedRecurring")}
+              value={t("business.projects.perMonth", { amount: money(estimated.expectedRecurringRevenue.amount) })}
               href="/commitments"
-              hint="Scheduled income (expected)"
+              hint={t("businessUi.profile.scheduledIncome")}
             />
           </div>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <div className="space-y-4">
-              <Section title="Revenue by category" hint="Income tagged with this project, in this range">
-                <CategoryList rows={actual.revenueByCategory} tone="good" empty="No revenue in this range. Tag income with this project to see it here." />
+              <Section title={t("businessUi.profile.revenueByCategory")} hint={t("businessUi.profile.revenueByCategoryHint")}>
+                <CategoryList rows={actual.revenueByCategory} tone="good" empty={t("businessUi.profile.noRevenueByCategory")} />
               </Section>
-              <Section title="Revenue by month" hint="Each profit month and year, newest first">
+              <Section title={t("businessUi.profile.revenueByMonth")} hint={t("businessUi.profile.revenueByMonthHint")}>
                 {actual.revenueByMonth.length ? (
                   <ul className="divide-y divide-border">
                     {actual.revenueByMonth.map((m) => (
                       <li key={m.month} className="py-2">
                         <Link href={drillHref(m.drill)} className="flex items-baseline justify-between gap-3 rounded-lg px-2 py-1 hover:bg-accent/60">
-                          <span className="text-sm font-medium">{formatMonth(m.month)}</span>
+                          <span className="text-sm font-medium">{formatMonth(m.month, dateLocale)}</span>
                           <span className="shrink-0 text-sm text-money-in tabular-nums">{money(m.amount)}</span>
                         </Link>
                         <ul className="mt-0.5 space-y-0.5 px-2">
@@ -228,16 +247,16 @@ export function ProjectProfileView({
                     ))}
                   </ul>
                 ) : (
-                  <EmptyNote>No revenue in this range.</EmptyNote>
+                  <EmptyNote>{t("businessUi.profile.noRevenueInRange")}</EmptyNote>
                 )}
               </Section>
             </div>
             <div className="space-y-4">
-              <Section title="Owed to the project" hint="Open invoices tagged with it">
+              <Section title={t("businessUi.profile.owedToProject")} hint={t("businessUi.profile.owedToProjectHint")}>
                 <OpenBalance kind="receivables" actual={actual} />
               </Section>
-              <Section title="Expected recurring revenue" href="/commitments" linkLabel="Commitments">
-                <RecurringList summary={estimated.expectedRecurringRevenue} empty="No expected income is scheduled for this project." />
+              <Section title={t("businessUi.profile.expectedRecurringRevenue")} href="/commitments" linkLabel={t("business.revenue.commitments")}>
+                <RecurringList summary={estimated.expectedRecurringRevenue} empty={t("businessUi.profile.noExpectedIncome")} />
               </Section>
             </div>
           </div>
@@ -249,31 +268,31 @@ export function ProjectProfileView({
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             <StatCard
               icon={ArrowUpRight}
-              label="Cost"
+              label={t("business.projects.cost")}
               value={money(actual.cost.amount)}
               href={drillHref(actual.cost.drill)}
-              hint="Expenses less refunds received"
+              hint={t("businessUi.profile.costHint")}
             />
             <StatCard
               icon={Flame}
-              label="Spending a month"
+              label={t("businessUi.profile.spendingMonth")}
               value={money(actual.burn.monthlyBurn.amount)}
               href={drillHref(actual.burn.monthlyBurn.drill)}
-              hint={actual.burn.months.length ? "Recent complete months" : "Needs a complete month"}
+              hint={actual.burn.months.length ? t("businessUi.profile.recentMonths") : t("businessUi.profile.needsCompleteMonth")}
             />
             <StatCard
               icon={Repeat}
-              label="Recurring costs"
-              value={`${money(estimated.recurringMonthlyCost.amount)}/mo`}
+              label={t("businessUi.profile.recurringCosts")}
+              value={t("business.projects.perMonth", { amount: money(estimated.recurringMonthlyCost.amount) })}
               href="/commitments"
-              hint="Scheduled commitments (expected)"
+              hint={t("business.projects.scheduled")}
             />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Section title="Cost by category" hint="Expenses tagged with this project, in this range">
-              <CategoryList rows={actual.costByCategory} empty="No costs in this range. Tag expenses with this project to see them here." />
+            <Section title={t("businessUi.profile.costByCategory")} hint={t("businessUi.profile.costByCategoryHint")}>
+              <CategoryList rows={actual.costByCategory} empty={t("businessUi.profile.noCostsByCategory")} />
             </Section>
-            <Section title="By group">
+            <Section title={t("businessUi.profile.byGroup")}>
               {actual.costByGroup.length ? (
                 <ul className="divide-y divide-border">
                   {actual.costByGroup.map((g) => (
@@ -288,12 +307,12 @@ export function ProjectProfileView({
                   ))}
                 </ul>
               ) : (
-                <EmptyNote>No costs in this range.</EmptyNote>
+                <EmptyNote>{t("businessUi.profile.noCostsInRange")}</EmptyNote>
               )}
             </Section>
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
-            <Section title="Top vendors" hint="Who the project paid most">
+            <Section title={t("businessUi.profile.topVendors")} hint={t("businessUi.profile.topVendorsHint")}>
               {actual.topVendors.length ? (
                 <ul className="divide-y divide-border">
                   {actual.topVendors.map((v) => (
@@ -301,7 +320,7 @@ export function ProjectProfileView({
                       <Link href={drillHref(v.drill)} className="flex items-center justify-between gap-3 py-1.5 hover:opacity-80">
                         <span className="min-w-0">
                           <span className="block truncate text-sm">{v.name}</span>
-                          <span className="text-xs text-muted-foreground">{v.count} payments</span>
+                          <span className="text-xs text-muted-foreground">{t("business.revenue.payments", { count: v.count })}</span>
                         </span>
                         <span className="shrink-0 text-sm tabular-nums">{money(v.amount)}</span>
                       </Link>
@@ -309,14 +328,14 @@ export function ProjectProfileView({
                   ))}
                 </ul>
               ) : (
-                <EmptyNote>No payments in this range.</EmptyNote>
+                <EmptyNote>{t("businessUi.profile.noPaymentsInRange")}</EmptyNote>
               )}
             </Section>
-            <Section title="The project owes" hint="Open bills tagged with it">
+            <Section title={t("businessUi.profile.projectOwes")} hint={t("businessUi.profile.openBillsHint")}>
               <OpenBalance kind="payables" actual={actual} />
             </Section>
-            <Section title="Recurring costs" href="/commitments" linkLabel="Commitments">
-              <RecurringList summary={estimated.recurringMonthlyCost} empty="No recurring commitments are tagged with this project." />
+            <Section title={t("businessUi.profile.recurringCosts")} href="/commitments" linkLabel={t("business.revenue.commitments")}>
+              <RecurringList summary={estimated.recurringMonthlyCost} empty={t("businessUi.profile.noRecurringCommitments")} />
             </Section>
           </div>
         </>
@@ -326,33 +345,42 @@ export function ProjectProfileView({
 
       {tab === "overview" && (
         <>
-          <Band kind="actual" title="What happened" hint="Posted transactions tagged with this project; refunds net against revenue and cost">
+          <Band kind="actual" title={t("businessUi.profile.whatHappened")} hint={t("businessUi.profile.whatHappenedHint")}>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <StatCard icon={ArrowDownLeft} label="Revenue" value={money(actual.revenue.amount)} tone="good" href={tabHref("revenue")} hint="By category →" />
-              <StatCard icon={ArrowUpRight} label="Cost" value={money(actual.cost.amount)} href={tabHref("cost")} hint="By category →" />
+              <StatCard
+                icon={ArrowDownLeft}
+                label={t("business.projects.revenue")}
+                value={money(actual.revenue.amount)}
+                tone="good"
+                href={tabHref("revenue")}
+                hint={t("businessUi.profile.byCategoryArrow")}
+              />
+              <StatCard icon={ArrowUpRight} label={t("business.projects.cost")} value={money(actual.cost.amount)} href={tabHref("cost")} hint={t("businessUi.profile.byCategoryArrow")} />
               <StatCard
                 icon={TrendingUp}
-                label="Net contribution"
+                label={t("business.projects.netContribution")}
                 value={money(net, undefined, { signed: true })}
                 tone={net < 0 ? "danger" : "good"}
                 href={drillHref(actual.netContribution.drill)}
-                hint={actual.margin === null ? "No revenue yet" : `${percentText(actual.margin)} margin`}
+                hint={actual.margin === null ? t("businessUi.profile.noRevenueYet") : t("businessUi.profile.marginHint", { percent: percentText(actual.margin) })}
               />
               <StatCard
                 icon={PiggyBank}
-                label="Capital invested"
+                label={t("businessUi.profile.capitalInvested")}
                 value={money(actual.capitalInvested.amount)}
                 href={drillHref(actual.capitalInvested.drill)}
-                hint={actual.ownerDrawings.amount ? `${money(actual.ownerDrawings.amount)} drawn out` : "Owner equity in"}
+                hint={
+                  actual.ownerDrawings.amount
+                    ? t("businessUi.profile.drawnOut", { amount: money(actual.ownerDrawings.amount) })
+                    : t("businessUi.profile.ownerEquityIn")
+                }
               />
             </div>
 
             {!hasActivity ? (
-              <EmptyNote>
-                Nothing is tagged with this project yet. Choose it as the project on income and expenses, or set it as an employee's default project.
-              </EmptyNote>
+              <EmptyNote>{t("businessUi.profile.nothingTagged")}</EmptyNote>
             ) : (
-              <Section title="Revenue and cost by month" hint="Last 12 months, whatever the range above">
+              <Section title={t("businessUi.profile.revenueCostByMonth")} hint={t("businessUi.profile.revenueCostByMonthHint")}>
                 <BarsChart
                   data={actual.monthly.map((m) => ({
                     label: m.month,
@@ -360,53 +388,59 @@ export function ProjectProfileView({
                     cost: m.cost,
                   }))}
                   series={[
-                    { key: "revenue", label: "Revenue", color: SERIES.primary },
-                    { key: "cost", label: "Cost", color: SERIES.secondary },
+                    { key: "revenue", label: t("business.projects.revenue"), color: SERIES.primary },
+                    { key: "cost", label: t("business.projects.cost"), color: SERIES.secondary },
                   ]}
                   format={(v) => money(v)}
                   axisFormat={compact}
-                  tickFormat={(label) => formatMonth(label, "en-GB", true).split(" ")[0] ?? label}
-                  labelFormat={(label) => formatMonth(label)}
+                  tickFormat={(label) => formatMonth(label, monthLocale, true).split(" ")[0] ?? label}
+                  labelFormat={(label) => formatMonth(label, dateLocale)}
                 />
               </Section>
             )}
 
             <div className="grid gap-4 lg:grid-cols-3">
               <Section
-                title="Burn"
+                title={t("businessUi.profile.burn")}
                 hint={
-                  actual.burn.months.length ? `Average of ${actual.burn.months.map((m) => formatMonth(m, "en-GB", true)).join(", ")}` : "Needs a complete month"
+                  actual.burn.months.length
+                    ? t("businessUi.profile.averageOf", { months: actual.burn.months.map((m) => formatMonth(m, monthLocale, true)).join(", ") })
+                    : t("businessUi.profile.needsCompleteMonth")
                 }
               >
                 <div className="grid grid-cols-2 gap-3">
                   <Link href={drillHref(actual.burn.monthlyBurn.drill)} className="rounded-lg px-1 hover:bg-accent/40">
-                    <p className="text-xs text-muted-foreground">Spending a month</p>
+                    <p className="text-xs text-muted-foreground">{t("businessUi.profile.spendingMonth")}</p>
                     <p className="text-lg font-semibold tabular-nums">{money(actual.burn.monthlyBurn.amount)}</p>
                   </Link>
                   <Link href={drillHref(actual.burn.netBurn.drill)} className="rounded-lg px-1 hover:bg-accent/40">
-                    <p className="text-xs text-muted-foreground">Net burn a month</p>
+                    <p className="text-xs text-muted-foreground">{t("businessUi.profile.netBurnMonth")}</p>
                     <p className={cn("text-lg font-semibold tabular-nums", actual.burn.netBurn.amount < 0 && "text-money-in")}>
-                      {actual.burn.netBurn.amount < 0 ? `${money(-actual.burn.netBurn.amount)} gained` : money(actual.burn.netBurn.amount)}
+                      {actual.burn.netBurn.amount < 0
+                        ? t("businessUi.profile.gained", { amount: money(-actual.burn.netBurn.amount) })
+                        : money(actual.burn.netBurn.amount)}
                     </p>
                   </Link>
                 </div>
               </Section>
-              <Section title="Budget" hint="Lifetime, whatever the range">
+              <Section title={t("businessUi.profile.budget")} hint={t("businessUi.profile.budgetHint")}>
                 {actual.budget ? (
                   <div className="space-y-2">
                     <div className="flex items-baseline justify-between gap-2">
                       <Link href={drillHref(actual.budget.spent.drill)} className="text-lg font-semibold tabular-nums hover:underline underline-offset-4">
                         {money(actual.budget.spent.amount)}
                       </Link>
-                      <span className="text-xs text-muted-foreground">of {money(actual.budget.amount)}</span>
+                      <span className="text-xs text-muted-foreground">{t("businessUi.profile.ofAmount", { amount: money(actual.budget.amount) })}</span>
                     </div>
                     <ProgressBar
                       value={actual.budget.utilization ?? 0}
                       tone={(actual.budget.utilization ?? 0) > 100 ? "danger" : (actual.budget.utilization ?? 0) > 80 ? "warn" : "good"}
                     />
                     <p className="text-xs text-muted-foreground">
-                      {percentText(actual.budget.utilization)} used ·{" "}
-                      {(actual.budget.remaining ?? 0) >= 0 ? `${money(actual.budget.remaining)} left` : `${money(-(actual.budget.remaining ?? 0))} over`}
+                      {t("businessUi.profile.usedPercent", { percent: percentText(actual.budget.utilization) })} ·{" "}
+                      {(actual.budget.remaining ?? 0) >= 0
+                        ? t("businessUi.profile.leftAmount", { amount: money(actual.budget.remaining) })
+                        : t("businessUi.profile.overAmount", { amount: money(-(actual.budget.remaining ?? 0)) })}
                     </p>
                   </div>
                 ) : (
@@ -414,16 +448,16 @@ export function ProjectProfileView({
                     action={
                       canWrite && project ? (
                         <Button size="xs" variant="outline" onClick={() => setEditing(true)}>
-                          Set a budget
+                          {t("businessUi.profile.setBudget")}
                         </Button>
                       ) : undefined
                     }
                   >
-                    No budget set.
+                    {t("businessUi.profile.noBudget")}
                   </EmptyNote>
                 )}
               </Section>
-              <Section title="Open balances" hint="Invoices and bills tagged with the project">
+              <Section title={t("businessUi.profile.openBalances")} hint={t("businessUi.profile.openBalancesHint")}>
                 <div className="grid grid-cols-2 gap-3">
                   <OpenBalance kind="receivables" actual={actual} />
                   <OpenBalance kind="payables" actual={actual} />
@@ -432,27 +466,33 @@ export function ProjectProfileView({
             </div>
           </Band>
 
-          <Band kind="estimated" title="What to expect" hint="Built from the actuals above and scheduled commitments — not money that has moved">
-            <Section title="Runway">
+          <Band kind="estimated" title={t("businessUi.profile.whatToExpect")} hint={t("businessUi.profile.whatToExpectHint")}>
+            <Section title={t("businessUi.profile.runway")}>
               {estimated.runwayMonths !== null ? (
                 <div className="space-y-1">
                   <p className="flex items-center gap-2 text-2xl font-semibold tabular-nums">
-                    <Hourglass className="size-5 text-muted-foreground" /> {estimated.runwayMonths} months
+                    <Hourglass className="size-5 text-muted-foreground" />{" "}
+                    {t("businessUi.profile.runwayMonths", { months: new Intl.NumberFormat(uiLocale).format(estimated.runwayMonths) })}
                   </p>
                   <p className="text-xs text-muted-foreground">{estimated.runwayBasis}</p>
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">{estimated.runwayUnavailableReason ?? "Not enough information for an estimate."}</p>
+                <p className="text-sm text-muted-foreground">{estimated.runwayUnavailableReason ?? t("businessUi.profile.notEnoughInfo")}</p>
               )}
             </Section>
           </Band>
 
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-            <StatCard icon={Landmark} label="Lifetime revenue" value={money(actual.lifetime.revenue.amount)} href={drillHref(actual.lifetime.revenue.drill)} />
-            <StatCard icon={Flame} label="Lifetime cost" value={money(actual.lifetime.cost.amount)} href={drillHref(actual.lifetime.cost.drill)} />
+            <StatCard
+              icon={Landmark}
+              label={t("businessUi.profile.lifetimeRevenue")}
+              value={money(actual.lifetime.revenue.amount)}
+              href={drillHref(actual.lifetime.revenue.drill)}
+            />
+            <StatCard icon={Flame} label={t("businessUi.profile.lifetimeCost")} value={money(actual.lifetime.cost.amount)} href={drillHref(actual.lifetime.cost.drill)} />
             <StatCard
               icon={Repeat}
-              label="Lifetime net"
+              label={t("businessUi.profile.lifetimeNet")}
               value={money(actual.lifetime.netContribution, undefined, {
                 signed: true,
               })}

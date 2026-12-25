@@ -178,8 +178,8 @@ export function SubscriptionsView({
           </button>
         )}
         <div className="relative ms-auto w-full sm:w-60">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input size="sm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("planning.subscriptionsView.search")} aria-label={t("planning.subscriptionsView.searchLabel")} className="pl-7" />
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input size="sm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("planning.subscriptionsView.search")} aria-label={t("planning.subscriptionsView.searchLabel")} className="ps-7" />
         </div>
       </div>
 
@@ -200,7 +200,7 @@ export function SubscriptionsView({
             <span>{t("planning.subscriptionsView.subscription")}</span>
             <span>{t("planning.subscriptionsView.status")}</span>
             <span>{t("planning.subscriptionsView.nextPayment")}</span>
-            <span className="text-right">{t("planning.subscriptionsView.cost")}</span>
+            <span className="text-end">{t("planning.subscriptionsView.cost")}</span>
           </div>
           <ul className="divide-y divide-border">
             {list.items.map((subscription) => (
@@ -283,13 +283,13 @@ function Countdown({ days }: { days: number }) {
 function SubscriptionRow({ subscription: s, today, onPay }: { subscription: SubscriptionView; today: string; onPay?: () => void }) {
   const { money } = useApp();
   const { locale, t } = useLocale();
-  const dateLocale = locale === "en" ? "en-GB" : locale;
+  const dateLocale = locale === "en" ? undefined : locale;
   const intervalUnit = s.intervalUnit ?? "month";
   const billingLabel =
     s.billingCycle === "custom"
       ? t(`planning.subscriptionsView.${s.intervalCount === 1 ? "intervalOne" : "intervalMany"}.${intervalUnit}`, { count: s.intervalCount })
       : t(`planning.subscriptionsView.cycles.${s.billingCycle}`);
-  const statement = renewalStatement(s, money, t);
+  const statement = renewalStatement(s, money, t, dateLocale);
   const ended = s.derivedStatus === "cancellation_pending" || s.derivedStatus === "cancelled" || s.derivedStatus === "expired" || s.derivedStatus === "paused";
   const tone = statusTone(s.derivedStatus);
   const next = ended ? (
@@ -330,11 +330,13 @@ function SubscriptionRow({ subscription: s, today, onPay }: { subscription: Subs
           </div>
         </div>
 
-        <div className="text-right md:order-last">
+        <div className="text-end md:order-last">
           <div className="font-semibold tabular-nums">{money(s.amount, s.currency)}</div>
           <div className="text-xs text-muted-foreground">
             {billingLabel}
-            {s.currency !== s.baseCurrency && s.baseAmount !== null && <span className="block tabular-nums">≈ {money(s.baseAmount)}</span>}
+            {s.currency !== s.baseCurrency && s.baseAmount !== null && (
+              <span className="block tabular-nums">{t("subscriptionsUi.detail.converted", { amount: money(s.baseAmount) })}</span>
+            )}
           </div>
         </div>
 
@@ -408,7 +410,7 @@ function Breakdown({ groups }: { groups: Array<{ key: string; label: string; row
                 </span>
               </div>
               <ProgressBar value={(row.monthly / max) * 100} className="mt-1" />
-              <div className="mt-0.5 text-right text-[11px] text-muted-foreground tabular-nums">{t("planning.subscriptionsView.perYear", { amount: money(row.annual) })}</div>
+              <div className="mt-0.5 text-end text-[11px] text-muted-foreground tabular-nums">{t("planning.subscriptionsView.perYear", { amount: money(row.annual) })}</div>
             </li>
           ))}
         </ul>

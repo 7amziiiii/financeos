@@ -52,6 +52,7 @@ export function OverviewView({
   today: string;
 }) {
   const { money, locale, isBusiness, canWrite } = useApp();
+  const dateLocale = locale === "en" ? undefined : locale;
   const { t } = useLocale();
   const compact = (v: number) => formatMoney(v, workspace.baseCurrency, { locale, compact: true });
   const cash = overview?.cash.total ?? accounts.reduce((sum, a) => sum + Math.max(0, a.baseBalance ?? 0), 0);
@@ -73,7 +74,7 @@ export function OverviewView({
             {t(hour < 5 ? "shell.overview.goodNight" : hour < 12 ? "shell.overview.goodMorning" : hour < 17 ? "shell.overview.goodAfternoon" : "shell.overview.goodEvening")}, {firstName}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {formatDay(today, "long")} · {workspace.name}
+            {formatDay(today, "long", dateLocale)} · {workspace.name}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -207,7 +208,7 @@ export function OverviewView({
           ) : null}
           {overview?.forecast?.belowThreshold && (
             <Pill icon={AlertTriangle} href="/ai/forecasts" tone="danger">
-              {t("shell.overview.cashMayDip", { amount: compact(overview.forecast.lowest.balance), date: formatDay(overview.forecast.lowest.date, "short") })}
+              {t("shell.overview.cashMayDip", { amount: compact(overview.forecast.lowest.balance), date: formatDay(overview.forecast.lowest.date, "short", dateLocale) })}
             </Pill>
           )}
         </div>
@@ -224,8 +225,8 @@ export function OverviewView({
               ]}
               format={(v) => money(v)}
               axisFormat={compact}
-              tickFormat={(label) => formatMonth(label, "en-GB", true).split(" ")[0] ?? label}
-              labelFormat={(label) => formatMonth(label)}
+              tickFormat={(label) => formatMonth(label, dateLocale, true).split(" ")[0] ?? label}
+              labelFormat={(label) => formatMonth(label, dateLocale)}
               height={200}
             />
           ) : (
@@ -275,11 +276,11 @@ export function OverviewView({
               {overview.upcoming.map((item) => (
                 <li key={item.id}>
                   <Link href={item.href} className="flex items-center gap-3 py-2 hover:opacity-80">
-                    <span className="w-16 shrink-0 text-xs tabular-nums text-muted-foreground">{formatDay(item.date, "short")}</span>
+                    <span className="w-16 shrink-0 text-xs tabular-nums text-muted-foreground">{formatDay(item.date, "short", dateLocale)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{item.name}</span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {item.overdue ? t("shell.overview.notRecorded") : relativeDays(item.date, today)} · {item.autoPay ? t("shell.overview.autoPay") : t("shell.overview.manual")}
+                        {item.overdue ? t("shell.overview.notRecorded") : relativeDays(item.date, today, locale)} · {item.autoPay ? t("shell.overview.autoPay") : t("shell.overview.manual")}
                       </span>
                     </span>
                     <span
@@ -451,7 +452,7 @@ export function OverviewView({
                 const incoming = tx.type !== "transfer" && tx.direction === "in";
                 return (
                   <li key={tx.id} className="flex items-center gap-3 py-2">
-                    <span className="w-14 shrink-0 text-xs tabular-nums text-muted-foreground">{formatDay(tx.date, "short")}</span>
+                    <span className="w-14 shrink-0 text-xs tabular-nums text-muted-foreground">{formatDay(tx.date, "short", dateLocale)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm">
                         {tx.type === "transfer" ? `${tx.accountName} → ${tx.toAccountName}` : (tx.counterpartyName ?? tx.merchant ?? tx.description ?? tx.type)}
@@ -490,7 +491,7 @@ export function OverviewView({
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{item.name}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {item.lastSyncedAt ? t("shell.overview.synced", { timeAgo: timeAgo(item.lastSyncedAt) }) : t("shell.overview.notSynced")}
+                        {item.lastSyncedAt ? t("shell.overview.synced", { timeAgo: timeAgo(item.lastSyncedAt, locale) }) : t("shell.overview.notSynced")}
                       </span>
                     </span>
                     <StatusBadge status={item.status} />

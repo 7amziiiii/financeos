@@ -11,6 +11,7 @@ export async function generateMetadata() {
 }
 
 export default async function Page() {
+  const locale = await getRequestLocale();
   const [view, summary, users, payments] = await Promise.all([
     api<BillingConfigView>("/admin/billing"),
     api<AdminBillingSummary>("/admin/billing/summary"),
@@ -18,10 +19,7 @@ export default async function Page() {
     api<AdminBillingPayment[]>("/admin/billing/payments", { query: { limit: 50 } }),
   ]);
   return (
-    <AdminPage
-      title="Billing"
-      description="Plans, prices and AI credits for the hosted service, the payment providers, and the people paying. Off by default: a self-hosted install isn't billed."
-    >
+    <AdminPage title={translate(locale, "billingUi.page.adminTitle")} description={translate(locale, "billingUi.page.adminDescription")}>
       <AdminBillingSummaryCards summary={summary} />
       <AdminBillingSettings view={view} />
       <AdminBillingPeople users={users} payments={payments} enabled={view.enabled} />

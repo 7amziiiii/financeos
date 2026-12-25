@@ -199,8 +199,8 @@ export function CodeBlock({ code, language, className }: { code: string; languag
   const { t } = useLocale();
   return (
     <div className={cn("relative overflow-hidden rounded-lg border border-border bg-muted/40", className)}>
-      {language && <span className="absolute top-1.5 left-2.5 text-[10px] uppercase tracking-wide text-muted-foreground">{language}</span>}
-      <CopyButton value={code} label={t("integrations.shared.copyCode")} className="absolute top-1 right-1" />
+      {language && <span className="absolute top-1.5 start-2.5 text-[10px] uppercase tracking-wide text-muted-foreground">{language}</span>}
+      <CopyButton value={code} label={t("integrations.shared.copyCode")} className="absolute top-1 end-1" />
       <pre dir="ltr" className={cn("overflow-x-auto p-3 pe-9 font-mono text-xs leading-relaxed", language && "pt-6")}>
         <code>{code}</code>
       </pre>

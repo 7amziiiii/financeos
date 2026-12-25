@@ -15,11 +15,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function SubscriptionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const locale = await getRequestLocale();
   if (!UUID.test(id)) notFound();
   const subscription = await apiOrNull<SubscriptionDetail>(`/subscriptions/${id}`);
   if (!subscription) notFound();
   return (
-    <PageShell title={subscription.name} crumbs={[{ label: "Subscriptions", href: "/subscriptions" }]} backHref="/subscriptions" width="wide">
+    <PageShell title={subscription.name} crumbs={[{ label: translate(locale, "planning.pages.subscriptions"), href: "/subscriptions" }]} backHref="/subscriptions" width="wide">
       <SubscriptionDetailView subscription={subscription} />
     </PageShell>
   );

@@ -1,24 +1,24 @@
 import { type Day, type PeriodPreset, presetRange } from "@financeos/core";
 
-export const PERIODS: Array<{ value: PeriodPreset; label: string }> = [
-  { value: "this_month", label: "This month" },
-  { value: "last_month", label: "Last month" },
-  { value: "last_30_days", label: "Last 30 days" },
-  { value: "last_90_days", label: "Last 90 days" },
-  { value: "this_quarter", label: "This quarter" },
-  { value: "this_year", label: "This year" },
-  { value: "last_12_months", label: "Last 12 months" },
-  { value: "all_time", label: "All time" },
+export const PERIODS: Array<{ value: PeriodPreset }> = [
+  { value: "this_month" },
+  { value: "last_month" },
+  { value: "last_30_days" },
+  { value: "last_90_days" },
+  { value: "this_quarter" },
+  { value: "this_year" },
+  { value: "last_12_months" },
+  { value: "all_time" },
 ];
 
 export type TypeTab = "all" | "expense" | "income" | "transfer" | "other";
 
-export const TYPE_TABS: Array<{ value: TypeTab; label: string; types?: string[] }> = [
-  { value: "all", label: "All" },
-  { value: "expense", label: "Expenses", types: ["expense", "refund"] },
-  { value: "income", label: "Income", types: ["income"] },
-  { value: "transfer", label: "Transfers", types: ["transfer"] },
-  { value: "other", label: "Other", types: ["adjustment", "investment", "asset_purchase", "debt_payment", "loan", "equity"] },
+export const TYPE_TABS: Array<{ value: TypeTab; types?: string[] }> = [
+  { value: "all" },
+  { value: "expense", types: ["expense", "refund"] },
+  { value: "income", types: ["income"] },
+  { value: "transfer", types: ["transfer"] },
+  { value: "other", types: ["adjustment", "investment", "asset_purchase", "debt_payment", "loan", "equity"] },
 ];
 
 export type TransactionFilters = {

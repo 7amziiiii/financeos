@@ -22,6 +22,7 @@ export default async function BudgetPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const locale = await getRequestLocale();
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const query = fromSearchParams(await searchParams);
@@ -29,7 +30,7 @@ export default async function BudgetPage({
   const budget = await apiOrNull<BudgetDetail>(`/budgets/${id}`, { query: { date: isDay(query.date) ? query.date : undefined, periods } });
   if (!budget) notFound();
   return (
-    <PageShell title={budget.name} crumbs={[{ label: "Budgets", href: "/budgets" }]} backHref="/budgets" width="wide">
+    <PageShell title={budget.name} crumbs={[{ label: translate(locale, "planning.pages.budgets"), href: "/budgets" }]} backHref="/budgets" width="wide">
       <BudgetDetailView budget={budget} periods={periods} />
     </PageShell>
   );

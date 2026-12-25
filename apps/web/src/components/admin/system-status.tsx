@@ -30,7 +30,7 @@ function Row({ label, ok, children }: { label: string; ok?: boolean; children: R
           (ok ? <CheckCircle2 className="size-3.5 text-emerald-600" aria-hidden /> : <CircleAlert className="size-3.5 text-amber-600" aria-hidden />)}
         {label}
       </dt>
-      <dd className="min-w-0 text-right text-sm">{children}</dd>
+      <dd className="min-w-0 text-end text-sm">{children}</dd>
     </div>
   );
 }

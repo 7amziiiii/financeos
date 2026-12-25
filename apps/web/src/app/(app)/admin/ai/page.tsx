@@ -11,15 +11,13 @@ export async function generateMetadata() {
 }
 
 export default async function Page() {
+  const locale = await getRequestLocale();
   const [config, usage] = await Promise.all([
     api<AiConfigView>("/admin/ai-config"),
     api<Parameters<typeof AdminAiView>[0]["data"]>("/admin/ai-usage", { query: { days: 30 } }),
   ]);
   return (
-    <AdminPage
-      title="AI"
-      description="The AI provider for the whole installation — DeepSeek, OpenAI, Gemini, Claude, a local model — and what every call costs."
-    >
+    <AdminPage title={translate(locale, "adminUi.pages.aiTitle")} description={translate(locale, "adminUi.pages.aiDescription")}>
       <AiProviderSettings view={config} />
       <AdminAiView data={usage} />
     </AdminPage>

@@ -129,14 +129,14 @@ export function RecordsTab({ connectionId, initialStatus }: { connectionId: stri
           </SelectContent>
         </Select>
         <div className="relative ms-auto w-full sm:w-60">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute top-1/2 start-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             size="sm"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("integrations.detailTabs.merchantReferenceExternalId")}
             aria-label={t("integrations.detailTabs.searchRecords")}
-            className="pl-7"
+            className="ps-7"
           />
         </div>
       </div>

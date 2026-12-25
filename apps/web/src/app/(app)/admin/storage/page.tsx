@@ -10,12 +10,10 @@ export async function generateMetadata() {
 }
 
 export default async function Page() {
+  const locale = await getRequestLocale();
   const view = await api<StorageConfigView>("/admin/storage");
   return (
-    <AdminPage
-      title="Storage"
-      description="Where receipts, screenshots, statements and attachments are kept for the whole installation: this server's disk, Cloudflare R2 or any S3-compatible bucket."
-    >
+    <AdminPage title={translate(locale, "adminUi.pages.storageTitle")} description={translate(locale, "adminUi.pages.storageDescription")}>
       <StorageSettings view={view} />
     </AdminPage>
   );

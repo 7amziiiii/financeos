@@ -1,5 +1,7 @@
 "use client";
 
+import { clientLocale } from "../client-locale";
+import { translate } from "../i18n";
 import { ApiError, type ApiErrorBody, buildQuery, type Query } from "./shared";
 import { PLAN_LIMIT_EVENT, type PlanLimitDetails, type PlanLimitEventDetail } from "./types/billing";
 
@@ -43,5 +45,5 @@ export async function clientApi<T>(path: string, options: Options = {}): Promise
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;
-  return "Something went wrong. Try again.";
+  return translate(clientLocale(), "shell.errors.generic");
 }

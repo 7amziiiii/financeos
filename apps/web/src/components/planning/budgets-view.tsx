@@ -17,8 +17,6 @@ import type { MessageKey } from "@/lib/i18n";
 import { BudgetFormDialog } from "./budget-form";
 import { toneForBudget, useQueryNav } from "./shared";
 
-export const BUDGET_STATUS_LABEL: Record<string, string> = { on_track: "On track", warning: "Warning", over: "Over budget", under: "Under" };
-
 export function AddBudgetButton() {
   const { t } = useLocale();
   const { canWrite } = useApp();
@@ -45,8 +43,9 @@ export function AddBudgetButton() {
 
 /** "Spent ৳8,500 of ৳10,000 · ৳1,500 left" and the pace line under it. */
 export function BudgetFigures({ metrics, range, compact }: { metrics: BudgetMetrics; range: { from: string; to: string }; compact?: boolean }) {
-  const { money } = useApp();
+  const { money, locale } = useApp();
   const { t } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const over = metrics.remaining < 0;
   return (
     <div className="space-y-1.5">
@@ -63,26 +62,27 @@ export function BudgetFigures({ metrics, range, compact }: { metrics: BudgetMetr
       {!compact && (
         <p className="text-xs text-muted-foreground">
           {metrics.projected !== null
-            ? `${t("planning.budget.onPaceFor", { amount: money(metrics.projected), date: formatDay(range.to, "short") })}${metrics.projected > metrics.budget ? ` — ${t("planning.budget.overBudget")}` : ""} · ${metrics.daysLeft} ${t(metrics.daysLeft === 1 ? "planning.budget.day" : "planning.budget.days")} ${t("planning.budget.left")}`
+            ? `${t("planning.budget.onPaceFor", { amount: money(metrics.projected), date: formatDay(range.to, "short", dateLocale) })}${metrics.projected > metrics.budget ? ` — ${t("planning.budget.overBudget")}` : ""} · ${metrics.daysLeft} ${t(metrics.daysLeft === 1 ? "planning.budget.day" : "planning.budget.days")} ${t("planning.budget.left")}`
             : range.to === "2999-12-31"
-              ? t("planning.budget.since", { date: formatDay(range.from) })
-              : `${formatDay(range.from, "short")} – ${formatDay(range.to, "short")}`}
+              ? t("planning.budget.since", { date: formatDay(range.from, "medium", dateLocale) })
+              : `${formatDay(range.from, "short", dateLocale)} – ${formatDay(range.to, "short", dateLocale)}`}
         </p>
       )}
     </div>
   );
 }
 
-export function scopeLabel(budget: BudgetView, t?: (key: MessageKey) => string) {
-  if (budget.scope === "workspace") return t?.("planning.budget.allSpending") ?? "All spending";
-  if (budget.scope === "project") return budget.projectName ?? t?.("planning.budget.project") ?? "Project";
-  if (budget.scope === "category_project") return `${budget.categoryName ?? t?.("planning.budget.category") ?? "Category"} · ${budget.projectName ?? t?.("planning.budget.project") ?? "Project"}`;
-  return budget.categoryName ?? t?.("planning.budget.category") ?? "Category";
+export function scopeLabel(budget: BudgetView, t: (key: MessageKey) => string) {
+  if (budget.scope === "workspace") return t("planning.budget.allSpending");
+  if (budget.scope === "project") return budget.projectName ?? t("planning.budget.project");
+  if (budget.scope === "category_project") return `${budget.categoryName ?? t("planning.budget.category")} · ${budget.projectName ?? t("planning.budget.project")}`;
+  return budget.categoryName ?? t("planning.budget.category");
 }
 
 export function BudgetsView({ list, today }: { list: BudgetList; today: string }) {
   const { money, canWrite, locale } = useApp();
   const { t } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const { update, pending } = useQueryNav();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
@@ -94,7 +94,11 @@ export function BudgetsView({ list, today }: { list: BudgetList; today: string }
   const headline = overall ? [overall] : measured.filter((b) => b.scope === "category" && b.period === firstCategory?.period);
   const budgeted = headline.reduce((sum, b) => sum + b.metrics.budget, 0);
   const spent = headline.reduce((sum, b) => sum + b.metrics.actual, 0);
-  const headlineHint = overall ? overall.name : `${headline.length} category budget${headline.length === 1 ? "" : "s"}`;
+  const headlineHint = overall
+    ? overall.name
+    : headline.length === 1
+      ? t("planningUi.budgetsScreen.categoryBudgetOne")
+      : t("planningUi.budgetsScreen.categoryBudgetMany", { count: headline.length });
   const month = list.date.slice(0, 7);
   const shift = (months: number) => {
     const next = addMonths(`${month}-01`, months);
@@ -127,18 +131,18 @@ export function BudgetsView({ list, today }: { list: BudgetList; today: string }
     <div className={cn("space-y-4 transition-opacity", pending && "opacity-70")}>
       <div className="flex flex-wrap items-center gap-1">
         <Button size="icon-sm" variant="outline" aria-label={t("planning.budget.previousMonth")} onClick={() => shift(-1)}>
-          <ChevronLeft className="size-4" />
+          <ChevronLeft className="size-4 rtl:rotate-180" />
         </Button>
-        <span className="min-w-32 text-center text-sm font-medium">{formatMonth(month)}</span>
+        <span className="min-w-32 text-center text-sm font-medium">{formatMonth(month, dateLocale)}</span>
         <Button size="icon-sm" variant="outline" aria-label={t("planning.budget.nextMonth")} onClick={() => shift(1)}>
-          <ChevronRight className="size-4" />
+          <ChevronRight className="size-4 rtl:rotate-180" />
         </Button>
         {month !== today.slice(0, 7) && (
           <Button size="xs" variant="ghost" onClick={() => update({ date: null })}>
             {t("planning.budget.thisMonth")}
           </Button>
         )}
-        <span className="ms-2 text-xs text-muted-foreground">{t("planning.budget.eachMeasured", { date: formatDay(list.date) })}</span>
+        <span className="ms-2 text-xs text-muted-foreground">{t("planning.budget.eachMeasured", { date: formatDay(list.date, "medium", dateLocale) })}</span>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -171,7 +175,7 @@ export function BudgetsView({ list, today }: { list: BudgetList; today: string }
       </div>
 
       {chart.length > 1 && (
-        <Section title={t("planning.budget.budgetVsActual")} hint={t("planning.budget.periodContaining", { date: formatDay(list.date) })}>
+        <Section title={t("planning.budget.budgetVsActual")} hint={t("planning.budget.periodContaining", { date: formatDay(list.date, "medium", dateLocale) })}>
           <BarsChart
             data={chart}
             series={[

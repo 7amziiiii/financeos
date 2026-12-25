@@ -19,4 +19,12 @@ export const shell = {
   },
   help: { title: "Help & support", description: "Get help using FinanceOS.", teamDescription: "Write to the team. Your message arrives with your account, so you don’t need to explain who you are.", copilot: "Ask the copilot", terms: "Terms", privacy: "Privacy", close: "Close", contact: "Contact support", documentation: "Documentation" },
   skeleton: { loading: "Loading" },
+  files: {
+    picture: "{name}: choose a picture (JPG, PNG, WebP or HEIC)",
+    type: "{name}: only images (JPG, PNG, WebP, HEIC) and PDFs can be attached",
+    size: "{name} is larger than 12 MB",
+    empty: "{name} is empty",
+  },
+  errors: { generic: "Something went wrong. Try again." },
+  loading: "Loading",
 } as const;

@@ -9,10 +9,11 @@ export async function generateMetadata() {
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const locale = await getRequestLocale();
   const { status } = await searchParams;
   const data = await api<Parameters<typeof AdminJobsView>[0]["data"]>("/admin/jobs", { query: { status } });
   return (
-    <AdminPage title="Jobs & schedules" description="Background work: syncs, AI extraction, reminders, reports.">
+    <AdminPage title={translate(locale, "adminUi.pages.jobsTitle")} description={translate(locale, "adminUi.pages.jobsDescription")}>
       <AdminJobsView data={data} />
     </AdminPage>
   );

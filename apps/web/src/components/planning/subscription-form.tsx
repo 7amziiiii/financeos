@@ -1,6 +1,6 @@
 "use client";
 
-import { addDays, addMonths, addYears, COMMON_CURRENCIES, INTERVAL_UNITS, type IntervalUnit, minorToInput, parseMoneyInput, today } from "@financeos/core";
+import { addDays, addMonths, addYears, COMMON_CURRENCIES, formatDay, INTERVAL_UNITS, type IntervalUnit, minorToInput, parseMoneyInput, today } from "@financeos/core";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { useApp } from "@/components/app/app-context";
@@ -12,17 +12,13 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { BillingCycle, SubscriptionDetail, SubscriptionView } from "@/lib/api/types/planning";
+import { useLocale } from "@/lib/locale-context";
+import type { MessageKey } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache, useApi } from "@/lib/use-api";
 import { accountOptions, categoryOptions, Field, FormError, fromOption, NONE, OptionSelect, projectOptions, ReminderOffsetsField, useCatalog } from "./shared";
 
-export const BILLING_LABELS: Record<BillingCycle, string> = {
-  monthly: "Monthly",
-  quarterly: "Quarterly",
-  half_yearly: "Every 6 months",
-  yearly: "Yearly",
-  custom: "Custom interval",
-};
+const BILLING_CYCLES: BillingCycle[] = ["monthly", "quarterly", "half_yearly", "yearly", "custom"];
 
 /** One cycle after `day`, for the next-renewal default. */
 export function nextCycle(day: string, cycle: BillingCycle, count = 1, unit: IntervalUnit = "month"): string {
@@ -51,6 +47,8 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
   const id = useId();
   const router = useRouter();
   const { workspace, isBusiness } = useApp();
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const { accounts, categories, projects } = useCatalog({ projects: isBusiness });
   const editing = Boolean(subscription);
 
@@ -145,18 +143,18 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
     event.preventDefault();
     setError(null);
     const amountMinor = parseMoneyInput(amount, currency);
-    if (!amountMinor) return setError("Enter the renewal amount, e.g. 20 or 1,850");
-    if (!provider.trim()) return setError("Who is the subscription with?");
-    if (!attachments.length && !savedFileLoading) return setError("Attach the invoice or receipt. If a file is still uploading, wait for it to finish.");
-    if (!nextRenewalDate && !editing) return setError("When does it renew next?");
+    if (!amountMinor) return setError(t("subscriptionsUi.form.errors.amount"));
+    if (!provider.trim()) return setError(t("subscriptionsUi.form.errors.provider"));
+    if (!attachments.length && !savedFileLoading) return setError(t("subscriptionsUi.form.errors.attachment"));
+    if (!nextRenewalDate && !editing) return setError(t("subscriptionsUi.form.errors.renewal"));
     const count = Number(intervalCount);
-    if (billingCycle === "custom" && (!Number.isInteger(count) || count < 1)) return setError("Enter how many days, weeks, months or years per cycle");
+    if (billingCycle === "custom" && (!Number.isInteger(count) || count < 1)) return setError(t("subscriptionsUi.form.errors.customCount"));
     let purchase: { accountId: string | null; date: string; amount?: number } | null = null;
     if (!editing && recordPurchase) {
       const date = purchaseDate || startDate;
       const paid = purchaseAmount ? parseMoneyInput(purchaseAmount, currency) : null;
-      if (purchaseAmount && !paid) return setError("Enter the purchase amount as a number");
-      if (!(purchaseAccountId ?? accountId)) return setError("Choose the account the purchase was paid from");
+      if (purchaseAmount && !paid) return setError(t("subscriptionsUi.form.errors.purchaseAmount"));
+      if (!(purchaseAccountId ?? accountId)) return setError(t("subscriptionsUi.form.errors.purchaseAccount"));
       purchase = { accountId: purchaseAccountId ?? accountId, date, ...(paid ? { amount: paid } : {}) };
     }
     const body = {
@@ -188,8 +186,8 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
       const saved = subscription
         ? await clientApi<SubscriptionDetail>(`/subscriptions/${subscription.id}`, { method: "PATCH", body })
         : await clientApi<SubscriptionDetail>("/subscriptions", { method: "POST", body });
-      toast.success(subscription ? "Subscription updated" : `${saved.name} added`, {
-        description: saved.nextRenewalDate ? `Next renewal ${saved.nextRenewalDate}` : undefined,
+      toast.success(subscription ? t("subscriptionsUi.form.updated") : t("subscriptionsUi.form.added", { name: saved.name }), {
+        description: saved.nextRenewalDate ? t("subscriptionsUi.form.renewalToast", { date: formatDay(saved.nextRenewalDate, "medium", dateLocale) }) : undefined,
       });
       invalidateApiCache("/subscriptions");
       invalidateApiCache("/commitments");
@@ -211,12 +209,14 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
     </Field>
   );
 
+  const f = (key: string) => t(`subscriptionsUi.form.${key}` as MessageKey);
+
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogPopup className="w-full max-w-lg">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{subscription ? `Edit ${subscription.name}` : "Add subscription"}</DialogTitle>
+            <DialogTitle>{subscription ? t("subscriptionsUi.form.editTitle", { name: subscription.name }) : f("addTitle")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-4">
             {!editing && (
@@ -229,24 +229,24 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Provider" htmlFor={`${id}-provider`}>
-                <Input id={`${id}-provider`} required value={provider} onChange={(e) => setProvider(e.target.value)} placeholder="Netflix, Anthropic…" />
+              <Field label={f("provider")} htmlFor={`${id}-provider`}>
+                <Input id={`${id}-provider`} required value={provider} onChange={(e) => setProvider(e.target.value)} placeholder={f("providerPlaceholder")} />
               </Field>
-              <Field label="Plan" htmlFor={`${id}-plan`}>
-                <Input id={`${id}-plan`} value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="Premium, Pro…" />
+              <Field label={f("plan")} htmlFor={`${id}-plan`}>
+                <Input id={`${id}-plan`} value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder={f("planPlaceholder")} />
               </Field>
             </div>
-            <Field label="Display name" htmlFor={`${id}-name`} hint="Leave empty to use provider and plan.">
+            <Field label={f("displayName")} htmlFor={`${id}-name`} hint={f("displayNameHint")}>
               <Input
                 id={`${id}-name`}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={`${provider}${planName ? ` ${planName}` : ""}` || "Optional"}
+                placeholder={`${provider}${planName ? ` ${planName}` : ""}` || f("optional")}
               />
             </Field>
 
             <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
-              <Field label="Renewal amount" htmlFor={`${id}-amount`}>
+              <Field label={f("amount")} htmlFor={`${id}-amount`}>
                 <Input
                   id={`${id}-amount`}
                   inputMode="decimal"
@@ -257,38 +257,38 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
                   className="tabular-nums"
                 />
               </Field>
-              <Field label="Currency" htmlFor={`${id}-currency`}>
+              <Field label={f("currency")} htmlFor={`${id}-currency`}>
                 <OptionSelect
                   id={`${id}-currency`}
                   value={currency}
                   onChange={setCurrency}
                   options={[...new Set([currency, ...COMMON_CURRENCIES])].map((code) => ({ value: code, label: code }))}
-                  placeholder="Currency"
+                  placeholder={f("currency")}
                 />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Billing cycle" htmlFor={`${id}-cycle`}>
+              <Field label={f("cycle")} htmlFor={`${id}-cycle`}>
                 <OptionSelect
                   id={`${id}-cycle`}
                   value={billingCycle}
                   onChange={(v) => setBillingCycle(v as BillingCycle)}
-                  options={(Object.keys(BILLING_LABELS) as BillingCycle[]).map((cycle) => ({ value: cycle, label: BILLING_LABELS[cycle] }))}
-                  placeholder="Cycle"
+                  options={BILLING_CYCLES.map((cycle) => ({ value: cycle, label: f(`billing.${cycle}`) }))}
+                  placeholder={f("cycle")}
                 />
               </Field>
               {billingCycle === "custom" ? (
                 <div className="grid grid-cols-[4rem_minmax(0,1fr)] gap-2">
-                  <Field label="Every" htmlFor={`${id}-count`}>
+                  <Field label={f("every")} htmlFor={`${id}-count`}>
                     <Input id={`${id}-count`} inputMode="numeric" value={intervalCount} onChange={(e) => setIntervalCount(e.target.value.replace(/\D/g, ""))} />
                   </Field>
-                  <Field label="Unit" htmlFor={`${id}-unit`}>
+                  <Field label={f("unitLabel")} htmlFor={`${id}-unit`}>
                     <OptionSelect
                       id={`${id}-unit`}
                       value={intervalUnit}
                       onChange={(v) => setIntervalUnit(v as IntervalUnit)}
-                      options={INTERVAL_UNITS.map((unit) => ({ value: unit, label: `${unit}s` }))}
-                      placeholder="Unit"
+                      options={INTERVAL_UNITS.map((unit) => ({ value: unit, label: f(`unit.${unit}`) }))}
+                      placeholder={f("unitLabel")}
                     />
                   </Field>
                 </div>
@@ -298,10 +298,10 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              {date("Purchase date", purchaseDate, setPurchaseDate)}
-              {date("Start date", startDate, setStartDate, undefined, true)}
-              {date("Trial ends", trialEndsOn, setTrialEndsOn, "Only for free trials.")}
-              <Field label="Next renewal" htmlFor={`${id}-renewal`} hint="When the next charge is due.">
+              {date(f("purchaseDate"), purchaseDate, setPurchaseDate)}
+              {date(f("startDate"), startDate, setStartDate, undefined, true)}
+              {date(f("trialEnds"), trialEndsOn, setTrialEndsOn, f("trialHint"))}
+              <Field label={f("nextRenewal")} htmlFor={`${id}-renewal`} hint={f("nextRenewalHint")}>
                 <Input
                   id={`${id}-renewal`}
                   type="date"
@@ -313,47 +313,45 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
                   }}
                 />
               </Field>
-              {date("Expiry date", expiryDate, setExpiryDate, "When access ends if not renewed.")}
-              {date("Cancellation deadline", cancellationDeadline, setCancellationDeadline, "Last day to cancel without paying for the next period.")}
+              {date(f("expiryDate"), expiryDate, setExpiryDate, f("expiryHint"))}
+              {date(f("cancellationDeadline"), cancellationDeadline, setCancellationDeadline, f("cancellationHint"))}
             </div>
 
             <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
               <span>
-                Renews automatically
-                <span className="block text-xs text-muted-foreground">
-                  {autoRenew ? "Reminders say the renewal payment is expected." : "Reminders say a manual renewal is required before it lapses."}
-                </span>
+                {f("autoRenew")}
+                <span className="block text-xs text-muted-foreground">{autoRenew ? f("autoOn") : f("autoOff")}</span>
               </span>
               <Switch checked={autoRenew} onCheckedChange={setAutoRenew} />
             </label>
 
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Paid from" htmlFor={`${id}-account`}>
+              <Field label={f("paidFrom")} htmlFor={`${id}-account`}>
                 <OptionSelect
                   id={`${id}-account`}
                   value={accountId ?? NONE}
                   onChange={(v) => setAccountId(fromOption(v))}
-                  options={accountOptions(accounts)}
-                  placeholder="Account"
+                  options={accountOptions(accounts, t("subscriptionsUi.form.noAccount"))}
+                  placeholder={f("account")}
                 />
               </Field>
-              <Field label="Category" htmlFor={`${id}-category`}>
+              <Field label={f("category")} htmlFor={`${id}-category`}>
                 <OptionSelect
                   id={`${id}-category`}
                   value={categoryId ?? NONE}
                   onChange={(v) => setCategoryId(fromOption(v))}
-                  options={categoryOptions(categories, "expense")}
-                  placeholder="Category"
+                  options={categoryOptions(categories, "expense", t("subscriptionsUi.form.noCategory"))}
+                  placeholder={f("category")}
                 />
               </Field>
               {isBusiness && (
-                <Field label="Project" htmlFor={`${id}-project`}>
+                <Field label={f("project")} htmlFor={`${id}-project`}>
                   <OptionSelect
                     id={`${id}-project`}
                     value={projectId ?? NONE}
                     onChange={(v) => setProjectId(fromOption(v))}
-                    options={projectOptions(projects)}
-                    placeholder="Project"
+                    options={projectOptions(projects, t("subscriptionsUi.form.noProject"))}
+                    placeholder={f("project")}
                   />
                 </Field>
               )}
@@ -365,31 +363,35 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
               <div className="space-y-3 rounded-lg border border-border p-3">
                 <label className="flex items-center justify-between gap-3 text-sm">
                   <span>
-                    Also record the purchase as an expense
-                    <span className="block text-xs text-muted-foreground">
-                      Skip this if the payment is already in your transactions — link it from the renewal history instead.
-                    </span>
+                    {f("recordPurchase")}
+                    <span className="block text-xs text-muted-foreground">{f("recordPurchaseHint")}</span>
                   </span>
                   <Switch checked={recordPurchase} onCheckedChange={setRecordPurchase} />
                 </label>
                 {recordPurchase && (
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Paid from" htmlFor={`${id}-paccount`}>
+                    <Field label={f("paidFrom")} htmlFor={`${id}-paccount`}>
                       <OptionSelect
                         id={`${id}-paccount`}
                         value={purchaseAccountId ?? accountId ?? NONE}
                         onChange={(v) => setPurchaseAccountId(fromOption(v))}
-                        options={accountOptions(accounts, "Choose an account")}
-                        placeholder="Account"
+                        options={accountOptions(accounts, f("chooseAccount"))}
+                        placeholder={f("account")}
                       />
                     </Field>
-                    <Field label="Amount paid" htmlFor={`${id}-pamount`} hint={`On ${purchaseDate || startDate || "the purchase date"}.`}>
+                    <Field
+                      label={f("amountPaid")}
+                      htmlFor={`${id}-pamount`}
+                      hint={t("subscriptionsUi.form.amountPaidHint", {
+                        date: purchaseDate || startDate ? formatDay(purchaseDate || startDate, "medium", dateLocale) : f("purchaseDateFallback"),
+                      })}
+                    >
                       <Input
                         id={`${id}-pamount`}
                         inputMode="decimal"
                         value={purchaseAmount}
                         onChange={(e) => setPurchaseAmount(e.target.value)}
-                        placeholder={amount || "Same as renewal"}
+                        placeholder={amount || f("sameAsRenewal")}
                       />
                     </Field>
                   </div>
@@ -397,31 +399,31 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
               </div>
             )}
 
-            <Field label="Notes" htmlFor={`${id}-notes`}>
+            <Field label={f("notes")} htmlFor={`${id}-notes`}>
               <Textarea
                 id={`${id}-notes`}
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Account email, what it is used for…"
+                placeholder={f("notesPlaceholder")}
               />
             </Field>
             <AttachmentField
               value={attachments}
               onChange={changeAttachments}
               max={1}
-              label="Invoice or receipt (required)"
+              label={f("invoice")}
               disabled={savedFileLoading}
-              hint={recordPurchase ? "Also attached to the purchase expense recorded below." : "The purchase invoice or the latest receipt."}
+              hint={recordPurchase ? f("invoiceHintRecorded") : f("invoiceHint")}
             />
             <FormError message={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => close(false)}>
-              Cancel
+              {f("cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {subscription ? "Save" : "Add subscription"}
+              {subscription ? f("save") : f("add")}
             </Button>
           </DialogFooter>
         </form>

@@ -1,7 +1,11 @@
+"use client";
+
 import { ShieldAlert } from "lucide-react";
 import { AdminTable } from "@/components/admin/admin-page";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime } from "@/lib/format";
+import { formatNumber, type MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 
 export type PlatformAuditRow = {
   id: string;
@@ -15,21 +19,26 @@ export type PlatformAuditRow = {
   createdAt: string;
 };
 
-const LABELS: Record<string, string> = {
-  "user.banned": "Suspended a user",
-  "user.unbanned": "Lifted a suspension",
-  "user.role_changed": "Changed a role",
-  "user.impersonated": "Started impersonating",
-  "user.impersonation_stopped": "Stopped impersonating",
-  "user.sessions_revoked": "Signed a user out everywhere",
-  "user.session_revoked": "Signed out one session",
-  "user.removed": "Removed a user",
-  "user.password_set": "Set a user's password",
-  "user.updated": "Edited a user",
-  "user.created": "Created a user",
-  "account.deleted": "Deleted their account",
-  "workspace.deleted": "Deleted a workspace",
+const LABELS: Record<string, MessageKey> = {
+  "user.banned": "adminUi.platformAudit.actions.userBanned",
+  "user.unbanned": "adminUi.platformAudit.actions.userUnbanned",
+  "user.role_changed": "adminUi.platformAudit.actions.userRoleChanged",
+  "user.impersonated": "adminUi.platformAudit.actions.userImpersonated",
+  "user.impersonation_stopped": "adminUi.platformAudit.actions.userImpersonationStopped",
+  "user.sessions_revoked": "adminUi.platformAudit.actions.userSessionsRevoked",
+  "user.session_revoked": "adminUi.platformAudit.actions.userSessionRevoked",
+  "user.removed": "adminUi.platformAudit.actions.userRemoved",
+  "user.password_set": "adminUi.platformAudit.actions.userPasswordSet",
+  "user.updated": "adminUi.platformAudit.actions.userUpdated",
+  "user.created": "adminUi.platformAudit.actions.userCreated",
+  "account.deleted": "adminUi.platformAudit.actions.accountDeleted",
+  "workspace.deleted": "adminUi.platformAudit.actions.workspaceDeleted",
 };
+
+function labelFor(map: Record<string, MessageKey>, value: string, t: (key: MessageKey) => string): string {
+  const key = map[value];
+  return key ? t(key) : value;
+}
 
 const DANGER = new Set(["user.banned", "user.removed", "account.deleted", "workspace.deleted", "user.password_set"]);
 
@@ -41,26 +50,32 @@ function target(row: PlatformAuditRow) {
   return text(d.targetEmail) ?? row.targetId?.slice(0, 12) ?? "—";
 }
 
-function summary(row: PlatformAuditRow) {
+function summary(row: PlatformAuditRow, t: ReturnType<typeof useLocale>["t"], n: (value: number) => string) {
   const d = row.details;
   switch (row.action) {
     case "user.banned":
-      return [text(d.reason), d.expiresInSeconds ? `for ${Math.round(Number(d.expiresInSeconds) / 86_400)} days` : null].filter(Boolean).join(" · ") || null;
+      return (
+        [text(d.reason), d.expiresInSeconds ? t("adminUi.platformAudit.summary.forDays", { days: n(Math.round(Number(d.expiresInSeconds) / 86_400)) }) : null]
+          .filter(Boolean)
+          .join(" · ") || null
+      );
     case "user.role_changed":
     case "user.created":
-      return d.role ? `role: ${text(d.role)}` : null;
+      return d.role ? t("adminUi.platformAudit.summary.role", { role: text(d.role) ?? "" }) : null;
     case "user.updated":
-      return Array.isArray(d.fields) ? `fields: ${d.fields.join(", ")}` : null;
+      return Array.isArray(d.fields) ? t("adminUi.platformAudit.summary.fields", { fields: d.fields.join(", ") }) : null;
     case "workspace.deleted":
       return [
         text(d.reason)?.replace(/_/g, " "),
-        d.transactions !== undefined ? `${text(d.transactions)} transactions` : null,
-        d.files ? `${text(d.files)} files` : null,
+        d.transactions !== undefined ? t("adminUi.platformAudit.summary.transactions", { count: n(Number(d.transactions)) }) : null,
+        d.files ? t("adminUi.platformAudit.summary.files", { count: n(Number(d.files)) }) : null,
       ]
         .filter(Boolean)
         .join(" · ");
     case "account.deleted":
-      return Array.isArray(d.workspacesDeleted) ? `${d.workspacesDeleted.length} workspaces deleted` : null;
+      return Array.isArray(d.workspacesDeleted)
+        ? t("adminUi.platformAudit.summary.workspacesDeleted", { count: n(d.workspacesDeleted.length) })
+        : null;
     default:
       return null;
   }
@@ -68,55 +83,67 @@ function summary(row: PlatformAuditRow) {
 
 /** Admin actions on users and deletions of accounts and workspaces: the installation's own audit trail. */
 export function PlatformAuditSection({ items }: { items: PlatformAuditRow[] }) {
+  const { t, locale } = useLocale();
+  const n = (value: number) => formatNumber(value, locale);
+  const systemLabel = t("adminUi.platformAudit.system");
   return (
     <section className="space-y-2">
       <div>
-        <h2 className="text-sm font-semibold">Platform actions</h2>
-        <p className="text-xs text-muted-foreground">
-          Suspensions, role changes, impersonation, and account and workspace deletions. Kept after the people involved are gone.
-        </p>
+        <h2 className="text-sm font-semibold">{t("adminUi.platformAudit.title")}</h2>
+        <p className="text-xs text-muted-foreground">{t("adminUi.platformAudit.description")}</p>
       </div>
       <AdminTable
-        headers={["When", "Action", "By", "Target", "Details", "IP"]}
+        headers={[
+          t("adminUi.platformAudit.columns.when"),
+          t("adminUi.platformAudit.columns.action"),
+          t("adminUi.platformAudit.columns.by"),
+          t("adminUi.platformAudit.columns.target"),
+          t("adminUi.platformAudit.columns.details"),
+          t("adminUi.platformAudit.columns.ip"),
+        ]}
         empty={
           items.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
               <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                 <ShieldAlert className="size-4" />
               </span>
-              <p className="text-sm font-medium">No platform actions yet</p>
-              <p className="max-w-sm text-xs text-muted-foreground">
-                When an admin suspends someone, changes a role or signs in as a user, or when an account is deleted, it is recorded here.
-              </p>
+              <p className="text-sm font-medium">{t("adminUi.platformAudit.emptyTitle")}</p>
+              <p className="max-w-sm text-xs text-muted-foreground">{t("adminUi.platformAudit.emptyDescription")}</p>
             </div>
           ) : undefined
         }
       >
         {items.map((row) => (
           <tr key={row.id}>
-            <td className="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(row.createdAt)}</td>
+            <td className="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(row.createdAt, locale)}</td>
             <td className="text-xs">
               <span className="flex flex-col gap-0.5">
                 <span className="flex items-center gap-1.5">
-                  {LABELS[row.action] ?? row.action}
+                  {labelFor(LABELS, row.action, t)}
                   {DANGER.has(row.action) && (
                     <Badge variant="error" size="sm">
                       !
                     </Badge>
                   )}
                 </span>
-                <span className="font-mono text-[11px] text-muted-foreground">{row.action}</span>
+                <span dir="ltr" className="text-start font-mono text-[11px] text-muted-foreground">
+                  {row.action}
+                </span>
               </span>
             </td>
-            <td className="max-w-48 truncate text-xs">{row.actorEmail ?? row.actorId?.slice(0, 12) ?? "system"}</td>
+            <td dir="ltr" className="max-w-48 truncate text-start text-xs">
+              {row.actorEmail ?? row.actorId?.slice(0, 12) ?? systemLabel}
+            </td>
             <td className="max-w-48 truncate text-xs">
               <Badge variant="outline" className="me-1 capitalize">
                 {row.targetType}
               </Badge>
               {target(row)}
             </td>
-            <td className="max-w-64 truncate text-xs text-muted-foreground">{summary(row) ?? "—"}</td>
-            <td className="font-mono text-[11px] text-muted-foreground">{row.ip ?? "—"}</td>
+            <td className="max-w-64 truncate text-xs text-muted-foreground">{summary(row, t, n) ?? t("adminUi.common.dash")}</td>
+            <td dir="ltr" className="font-mono text-[11px] text-muted-foreground">
+              {row.ip ?? t("adminUi.common.dash")}
+            </td>
           </tr>
         ))}
       </AdminTable>

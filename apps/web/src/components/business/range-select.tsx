@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useTransition } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 import { RANGE_PRESETS } from "./presets";
 
 type RangeSelectProps = {
@@ -27,7 +28,13 @@ function LiveRangeSelect({ preset, fallback, range }: RangeSelectProps) {
   const pathname = usePathname();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
-  const label = RANGE_PRESETS.find((p) => p.value === preset)?.label ?? "Custom";
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
+  const labelOf = (value: string) => {
+    const preset = RANGE_PRESETS.find((p) => p.value === value);
+    return preset ? t(preset.labelKey) : t("businessUi.range.custom");
+  };
+  const label = labelOf(preset);
   const choose = (value: string) => {
     const next = new URLSearchParams(params.toString());
     next.delete("from");
@@ -49,13 +56,15 @@ function LiveRangeSelect({ preset, fallback, range }: RangeSelectProps) {
         <SelectContent>
           {RANGE_PRESETS.map((p) => (
             <SelectItem key={p.value} value={p.value}>
-              {p.label}
+              {t(p.labelKey)}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
       <span className="text-xs text-muted-foreground">
-        {range.from ? `${formatDay(range.from)} – ${formatDay(range.to)}` : `Everything up to ${formatDay(range.to)}`}
+        {range.from
+          ? t("businessUi.range.span", { from: formatDay(range.from, "medium", dateLocale), to: formatDay(range.to, "medium", dateLocale) })
+          : t("businessUi.range.everythingUpTo", { date: formatDay(range.to, "medium", dateLocale) })}
       </span>
     </div>
   );

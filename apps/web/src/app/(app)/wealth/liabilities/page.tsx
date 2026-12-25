@@ -29,7 +29,7 @@ export default async function LiabilitiesPage({ searchParams }: { searchParams: 
   ]);
   return (
     <PageShell
-      title={view === "payables" ? "Payables" : "Liabilities"}
+      title={translate(locale, view === "payables" ? "liabilitiesUi.nav.payables" : "liabilitiesUi.nav.title")}
       crumbs={[{ label: translate(locale, "routes.wealth"), href: "/wealth/net-worth" }]}
       actions={<AddLiabilityButton />}
       width="wide"

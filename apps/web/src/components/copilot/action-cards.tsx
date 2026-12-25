@@ -28,6 +28,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
 
@@ -63,6 +64,7 @@ export function ActionCards({
   onUpdate: (message: CopilotMessageView) => void;
 }) {
   const router = useRouter();
+  const { t } = useLocale();
   const actions = message.data.actions ?? [];
   const pending = actions.filter(open);
   const [busy, setBusy] = useState<string | null>(null);
@@ -78,8 +80,8 @@ export function ActionCards({
       if (kind === "apply") {
         const saved = outcome.actions.filter((a) => a.status === "applied");
         const failed = outcome.actions.filter((a) => a.status === "failed");
-        if (saved.length) toast.success(saved.length === 1 ? `Saved: ${saved[0]?.summary}` : `${saved.length} changes saved`);
-        if (failed.length) toast.error(failed[0]?.error ?? "Couldn't save that");
+        if (saved.length) toast.success(saved.length === 1 ? t("planningUi.copilotScreen.savedToast", { summary: saved[0]?.summary ?? "" }) : t("planningUi.copilotScreen.changesSaved", { count: saved.length }));
+        if (failed.length) toast.error(failed[0]?.error ?? t("planningUi.copilotScreen.couldntSave"));
         // Lists elsewhere in the app now have new records.
         invalidateApiCache();
         router.refresh();
@@ -108,10 +110,10 @@ export function ActionCards({
       {canWrite && pending.length > 1 && (
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => run("apply")} loading={busy === "apply"} disabled={Boolean(busy)}>
-            <Check aria-hidden /> Confirm all {pending.length}
+            <Check aria-hidden /> {t("planningUi.copilotScreen.confirmAll", { count: pending.length })}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => run("discard")} loading={busy === "discard"} disabled={Boolean(busy)}>
-            Discard all
+            {t("planningUi.copilotScreen.discardAll")}
           </Button>
         </div>
       )}
@@ -134,6 +136,7 @@ function ActionCard({
   onConfirm: () => void;
   onDiscard: () => void;
 }) {
+  const { t } = useLocale();
   const Icon = ICONS[action.kind] ?? Receipt;
   const needs = action.dependsOn.map((id) => all.find((a) => a.id === id)).filter((a): a is CopilotAction => Boolean(a && a.status !== "applied"));
   const [expanded, setExpanded] = useState(action.details.length <= 6);
@@ -182,7 +185,7 @@ function ActionCard({
               onClick={() => setExpanded(true)}
               className="col-span-2 justify-self-start text-muted-foreground underline-offset-2 hover:underline"
             >
-              {action.details.length - 4} more
+              {t("planningUi.copilotScreen.moreCount", { count: action.details.length - 4 })}
             </button>
           )}
         </dl>
@@ -198,7 +201,7 @@ function ActionCard({
         </ul>
       )}
       {open(action) && needs.length > 0 && (
-        <p className="mt-2 text-xs text-muted-foreground">Confirming also saves: {needs.map((a) => a.summary).join("; ")}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{t("planningUi.copilotScreen.confirmingSaves", { list: needs.map((a) => a.summary).join("; ") })}</p>
       )}
       {action.status === "failed" && action.error && <p className="mt-2 text-xs text-red-700 dark:text-red-400">{action.error}</p>}
 
@@ -206,20 +209,20 @@ function ActionCard({
         {open(action) && canWrite && (
           <>
             <Button size="xs" onClick={onConfirm} loading={busy === `apply:${action.id}`} disabled={Boolean(busy)}>
-              <Check aria-hidden /> {action.status === "failed" ? "Try again" : "Confirm"}
+              <Check aria-hidden /> {action.status === "failed" ? t("planningUi.copilotScreen.tryAgain") : t("planningUi.copilotScreen.confirm")}
             </Button>
             <Button size="xs" variant="ghost" onClick={onDiscard} loading={busy === `discard:${action.id}`} disabled={Boolean(busy)}>
-              <X aria-hidden /> Discard
+              <X aria-hidden /> {t("planningUi.copilotScreen.discard")}
             </Button>
           </>
         )}
-        {open(action) && !canWrite && <span className="text-xs text-muted-foreground">Someone with edit access can confirm this.</span>}
+        {open(action) && !canWrite && <span className="text-xs text-muted-foreground">{t("planningUi.copilotScreen.someoneCanConfirm")}</span>}
         {action.status === "applied" && action.result?.href && (
           <Link
             href={action.result.href}
             className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
-            Open {action.result.label} <ArrowUpRight className="size-3" aria-hidden />
+            {t("planningUi.copilotScreen.openLabel", { label: action.result.label })} <ArrowUpRight className="size-3 rtl:-scale-x-100" aria-hidden />
           </Link>
         )}
       </div>
@@ -228,37 +231,39 @@ function ActionCard({
 }
 
 function StatusPill({ action }: { action: CopilotAction }) {
+  const { t } = useLocale();
   const pill = "inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11px] font-normal";
-  if (action.status === "proposed") return <span className={cn(pill, "bg-violet-500/10 text-violet-700 dark:text-violet-300")}>Not saved yet</span>;
+  if (action.status === "proposed") return <span className={cn(pill, "bg-violet-500/10 text-violet-700 dark:text-violet-300")}>{t("planningUi.copilotScreen.notSavedYet")}</span>;
   if (action.status === "applying")
     return (
       <span className={cn(pill, "bg-muted text-muted-foreground")}>
-        <Loader2 className="size-3 animate-spin" aria-hidden /> Saving
+        <Loader2 className="size-3 animate-spin" aria-hidden /> {t("planningUi.copilotScreen.saving")}
       </span>
     );
   if (action.status === "applied")
     return (
       <span className={cn(pill, "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400")}>
-        <Check className="size-3" aria-hidden /> Saved
+        <Check className="size-3" aria-hidden /> {t("planningUi.copilotScreen.saved")}
       </span>
     );
-  if (action.status === "failed") return <span className={cn(pill, "bg-red-500/10 text-red-700 dark:text-red-400")}>Not saved</span>;
-  return <span className={cn(pill, "bg-muted text-muted-foreground")}>Discarded</span>;
+  if (action.status === "failed") return <span className={cn(pill, "bg-red-500/10 text-red-700 dark:text-red-400")}>{t("planningUi.copilotScreen.notSaved")}</span>;
+  return <span className={cn(pill, "bg-muted text-muted-foreground")}>{t("planningUi.copilotScreen.discarded")}</span>;
 }
 
 /** Notes saved to the assistant's memory in this answer. */
 export function RememberedNotes({ items }: { items: Array<{ id: string; text: string }> }) {
+  const { t } = useLocale();
   if (!items.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {items.map((item) => (
         <span key={item.id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
           <Brain className="size-3 shrink-0" aria-hidden />
-          <span className="truncate">Remembered: {item.text}</span>
+          <span className="truncate">{t("planningUi.copilotScreen.remembered", { text: item.text })}</span>
         </span>
       ))}
       <Link href="/settings/ai#memory" className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-        Manage
+        {t("planningUi.copilotScreen.manage")}
       </Link>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { type AssignableRole, assignableRolesFor, canManageMember, INVITATION_TTL_DAYS, ROLE_DESCRIPTIONS } from "@financeos/core";
+import { type AssignableRole, assignableRolesFor, canManageMember, INVITATION_TTL_DAYS } from "@financeos/core";
 import { Check, Copy, Link2, MailPlus, MoreHorizontal, RotateCw, UserMinus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useId, useState } from "react";
@@ -25,15 +25,27 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { initials, timeAgo } from "@/lib/format";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
-import { expiresIn, type InvitationIssued, isPlanLimit, PlanLimitNotice, ROLE_LABELS, type TeamInvitation, type TeamMember, toastTeamError } from "./shared";
+import {
+  expiresIn,
+  type InvitationIssued,
+  isPlanLimit,
+  PlanLimitNotice,
+  ROLE_DESCRIPTION_KEYS,
+  ROLE_LABEL_KEYS,
+  type TeamInvitation,
+  type TeamMember,
+  type Translate,
+  toastTeamError,
+} from "./shared";
 
-async function copy(text: string, label = "Link copied") {
+async function copy(text: string, t: Translate, label?: string) {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success(label);
+    toast.success(label ?? t("appUi.teams.toast.linkCopied"));
   } catch {
-    toast.error("Copy failed: select the link and copy it by hand");
+    toast.error(t("appUi.teams.toast.copyFailed"));
   }
 }
 
@@ -42,11 +54,12 @@ async function copy(text: string, label = "Link copied") {
  * admins add members and viewers), open invitations, and each member's role.
  */
 export function TeamMembers({ members, invitations }: { members: TeamMember[]; invitations: TeamInvitation[] | null }) {
+  const { t } = useLocale();
   const { workspace, canManage } = useApp();
   const [issued, setIssued] = useState<(InvitationIssued & { resent?: boolean }) | null>(null);
 
   return (
-    <SettingsCard title="Members" description="Admins manage settings and people, members add and edit records, viewers can look but not change anything.">
+    <SettingsCard title={t("appUi.teams.members.title")} description={t("appUi.teams.members.description")}>
       {canManage && <InviteForm onIssued={setIssued} />}
       {issued && <IssuedLink issued={issued} onDismiss={() => setIssued(null)} />}
 
@@ -58,7 +71,10 @@ export function TeamMembers({ members, invitations }: { members: TeamMember[]; i
 
       {canManage && invitations && (
         <div className="space-y-2 border-t border-border pt-3">
-          <h3 className="text-xs font-medium text-muted-foreground">Pending invitations{invitations.length ? ` · ${invitations.length}` : ""}</h3>
+          <h3 className="text-xs font-medium text-muted-foreground">
+            {t("appUi.teams.members.pendingTitle")}
+            {invitations.length ? ` · ${invitations.length}` : ""}
+          </h3>
           {invitations.length ? (
             <ul className="divide-y divide-border">
               {invitations.map((invitation) => (
@@ -67,8 +83,7 @@ export function TeamMembers({ members, invitations }: { members: TeamMember[]; i
             </ul>
           ) : (
             <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-              Nobody is waiting to join {workspace.name}. Invite an accountant, a co-founder or a family member above; their invitation shows here until they
-              accept.
+              {t("appUi.teams.members.pendingEmpty", { workspace: workspace.name })}
             </p>
           )}
         </div>
@@ -78,6 +93,7 @@ export function TeamMembers({ members, invitations }: { members: TeamMember[]; i
 }
 
 function InviteForm({ onIssued }: { onIssued: (issued: InvitationIssued) => void }) {
+  const { t } = useLocale();
   const { workspace } = useApp();
   const router = useRouter();
   const id = useId();
@@ -94,7 +110,9 @@ function InviteForm({ onIssued }: { onIssued: (issued: InvitationIssued) => void
     try {
       const issued = await clientApi<InvitationIssued>("/workspaces/current/invitations", { method: "POST", body: { email: email.trim(), role } });
       onIssued(issued);
-      toast.success(issued.emailSent ? `Invitation sent to ${issued.invitation.email}` : `Invitation ready for ${issued.invitation.email}`);
+      toast.success(
+        t(issued.emailSent ? "appUi.teams.members.sentToast" : "appUi.teams.members.readyToast", { email: issued.invitation.email }),
+      );
       setEmail("");
       router.refresh();
     } catch (error) {
@@ -109,10 +127,11 @@ function InviteForm({ onIssued }: { onIssued: (issued: InvitationIssued) => void
     <form onSubmit={submit} className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-48 flex-1 space-y-1">
-          <Label htmlFor={`${id}-email`}>Invite by email</Label>
+          <Label htmlFor={`${id}-email`}>{t("appUi.teams.members.inviteLabel")}</Label>
           <Input
             id={`${id}-email`}
             type="email"
+            dir="ltr"
             required
             autoComplete="off"
             placeholder="accountant@example.com"
@@ -121,25 +140,28 @@ function InviteForm({ onIssued }: { onIssued: (issued: InvitationIssued) => void
           />
         </div>
         <Select value={role} onValueChange={(v) => typeof v === "string" && setRole(v as AssignableRole)}>
-          <SelectTrigger className="w-32" aria-label="Role">
-            <SelectValue>{ROLE_LABELS[role]}</SelectValue>
+          <SelectTrigger className="w-32" aria-label={t("appUi.teams.members.roleAria")}>
+            <SelectValue>{t(ROLE_LABEL_KEYS[role])}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {roles.map((option) => (
               <SelectItem key={option} value={option}>
-                {ROLE_LABELS[option]}
+                {t(ROLE_LABEL_KEYS[option])}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <Button type="submit" size="sm" loading={busy} disabled={!email.includes("@")}>
-          <MailPlus className="size-3.5" /> Send invite
+          <MailPlus className="size-3.5" /> {t("appUi.teams.members.sendInvite")}
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        {ROLE_LABELS[role]}: {ROLE_DESCRIPTIONS[role].toLowerCase()} The link works once, for {INVITATION_TTL_DAYS} days, and only for someone signed in with
-        this address after verifying it.
-        {workspace.role === "admin" ? " Only the owner can add admins." : ""}
+        {t("appUi.teams.members.roleHint", {
+          role: t(ROLE_LABEL_KEYS[role]),
+          description: t(ROLE_DESCRIPTION_KEYS[role]),
+          days: INVITATION_TTL_DAYS,
+        })}
+        {workspace.role === "admin" ? t("appUi.teams.members.adminNote") : ""}
       </p>
       {limit && <PlanLimitNotice message={limit} />}
     </form>
@@ -148,33 +170,37 @@ function InviteForm({ onIssued }: { onIssued: (issued: InvitationIssued) => void
 
 /** The link of an invitation just sent: shown once, since only its fingerprint is stored. */
 function IssuedLink({ issued, onDismiss }: { issued: InvitationIssued & { resent?: boolean }; onDismiss: () => void }) {
+  const { t } = useLocale();
   const [copied, setCopied] = useState(false);
   return (
     <Alert variant={issued.emailSent ? "success" : "info"}>
       <Link2 />
       <AlertTitle>
-        {issued.emailSent ? `We emailed an invitation to ${issued.invitation.email}` : `Invitation for ${issued.invitation.email} is ready`}
+        {t(issued.emailSent ? "appUi.teams.members.issuedEmailedTitle" : "appUi.teams.members.issuedReadyTitle", { email: issued.invitation.email })}
       </AlertTitle>
       <AlertDescription>
-        <span>
-          {issued.emailSent
-            ? "You can also send them this link yourself. It works once, only for them."
-            : "Email isn't set up here, so copy the link and send it to them yourself. It works once, only for them."}
-        </span>
+        <span>{t(issued.emailSent ? "appUi.teams.members.issuedEmailedBody" : "appUi.teams.members.issuedManualBody")}</span>
         <div className="flex items-center gap-2">
-          <Input readOnly value={issued.link} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} aria-label="Invitation link" />
+          <Input
+            readOnly
+            dir="ltr"
+            value={issued.link}
+            className="font-mono text-xs"
+            onFocus={(e) => e.currentTarget.select()}
+            aria-label={t("appUi.teams.members.linkLabel")}
+          />
           <Button
             size="sm"
             variant="outline"
             onClick={() => {
-              void copy(issued.link);
+              void copy(issued.link, t);
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             }}
           >
-            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} Copy
+            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {t("appUi.teams.members.copy")}
           </Button>
-          <Button size="icon-sm" variant="ghost" aria-label="Dismiss" onClick={onDismiss}>
+          <Button size="icon-sm" variant="ghost" aria-label={t("appUi.teams.members.dismiss")} onClick={onDismiss}>
             <X className="size-3.5" />
           </Button>
         </div>
@@ -184,6 +210,7 @@ function IssuedLink({ issued, onDismiss }: { issued: InvitationIssued & { resent
 }
 
 function MemberRow({ member }: { member: TeamMember }) {
+  const { t, locale } = useLocale();
   const { me, workspace, canManage } = useApp();
   const router = useRouter();
   const [role, setRole] = useState(member.role);
@@ -200,7 +227,7 @@ function MemberRow({ member }: { member: TeamMember }) {
     setSaving(true);
     try {
       await clientApi(`/workspaces/current/members/${member.id}`, { method: "PATCH", body: { role: next } });
-      toast.success(`${member.name} is now ${next === "admin" ? "an" : "a"} ${ROLE_LABELS[next].toLowerCase()}`);
+      toast.success(t("appUi.teams.members.roleChanged", { name: member.name, role: t(ROLE_LABEL_KEYS[next]) }));
       router.refresh();
     } catch (error) {
       setRole(previous);
@@ -214,7 +241,7 @@ function MemberRow({ member }: { member: TeamMember }) {
     setRemoving(true);
     try {
       await clientApi(`/workspaces/current/members/${member.id}`, { method: "DELETE" });
-      toast.success(`${member.name} was removed from ${workspace.name}`);
+      toast.success(t("appUi.teams.members.removedToast", { name: member.name, workspace: workspace.name }));
       setConfirmRemove(false);
       router.refresh();
     } catch (error) {
@@ -238,34 +265,40 @@ function MemberRow({ member }: { member: TeamMember }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">
           {member.name}
-          {isMe && <span className="font-normal text-muted-foreground"> (you)</span>}
+          {isMe && <span className="font-normal text-muted-foreground">{t("appUi.teams.members.you")}</span>}
         </p>
         <p className="truncate text-xs text-muted-foreground">
           {member.email}
-          <span className="max-sm:hidden"> · joined {timeAgo(member.joinedAt)}</span>
-          {canManage && !member.emailVerified && <span className="text-amber-600 dark:text-amber-400"> · email not verified</span>}
+          <span className="max-sm:hidden">{t("appUi.teams.members.joined", { time: timeAgo(member.joinedAt, locale) })}</span>
+          {canManage && !member.emailVerified && <span className="text-amber-600 dark:text-amber-400">{t("appUi.teams.members.notVerified")}</span>}
         </p>
       </div>
       {manageable ? (
         <Select value={role} onValueChange={(v) => typeof v === "string" && v !== role && void changeRole(v as AssignableRole)} disabled={saving}>
-          <SelectTrigger size="sm" className="w-28" aria-label={`Role of ${member.name}`}>
-            <SelectValue>{ROLE_LABELS[role]}</SelectValue>
+          <SelectTrigger size="sm" className="w-28" aria-label={t("appUi.teams.members.roleOf", { name: member.name })}>
+            <SelectValue>{t(ROLE_LABEL_KEYS[role])}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {options.map((option) => (
               <SelectItem key={option} value={option}>
-                {ROLE_LABELS[option]}
+                {t(ROLE_LABEL_KEYS[option])}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       ) : (
-        <Badge variant={member.role === "owner" ? "info" : "outline"} title={ROLE_DESCRIPTIONS[member.role]}>
-          {ROLE_LABELS[member.role]}
+        <Badge variant={member.role === "owner" ? "info" : "outline"} title={t(ROLE_DESCRIPTION_KEYS[member.role])}>
+          {t(ROLE_LABEL_KEYS[member.role])}
         </Badge>
       )}
       {manageable ? (
-        <Button size="icon-sm" variant="ghost" aria-label={`Remove ${member.name}`} title="Remove from workspace" onClick={() => setConfirmRemove(true)}>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={t("appUi.teams.members.removeAria", { name: member.name })}
+          title={t("appUi.teams.members.removeTitle")}
+          onClick={() => setConfirmRemove(true)}
+        >
           <UserMinus className="size-3.5" />
         </Button>
       ) : (
@@ -274,15 +307,13 @@ function MemberRow({ member }: { member: TeamMember }) {
       <AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove {member.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              They lose access to {workspace.name} right away. Records they added stay in the books. You can invite them again later.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("appUi.teams.members.removeDialogTitle", { name: member.name })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("appUi.teams.members.removeDialogBody", { workspace: workspace.name })}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" size="sm" />}>Cancel</AlertDialogClose>
+            <AlertDialogClose render={<Button variant="outline" size="sm" />}>{t("appUi.teams.members.cancel")}</AlertDialogClose>
             <Button variant="destructive" size="sm" loading={removing} onClick={() => void remove()}>
-              Remove
+              {t("appUi.teams.members.remove")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -292,6 +323,7 @@ function MemberRow({ member }: { member: TeamMember }) {
 }
 
 function InvitationRow({ invitation, onIssued }: { invitation: TeamInvitation; onIssued: (issued: InvitationIssued & { resent?: boolean }) => void }) {
+  const { t } = useLocale();
   const { workspace } = useApp();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -302,11 +334,16 @@ function InvitationRow({ invitation, onIssued }: { invitation: TeamInvitation; o
     try {
       const issued = await clientApi<InvitationIssued>(`/workspaces/current/invitations/${invitation.id}/resend`, { method: "POST", body: { sendEmail } });
       onIssued({ ...issued, resent: true });
-      if (sendEmail) toast.success(issued.emailSent ? `Sent a new invitation to ${invitation.email}` : "New link ready: email isn't set up, copy it below");
-      else await copy(issued.link, "New link copied. The earlier link no longer works.");
+      if (sendEmail) {
+        toast.success(
+          issued.emailSent
+            ? t("appUi.teams.members.resentToast", { email: invitation.email })
+            : t("appUi.teams.members.newLinkManual"),
+        );
+      } else await copy(issued.link, t, t("appUi.teams.members.newLinkCopied"));
       router.refresh();
     } catch (error) {
-      toastTeamError(error, (href) => router.push(href));
+      toastTeamError(error, (href) => router.push(href), t);
     } finally {
       setBusy(false);
     }
@@ -316,7 +353,7 @@ function InvitationRow({ invitation, onIssued }: { invitation: TeamInvitation; o
     setBusy(true);
     try {
       await clientApi(`/workspaces/current/invitations/${invitation.id}`, { method: "DELETE" });
-      toast.success(`Invitation for ${invitation.email} withdrawn`);
+      toast.success(t("appUi.teams.members.withdrawnToast", { email: invitation.email }));
       router.refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -331,33 +368,37 @@ function InvitationRow({ invitation, onIssued }: { invitation: TeamInvitation; o
         <MailPlus className="size-3.5" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{invitation.email}</p>
+        <p dir="ltr" className="truncate text-sm font-medium text-start">
+          {invitation.email}
+        </p>
         <p className="truncate text-xs text-muted-foreground">
           {invitation.expired ? (
-            <span className="text-amber-600 dark:text-amber-400">Expired · resend to give them a new link</span>
+            <span className="text-amber-600 dark:text-amber-400">{t("appUi.teams.members.expiredNote")}</span>
           ) : (
-            <>Expires {expiresIn(invitation.expiresAt)}</>
+            t("appUi.teams.members.expiresOn", { when: expiresIn(invitation.expiresAt, t) })
           )}
-          {invitation.invitedBy && <span className="max-sm:hidden"> · invited by {invitation.invitedBy.name}</span>}
+          {invitation.invitedBy && <span className="max-sm:hidden">{t("appUi.teams.members.invitedBy", { name: invitation.invitedBy.name })}</span>}
         </p>
       </div>
-      {invitation.expired && <Badge variant="warning">Expired</Badge>}
-      <Badge variant="outline">{ROLE_LABELS[invitation.role]}</Badge>
+      {invitation.expired && <Badge variant="warning">{t("appUi.teams.members.expiredBadge")}</Badge>}
+      <Badge variant="outline">{t(ROLE_LABEL_KEYS[invitation.role])}</Badge>
       {mayManage ? (
         <Menu>
-          <MenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={`Actions for ${invitation.email}`} loading={busy} />}>
+          <MenuTrigger
+            render={<Button size="icon-sm" variant="ghost" aria-label={t("appUi.teams.members.actionsFor", { email: invitation.email })} loading={busy} />}
+          >
             <MoreHorizontal className="size-4" />
           </MenuTrigger>
           <MenuPopup align="end">
             <MenuItem onClick={() => void resend(true)}>
-              <RotateCw /> Resend email
+              <RotateCw /> {t("appUi.teams.members.resendEmail")}
             </MenuItem>
             <MenuItem onClick={() => void resend(false)}>
-              <Copy /> Copy a new link
+              <Copy /> {t("appUi.teams.members.copyNewLink")}
             </MenuItem>
             <MenuSeparator />
             <MenuItem variant="destructive" onClick={() => void revoke()}>
-              <X /> Withdraw invitation
+              <X /> {t("appUi.teams.members.withdraw")}
             </MenuItem>
           </MenuPopup>
         </Menu>

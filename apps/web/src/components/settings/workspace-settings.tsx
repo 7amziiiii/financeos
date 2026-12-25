@@ -201,7 +201,7 @@ function CreateWorkspaceDialog({ open, onOpenChange }: { open: boolean; onOpenCh
         <DialogPanel className="space-y-3">
           <div className="space-y-1">
             <Label htmlFor={`${id}-name`}>{t("settingsDetail.name")}</Label>
-            <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Studio" />
+            <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("appUi.workspaceSettings.namePlaceholder")} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">

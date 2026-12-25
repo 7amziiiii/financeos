@@ -222,7 +222,7 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
                     {advisory.includes(warning) && <span className="ms-1 text-xs text-muted-foreground">{t("wealth.netWorth.stillCounted")}</span>}
                   </span>
                   <Link href={fix.href} className="inline-flex shrink-0 items-center gap-1 text-xs font-medium hover:underline underline-offset-4">
-                    {fix.label} <ArrowRight className="size-3" />
+                    {fix.label} <ArrowRight className="size-3 rtl:rotate-180" />
                   </Link>
                 </li>
               );

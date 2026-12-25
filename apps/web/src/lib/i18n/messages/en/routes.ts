@@ -54,4 +54,8 @@ export const routes = {
   adminStorage: "Storage · Admin",
   adminJobs: "Jobs · Admin",
   adminIntegrations: "Integrations · Admin",
+  transferEmptyTitle: "No transfers in this period",
+  transferEmptyDescription: "Moving money between your own accounts — bank to bKash, a cash-out — is a transfer, never an expense.",
+  expenseEmptyTitle: "No spending in this period",
+  expenseEmptyDescription: "Scan a bKash or card screenshot, type “৫০০ টাকার বাজার”, or add an expense by hand.",
 } as const;

@@ -11,12 +11,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(locale, "public.contact.title"), description: translate(locale, "public.contact.description") };
 }
 
-const TOPICS = [
-  { icon: LifeBuoy, title: "Something isn't working", body: "Tell us what you did and what happened; a screenshot helps." },
-  { icon: CreditCard, title: "Billing and invoices", body: "Plan changes, invoices, bKash or bank transfer payments." },
-  { icon: ShieldAlert, title: "Security or privacy", body: "A suspected account problem, or a request about your data." },
-  { icon: BookOpen, title: "How do I…?", body: "Getting started, imports, connections, the API and MCP." },
-];
+/** Copy for each topic lives in public.contact.topics, indexed by position. */
+const TOPIC_ICONS = [LifeBuoy, CreditCard, ShieldAlert, BookOpen];
 
 export default async function ContactPage() {
   const locale = await getRequestLocale();
@@ -30,10 +26,10 @@ export default async function ContactPage() {
             <p className="text-muted-foreground">{t("public.contact.intro")}</p>
           </div>
           <ul className="space-y-4">
-            {TOPICS.map((topic, index) => (
-              <li key={topic.title} className="flex gap-3">
+            {TOPIC_ICONS.map((Icon, index) => (
+              <li key={index} className="flex gap-3">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
-                  <topic.icon className="size-4.5" aria-hidden />
+                  <Icon className="size-4.5" aria-hidden />
                 </span>
                 <div>
                   <p className="font-medium">{t(`public.contact.topics.${index}.title`)}</p>

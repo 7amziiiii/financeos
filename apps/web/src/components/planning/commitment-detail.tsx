@@ -290,7 +290,7 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
         onConfirm={async () => {
           if (!undoing) return;
           setBusy("undo");
-          if (await undoPayment(undoing.id, router)) {
+          if (await undoPayment(undoing.id, router, t)) {
             setUndoing(null);
             reload();
           }

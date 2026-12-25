@@ -19,9 +19,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { clientApi, errorMessage } from "@/lib/api/client";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
-import { isPlanLimit, PlanLimitNotice, ROLE_LABELS, type TeamMember } from "./shared";
+import { isPlanLimit, PlanLimitNotice, ROLE_LABEL_KEYS, type TeamMember } from "./shared";
 
 /** After leaving or deleting a workspace: a full reload into whichever workspace the API made active. */
 function reloadIntoApp() {
@@ -35,6 +36,7 @@ function reloadIntoApp() {
  * only workspace.
  */
 export function WorkspaceDangerZone({ members }: { members: TeamMember[] }) {
+  const { t } = useLocale();
   const { me, workspace } = useApp();
   const isOwner = workspace.role === "owner";
   const onlyWorkspace = me.workspaces.length <= 1;
@@ -44,35 +46,29 @@ export function WorkspaceDangerZone({ members }: { members: TeamMember[] }) {
   return (
     <section className="rounded-xl border border-destructive/30 bg-card">
       <div className="space-y-1 p-4 pb-2">
-        <h2 className="text-sm font-semibold">Danger zone</h2>
-        <p className="text-xs text-muted-foreground">
-          {isOwner ? "Hand this workspace to someone else, or delete it for good." : "Stop being part of this workspace."}
-        </p>
+        <h2 className="text-sm font-semibold">{t("appUi.teams.danger.title")}</h2>
+        <p className="text-xs text-muted-foreground">{isOwner ? t("appUi.teams.danger.ownerHint") : t("appUi.teams.danger.memberHint")}</p>
       </div>
       <div className="divide-y divide-border px-4">
         {isOwner ? (
           <>
             <DangerRow
               icon={<Crown className="size-3.5" />}
-              title="Transfer ownership"
-              description="Make another member the owner. Their plan covers the workspace from then on, and you stay as an admin."
+              title={t("appUi.teams.danger.transferTitle")}
+              description={t("appUi.teams.danger.transferBody")}
               action={
                 <Button size="sm" variant="outline" onClick={() => setDialog("transfer")}>
-                  Transfer
+                  {t("appUi.teams.danger.transfer")}
                 </Button>
               }
             />
             <DangerRow
               icon={<Trash2 className="size-3.5" />}
-              title="Delete workspace"
-              description={
-                onlyWorkspace
-                  ? "This is your only workspace, so it can't be deleted. Create another one first, or delete your account instead."
-                  : `Deletes ${workspace.name} with every account, transaction, file and report in it, for everyone. This can't be undone.`
-              }
+              title={t("appUi.teams.danger.deleteTitle")}
+              description={onlyWorkspace ? t("appUi.teams.danger.deleteOnlyOne") : t("appUi.teams.danger.deleteBody", { workspace: workspace.name })}
               action={
                 <Button size="sm" variant="destructive-outline" disabled={onlyWorkspace} onClick={() => setDialog("delete")}>
-                  Delete
+                  {t("appUi.teams.danger.delete")}
                 </Button>
               }
             />
@@ -80,15 +76,11 @@ export function WorkspaceDangerZone({ members }: { members: TeamMember[] }) {
         ) : (
           <DangerRow
             icon={<LogOut className="size-3.5" />}
-            title="Leave workspace"
-            description={
-              onlyWorkspace
-                ? "This is your only workspace, so you can't leave it. Create another one first."
-                : `You lose access to ${workspace.name}. Records you added stay. An owner or admin can invite you back.`
-            }
+            title={t("appUi.teams.danger.leaveTitle")}
+            description={onlyWorkspace ? t("appUi.teams.danger.leaveOnlyOne") : t("appUi.teams.danger.leaveBody", { workspace: workspace.name })}
             action={
               <Button size="sm" variant="destructive-outline" disabled={onlyWorkspace} onClick={() => setDialog("leave")}>
-                Leave
+                {t("appUi.teams.danger.leave")}
               </Button>
             }
           />
@@ -116,6 +108,7 @@ function DangerRow({ icon, title, description, action }: { icon: ReactNode; titl
 }
 
 function LeaveDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { t } = useLocale();
   const { workspace } = useApp();
   const [busy, setBusy] = useState(false);
 
@@ -123,7 +116,7 @@ function LeaveDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (ope
     setBusy(true);
     try {
       await clientApi("/workspaces/current/leave", { method: "POST", body: {} });
-      toast.success(`You left ${workspace.name}`);
+      toast.success(t("appUi.teams.danger.leftToast", { workspace: workspace.name }));
       reloadIntoApp();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -135,13 +128,13 @@ function LeaveDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (ope
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogPopup>
         <AlertDialogHeader>
-          <AlertDialogTitle>Leave {workspace.name}?</AlertDialogTitle>
-          <AlertDialogDescription>You lose access right away. To come back, an owner or admin has to invite you again.</AlertDialogDescription>
+          <AlertDialogTitle>{t("appUi.teams.danger.leaveDialogTitle", { workspace: workspace.name })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("appUi.teams.danger.leaveDialogBody")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="outline" size="sm" />}>Cancel</AlertDialogClose>
+          <AlertDialogClose render={<Button variant="outline" size="sm" />}>{t("appUi.teams.danger.cancel")}</AlertDialogClose>
           <Button variant="destructive" size="sm" loading={busy} onClick={() => void leave()}>
-            Leave workspace
+            {t("appUi.teams.danger.leaveConfirm")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogPopup>
@@ -150,6 +143,7 @@ function LeaveDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (ope
 }
 
 function TransferDialog({ open, onOpenChange, members }: { open: boolean; onOpenChange: (open: boolean) => void; members: TeamMember[] }) {
+  const { t } = useLocale();
   const { me, workspace } = useApp();
   const router = useRouter();
   const others = members.filter((member) => member.userId !== me.user.id);
@@ -166,11 +160,11 @@ function TransferDialog({ open, onOpenChange, members }: { open: boolean; onOpen
     setLimit(null);
     try {
       await clientApi("/workspaces/current/transfer", { method: "POST", body: { userId: target.userId } });
-      toast.success(`${target.name} now owns ${workspace.name}. You're an admin.`);
+      toast.success(t("appUi.teams.danger.transferredToast", { name: target.name, workspace: workspace.name }));
       onOpenChange(false);
       router.refresh();
     } catch (error) {
-      if (isPlanLimit(error)) setLimit(`${target.name}'s plan has no room for another workspace. ${error.message}`);
+      if (isPlanLimit(error)) setLimit(t("appUi.teams.danger.transferLimit", { name: target.name, message: error.message }));
       else toast.error(errorMessage(error));
     } finally {
       setBusy(false);
@@ -181,23 +175,21 @@ function TransferDialog({ open, onOpenChange, members }: { open: boolean; onOpen
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Transfer ownership</DialogTitle>
-          <DialogDescription>
-            The new owner can manage the plan, members and delete the workspace. You stay as an admin; only they can hand it back.
-          </DialogDescription>
+          <DialogTitle>{t("appUi.teams.danger.transferTitle")}</DialogTitle>
+          <DialogDescription>{t("appUi.teams.danger.transferDialogBody")}</DialogDescription>
         </DialogHeader>
         <DialogPanel className="space-y-3">
           {eligible.length ? (
             <div className="space-y-1">
-              <Label>New owner</Label>
+              <Label>{t("appUi.teams.danger.newOwner")}</Label>
               <Select value={userId} onValueChange={(v) => typeof v === "string" && setUserId(v)}>
                 <SelectTrigger>
-                  <SelectValue>{target ? `${target.name} (${target.email})` : "Choose a member"}</SelectValue>
+                  <SelectValue>{target ? `${target.name} (${target.email})` : t("appUi.teams.danger.chooseMember")}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {eligible.map((member) => (
                     <SelectItem key={member.userId} value={member.userId}>
-                      {member.name} · {ROLE_LABELS[member.role]}
+                      {member.name} · {t(ROLE_LABEL_KEYS[member.role])}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -205,24 +197,22 @@ function TransferDialog({ open, onOpenChange, members }: { open: boolean; onOpen
             </div>
           ) : (
             <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground">
-              {others.length
-                ? "Nobody here can own the workspace yet: the new owner must have verified their email address."
-                : "You're the only member. Invite the person who should own it first; once they've joined, you can hand it over."}
+              {others.length ? t("appUi.teams.danger.noEligible") : t("appUi.teams.danger.noOthers")}
             </p>
           )}
           {eligible.length > 0 && unverified > 0 && (
             <p className="text-xs text-muted-foreground">
-              {unverified === 1 ? "One member isn't" : `${unverified} members aren't`} listed because they haven't verified their email address yet.
+              {unverified === 1 ? t("appUi.teams.danger.unverifiedOne") : t("appUi.teams.danger.unverifiedMany", { count: unverified })}
             </p>
           )}
           {limit && <PlanLimitNotice message={limit} />}
         </DialogPanel>
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("appUi.teams.danger.cancel")}
           </Button>
           <Button size="sm" loading={busy} disabled={!target} onClick={() => void transfer()}>
-            Transfer ownership
+            {t("appUi.teams.danger.transferConfirm")}
           </Button>
         </DialogFooter>
       </DialogPopup>
@@ -231,6 +221,7 @@ function TransferDialog({ open, onOpenChange, members }: { open: boolean; onOpen
 }
 
 function DeleteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { t } = useLocale();
   const { workspace } = useApp();
   const id = useId();
   const [confirmName, setConfirmName] = useState("");
@@ -241,7 +232,7 @@ function DeleteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
     setBusy(true);
     try {
       await clientApi("/workspaces/current", { method: "DELETE", body: { confirmName: confirmName.trim() } });
-      toast.success(`${workspace.name} was deleted`);
+      toast.success(t("appUi.teams.danger.deletedToast", { workspace: workspace.name }));
       reloadIntoApp();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -259,22 +250,19 @@ function DeleteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
     >
       <AlertDialogPopup>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {workspace.name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Every account, transaction, attachment, budget and report in this workspace is deleted for all its members. This can't be undone. Export anything
-            you want to keep first.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{t("appUi.teams.danger.deleteDialogTitle", { workspace: workspace.name })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("appUi.teams.danger.deleteDialogBody")}</AlertDialogDescription>
         </AlertDialogHeader>
         <div className="space-y-1 px-6 pb-4">
           <Label htmlFor={`${id}-confirm`}>
-            Type <span className="font-semibold">{workspace.name}</span> to confirm
+            {t("appUi.teams.danger.typePrefix")} <span className="font-semibold" dir="auto">{workspace.name}</span> {t("appUi.teams.danger.typeSuffix")}
           </Label>
           <Input id={`${id}-confirm`} autoComplete="off" value={confirmName} onChange={(e) => setConfirmName(e.target.value)} />
         </div>
         <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="outline" size="sm" />}>Cancel</AlertDialogClose>
+          <AlertDialogClose render={<Button variant="outline" size="sm" />}>{t("appUi.teams.danger.cancel")}</AlertDialogClose>
           <Button variant="destructive" size="sm" loading={busy} disabled={!matches} onClick={() => void remove()}>
-            Delete workspace
+            {t("appUi.teams.danger.deleteConfirm")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogPopup>

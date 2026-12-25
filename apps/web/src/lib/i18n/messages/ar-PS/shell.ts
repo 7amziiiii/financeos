@@ -19,4 +19,12 @@ export const shell = {
   },
   help: { title: "المساعدة والدعم", description: "احصل على مساعدة في استخدام FinanceOS.", teamDescription: "اكتب إلى الفريق. تصل رسالتك مع بيانات حسابك، فلا تحتاج إلى التعريف بنفسك.", copilot: "اسأل المساعد الذكي", terms: "الشروط", privacy: "الخصوصية", close: "إغلاق", contact: "تواصل مع الدعم", documentation: "التوثيق" },
   skeleton: { loading: "جارٍ التحميل" },
+  files: {
+    picture: "{name}: اختر صورة (JPG أو PNG أو WebP أو HEIC)",
+    type: "{name}: يمكن إرفاق الصور (JPG وPNG وWebP وHEIC) وملفات PDF فقط",
+    size: "حجم الملف {name} أكبر من 12 ميغابايت",
+    empty: "الملف {name} فارغ",
+  },
+  errors: { generic: "حدث خطأ ما. حاول مرة أخرى." },
+  loading: "جارٍ التحميل",
 } as const;

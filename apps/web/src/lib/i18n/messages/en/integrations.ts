@@ -617,7 +617,8 @@ const integrations = {
     noRunsMatchTheseFilters: "No runs match these filters",
     tryAWiderDateRangeOr: "Try a wider date range, or clear the filters.",
     clearFilters: "Clear filters"
-  }
+  },
+  detailExtra: { posted: "{count} posted", runResult: "{created} created, {skipped} skipped, {errors} errors" },
 } as const;
 
 export { integrations };

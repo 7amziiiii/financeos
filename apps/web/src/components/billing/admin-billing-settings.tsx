@@ -17,7 +17,10 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import type { BillingConfigInput, BillingConfigView, BillingInterval, BillingTestResult, PlanId } from "@/lib/api/types/billing";
 import { cn } from "@/lib/cn";
 import { timeAgo } from "@/lib/format";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+
+type T = ReturnType<typeof useLocale>["t"];
 
 const GB = 1024 ** 3;
 const PLAN_ORDER: PlanId[] = ["free", "pro", "business"];
@@ -79,67 +82,70 @@ function formFor(view: BillingConfigView): Form {
 
 class FormError extends Error {}
 
-function count(text: string, label: string, nullable: true): number | null;
-function count(text: string, label: string, nullable: false): number;
-function count(text: string, label: string, nullable: boolean): number | null {
+function count(text: string, label: string, nullable: true, t: T): number | null;
+function count(text: string, label: string, nullable: false, t: T): number;
+function count(text: string, label: string, nullable: boolean, t: T): number | null {
   const trimmed = text.trim();
   if (!trimmed) {
     if (nullable) return null;
-    throw new FormError(`${label}: enter a number`);
+    throw new FormError(t("billingUi.settings.errNumber", { label }));
   }
   const value = Number(trimmed.replace(/,/g, ""));
-  if (!Number.isInteger(value) || value < 0) throw new FormError(`${label}: enter a whole number`);
+  if (!Number.isInteger(value) || value < 0) throw new FormError(t("billingUi.settings.errWhole", { label }));
   return value;
 }
 
-function minor(text: string, currency: string, label: string): number {
+function minor(text: string, currency: string, label: string, t: T): number {
   const value = parseMoneyInput(text, currency);
-  if (value === null) throw new FormError(`${label}: "${text}" isn't an amount in ${currency}`);
+  if (value === null) throw new FormError(t("billingUi.settings.errAmount", { label, value: text, currency }));
   return value;
 }
 
-function currencyCode(text: string, label: string) {
+function currencyCode(text: string, label: string, t: T) {
   const code = text.trim().toUpperCase();
-  if (!/^[A-Z]{3}$/.test(code)) throw new FormError(`${label}: use a 3-letter currency code`);
+  if (!/^[A-Z]{3}$/.test(code)) throw new FormError(t("billingUi.settings.errCurrency", { label }));
   return code;
 }
 
-function toInput(form: Form): BillingConfigInput {
+function toInput(form: Form, t: T): BillingConfigInput {
   const plan = (id: PlanId) => {
     const p = form.plans[id];
     const name = id[0]?.toUpperCase() + id.slice(1);
+    const field = (key: "workspaces" | "peoplePerWorkspace" | "aiCredits") =>
+      `${name} · ${t(key === "workspaces" ? "billingUi.settings.workspaces" : key === "peoplePerWorkspace" ? "billingUi.settings.peoplePerWorkspace" : "billingUi.settings.aiCredits")}`;
     const storage = p.storageGb.trim();
     const gb = storage ? Number(storage) : null;
-    if (gb !== null && !(gb >= 0)) throw new FormError(`${name}: storage must be a number of GB`);
+    if (gb !== null && !(gb >= 0)) throw new FormError(t("billingUi.settings.errStorage", { name }));
     return {
       limits: {
-        workspaces: count(p.workspaces, `${name} workspaces`, true),
-        membersPerWorkspace: count(p.members, `${name} people per workspace`, true),
+        workspaces: count(p.workspaces, field("workspaces"), true, t),
+        membersPerWorkspace: count(p.members, field("peoplePerWorkspace"), true, t),
         storageBytes: gb === null ? null : Math.round(gb * GB),
-        aiCreditsPerMonth: count(p.aiCredits, `${name} AI credits`, false),
+        aiCreditsPerMonth: count(p.aiCredits, field("aiCredits"), false, t),
         apiAccess: p.apiAccess,
         integrations: p.integrations,
       },
       prices: p.prices.map((row) => {
-        const currency = currencyCode(row.currency, `${name} price`);
-        return { interval: row.interval, currency, amount: minor(row.amount, currency, `${name} price`) };
+        const currency = currencyCode(row.currency, `${name} · ${t("billingUi.settings.priceLabel")}`, t);
+        return { interval: row.interval, currency, amount: minor(row.amount, currency, `${name} · ${t("billingUi.settings.priceLabel")}`, t) };
       }),
     };
   };
   return {
     enabled: form.enabled,
-    creditsPerUsd: count(form.creditsPerUsd, "Credits per US$1", false),
-    trial: { enabled: form.trial.enabled, days: count(form.trial.days, "Trial days", false), plan: form.trial.plan },
+    creditsPerUsd: count(form.creditsPerUsd, t("billingUi.settings.creditsRateShort"), false, t),
+    trial: { enabled: form.trial.enabled, days: count(form.trial.days, t("billingUi.settings.trialDays"), false, t), plan: form.trial.plan },
     plans: { free: plan("free"), pro: plan("pro"), business: plan("business") },
     creditPacks: form.packs.map((pack, index) => {
       const id = pack.id.trim().toLowerCase();
-      if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) throw new FormError(`Credit pack ${index + 1}: the ID takes lowercase letters, digits and dashes`);
+      if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) throw new FormError(t("billingUi.settings.packErrId", { n: index + 1 }));
+      const label = t("billingUi.settings.packLabel", { id });
       return {
         id,
-        credits: count(pack.credits, `Credit pack ${id}`, false),
+        credits: count(pack.credits, label, false, t),
         prices: pack.prices.map((row) => {
-          const currency = currencyCode(row.currency, `Credit pack ${id}`);
-          return { currency, amount: minor(row.amount, currency, `Credit pack ${id}`) };
+          const currency = currencyCode(row.currency, label, t);
+          return { currency, amount: minor(row.amount, currency, label, t) };
         }),
       };
     }),
@@ -183,10 +189,13 @@ function Field({ label, hint, children, className }: { label: string; hint?: Rea
 }
 
 function CopyBox({ value }: { value: string }) {
+  const { t } = useLocale();
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2">
-      <code className="min-w-0 flex-1 truncate text-xs">{value}</code>
+      <code dir="ltr" className="min-w-0 flex-1 truncate text-start text-xs">
+        {value}
+      </code>
       <Button
         size="xs"
         variant="ghost"
@@ -197,7 +206,7 @@ function CopyBox({ value }: { value: string }) {
           });
         }}
       >
-        {copied ? <Check aria-hidden /> : <Copy aria-hidden />} {copied ? "Copied" : "Copy"}
+        {copied ? <Check aria-hidden /> : <Copy aria-hidden />} {copied ? t("billingUi.settings.copied") : t("billingUi.settings.copy")}
       </Button>
     </div>
   );
@@ -210,6 +219,7 @@ function CopyBox({ value }: { value: string }) {
  */
 export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
   const router = useRouter();
+  const { t, locale } = useLocale();
   const [form, setForm] = useState<Form>(() => formFor(view));
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState<"stripe" | "sslcommerz" | null>(null);
@@ -220,15 +230,15 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
   const save = async () => {
     let input: BillingConfigInput;
     try {
-      input = toInput(form);
+      input = toInput(form, t);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Check the form");
+      toast.error(error instanceof Error ? error.message : t("billingUi.settings.checkForm"));
       return;
     }
     setSaving(true);
     try {
       await clientApi<BillingConfigView>("/admin/billing", { method: "PUT", body: input });
-      toast.success("Billing settings saved");
+      toast.success(t("billingUi.settings.savedToast"));
       setForm((f) => ({ ...f, stripe: { ...f.stripe, secretKey: "", webhookSecret: "" }, sslcommerz: { ...f.sslcommerz, storePassword: "" } }));
       router.refresh();
     } catch (error) {
@@ -240,12 +250,12 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
 
   const removeSecret = async (provider: "stripe" | "sslcommerz", field: "secretKey" | "webhookSecret" | "storePassword") => {
     try {
-      const input = toInput(form);
+      const input = toInput(form, t);
       const providers = { ...input.providers };
       if (provider === "stripe") providers.stripe = { ...providers.stripe, [field]: "" };
       else providers.sslcommerz = { ...providers.sslcommerz, storePassword: "" };
       await clientApi<BillingConfigView>("/admin/billing", { method: "PUT", body: { ...input, providers } });
-      toast.success("Removed");
+      toast.success(t("billingUi.settings.removedToast"));
       router.refresh();
     } catch (error) {
       toast.error(error instanceof FormError ? error.message : errorMessage(error));
@@ -269,14 +279,16 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
   const secretHint = (secret: { set: boolean; masked: string | null }, onRemove: () => void) =>
     secret.set ? (
       <span className="inline-flex items-center gap-1.5">
-        Saved ({secret.masked}). Leave empty to keep it.
+        {t("billingUi.settings.savedSecret", { masked: secret.masked ?? "" })}
         <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={onRemove}>
-          Remove
+          {t("common.actions.remove")}
         </button>
       </span>
     ) : (
-      "Not set"
+      t("billingUi.settings.notSet")
     );
+
+  const planPrices = (id: PlanId) => form.plans[id].prices;
 
   return (
     <div className="space-y-4">
@@ -285,36 +297,38 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
       ))}
 
       <Section
-        title="Charging"
+        title={t("billingUi.settings.chargeTitle")}
         hint={
           view.updatedAt
-            ? `Last saved ${timeAgo(view.updatedAt)}${view.updatedBy ? ` by ${view.updatedBy}` : ""}`
-            : "Off by default: a self-hosted installation isn't billed and everyone is unlimited."
+            ? view.updatedBy
+              ? t("billingUi.settings.lastSavedBy", { when: timeAgo(view.updatedAt, locale), by: view.updatedBy })
+              : t("billingUi.settings.lastSaved", { when: timeAgo(view.updatedAt, locale) })
+            : t("billingUi.settings.offDefault")
         }
-        actions={<Badge variant={view.enabled ? "success" : "secondary"}>{view.enabled ? "Billing on" : "Billing off"}</Badge>}
+        actions={<Badge variant={view.enabled ? "success" : "secondary"}>{view.enabled ? t("billingUi.settings.billingOn") : t("billingUi.settings.billingOff")}</Badge>}
       >
         <Toggle
-          label="Charge for this installation"
-          hint="On: every user is on a plan (a plan covers every workspace they own) and AI is paid for in credits. Off: everything is unlimited, as for a self-hosted install."
+          label={t("billingUi.settings.chargeTitle")}
+          hint={t("billingUi.settings.chargeHint")}
           checked={form.enabled}
           onChange={(enabled) => set({ enabled })}
         />
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="AI credits per US$1 of model cost" hint="100 = 1 credit per US$0.01. Every AI call costs at least 1 credit.">
+          <Field label={t("billingUi.settings.creditsRate")} hint={t("billingUi.settings.creditsRateHint")}>
             <Input inputMode="numeric" value={form.creditsPerUsd} onChange={(e) => set({ creditsPerUsd: e.target.value })} />
           </Field>
-          <Field label="Free trial for new sign-ups" hint="Only people who sign up while it's on, counted from their sign-up date.">
+          <Field label={t("billingUi.settings.trialTitle")} hint={t("billingUi.settings.trialHint")}>
             <div className="flex items-center gap-2 pt-1">
               <Switch checked={form.trial.enabled} onCheckedChange={(enabled) => set({ trial: { ...form.trial, enabled } })} />
               <Input className="w-16" inputMode="numeric" value={form.trial.days} onChange={(e) => set({ trial: { ...form.trial, days: e.target.value } })} />
-              <span className="text-xs text-muted-foreground">days of</span>
+              <span className="text-xs text-muted-foreground">{t("billingUi.settings.trialDaysOf")}</span>
             </div>
           </Field>
-          <Field label="Trial plan">
+          <Field label={t("billingUi.settings.trialPlan")}>
             <OptionSelect
               value={form.trial.plan}
               onChange={(plan) => set({ trial: { ...form.trial, plan: plan === "business" ? "business" : "pro" } })}
-              placeholder="Plan"
+              placeholder={t("billingUi.settings.planPlaceholder")}
               options={[
                 { value: "pro", label: "Pro" },
                 { value: "business", label: "Business" },
@@ -324,7 +338,7 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
         </div>
       </Section>
 
-      <Section title="Plans" hint="Empty = unlimited. Prices are per currency; people choose the currency at checkout. Amounts in major units (5.00 = US$5).">
+      <Section title={t("billingUi.settings.plansTitle")} hint={t("billingUi.settings.plansHint")}>
         <div className="grid gap-3 lg:grid-cols-3">
           {PLAN_ORDER.map((id) => {
             const plan = form.plans[id];
@@ -332,31 +346,47 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
               <div key={id} className="space-y-3 rounded-lg border border-border p-3">
                 <p className="text-sm font-semibold">{view.plans[id].name}</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <Field label="Workspaces">
-                    <Input inputMode="numeric" placeholder="Unlimited" value={plan.workspaces} onChange={(e) => setPlan(id, { workspaces: e.target.value })} />
+                  <Field label={t("billingUi.settings.workspaces")}>
+                    <Input
+                      inputMode="numeric"
+                      placeholder={t("billingUi.settings.unlimitedPlaceholder")}
+                      value={plan.workspaces}
+                      onChange={(e) => setPlan(id, { workspaces: e.target.value })}
+                    />
                   </Field>
-                  <Field label="People each">
-                    <Input inputMode="numeric" placeholder="Unlimited" value={plan.members} onChange={(e) => setPlan(id, { members: e.target.value })} />
+                  <Field label={t("billingUi.settings.peopleEach")}>
+                    <Input
+                      inputMode="numeric"
+                      placeholder={t("billingUi.settings.unlimitedPlaceholder")}
+                      value={plan.members}
+                      onChange={(e) => setPlan(id, { members: e.target.value })}
+                    />
                   </Field>
-                  <Field label="Storage (GB)">
-                    <Input inputMode="decimal" placeholder="Unlimited" value={plan.storageGb} onChange={(e) => setPlan(id, { storageGb: e.target.value })} />
+                  <Field label={t("billingUi.settings.storageGb")}>
+                    <Input
+                      inputMode="decimal"
+                      placeholder={t("billingUi.settings.unlimitedPlaceholder")}
+                      value={plan.storageGb}
+                      onChange={(e) => setPlan(id, { storageGb: e.target.value })}
+                    />
                   </Field>
-                  <Field label="AI credits / month">
+                  <Field label={t("billingUi.settings.aiPerMonth")}>
                     <Input inputMode="numeric" value={plan.aiCredits} onChange={(e) => setPlan(id, { aiCredits: e.target.value })} />
                   </Field>
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
                   <label className="flex items-center gap-2">
-                    <Switch checked={plan.apiAccess} onCheckedChange={(apiAccess) => setPlan(id, { apiAccess })} /> API & MCP
+                    <Switch checked={plan.apiAccess} onCheckedChange={(apiAccess) => setPlan(id, { apiAccess })} /> {t("billingUi.settings.apiMcp")}
                   </label>
                   <label className="flex items-center gap-2">
-                    <Switch checked={plan.integrations} onCheckedChange={(integrations) => setPlan(id, { integrations })} /> Connections
+                    <Switch checked={plan.integrations} onCheckedChange={(integrations) => setPlan(id, { integrations })} />{" "}
+                    {t("billingUi.settings.connections")}
                   </label>
                 </div>
                 {id !== "free" && (
                   <div className="space-y-1.5">
-                    <p className="text-xs font-medium">Prices</p>
-                    {plan.prices.map((row, index) => (
+                    <p className="text-xs font-medium">{t("billingUi.settings.prices")}</p>
+                    {planPrices(id).map((row, index) => (
                       <div key={row.key} className="flex items-center gap-1.5">
                         <OptionSelect
                           size="sm"
@@ -365,15 +395,15 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
                           onChange={(interval) =>
                             setPlan(id, { prices: plan.prices.map((p, i) => (i === index ? { ...p, interval: interval as BillingInterval } : p)) })
                           }
-                          placeholder="Period"
+                          placeholder={t("billingUi.settings.periodPlaceholder")}
                           options={[
-                            { value: "month", label: "Month" },
-                            { value: "year", label: "Year" },
+                            { value: "month", label: t("billingUi.settings.monthOption") },
+                            { value: "year", label: t("billingUi.settings.yearOption") },
                           ]}
                         />
                         <Input
                           className="w-16"
-                          aria-label="Currency"
+                          aria-label={t("billingUi.settings.currencyAria")}
                           value={row.currency}
                           onChange={(e) =>
                             setPlan(id, { prices: plan.prices.map((p, i) => (i === index ? { ...p, currency: e.target.value.toUpperCase() } : p)) })
@@ -381,7 +411,7 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
                         />
                         <Input
                           className="min-w-0 flex-1"
-                          aria-label="Amount"
+                          aria-label={t("billingUi.settings.amountAria")}
                           inputMode="decimal"
                           value={row.amount}
                           onChange={(e) => setPlan(id, { prices: plan.prices.map((p, i) => (i === index ? { ...p, amount: e.target.value } : p)) })}
@@ -389,7 +419,7 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
                         <Button
                           size="icon-sm"
                           variant="ghost"
-                          aria-label="Remove price"
+                          aria-label={t("billingUi.settings.removePrice")}
                           onClick={() => setPlan(id, { prices: plan.prices.filter((_, i) => i !== index) })}
                         >
                           <Trash2 aria-hidden />
@@ -401,7 +431,7 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
                       variant="outline"
                       onClick={() => setPlan(id, { prices: [...plan.prices, { key: rowKey(), interval: "month", currency: "USD", amount: "" }] })}
                     >
-                      <Plus aria-hidden /> Price
+                      <Plus aria-hidden /> {t("billingUi.settings.addPrice")}
                     </Button>
                   </div>
                 )}
@@ -411,14 +441,14 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
         </div>
       </Section>
 
-      <Section title="Credit packs" hint="Bought once, never expire; used after a plan's monthly credits run out.">
+      <Section title={t("billingUi.settings.packsTitle")} hint={t("billingUi.settings.packsHint")}>
         <div className="space-y-2">
           {form.packs.map((pack, index) => (
             <div key={pack.key} className="flex flex-wrap items-end gap-2 rounded-lg border border-border p-2.5">
-              <Field label="ID" className="w-36">
+              <Field label={t("billingUi.settings.packId")} className="w-36">
                 <Input value={pack.id} onChange={(e) => set({ packs: form.packs.map((p, i) => (i === index ? { ...p, id: e.target.value } : p)) })} />
               </Field>
-              <Field label="Credits" className="w-28">
+              <Field label={t("billingUi.settings.packCredits")} className="w-28">
                 <Input
                   inputMode="numeric"
                   value={pack.credits}
@@ -426,11 +456,11 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
                 />
               </Field>
               {pack.prices.map((price, priceIndex) => (
-                <Field key={price.key} label={`Price ${priceIndex + 1}`} className="w-44">
+                <Field key={price.key} label={t("billingUi.settings.priceN", { n: priceIndex + 1 })} className="w-44">
                   <div className="flex gap-1">
                     <Input
                       className="w-16"
-                      aria-label="Currency"
+                      aria-label={t("billingUi.settings.currencyAria")}
                       value={price.currency}
                       onChange={(e) =>
                         set({
@@ -443,7 +473,7 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
                       }
                     />
                     <Input
-                      aria-label="Amount"
+                      aria-label={t("billingUi.settings.amountAria")}
                       inputMode="decimal"
                       value={price.amount}
                       onChange={(e) =>
@@ -464,9 +494,9 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
                   set({ packs: form.packs.map((p, i) => (i === index ? { ...p, prices: [...p.prices, { key: rowKey(), currency: "BDT", amount: "" }] } : p)) })
                 }
               >
-                <Plus aria-hidden /> Price
+                <Plus aria-hidden /> {t("billingUi.settings.addPrice")}
               </Button>
-              <Button size="icon-sm" variant="ghost" aria-label="Remove pack" onClick={() => set({ packs: form.packs.filter((_, i) => i !== index) })}>
+              <Button size="icon-sm" variant="ghost" aria-label={t("billingUi.settings.removePack")} onClick={() => set({ packs: form.packs.filter((_, i) => i !== index) })}>
                 <Trash2 aria-hidden />
               </Button>
             </div>
@@ -484,14 +514,14 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
               })
             }
           >
-            <Plus aria-hidden /> Credit pack
+            <Plus aria-hidden /> {t("billingUi.settings.addPack")}
           </Button>
         </div>
       </Section>
 
       <Section
-        title="Stripe"
-        hint="Cards worldwide. Plans become Stripe subscriptions that renew by themselves; credit packs are one-time payments."
+        title={t("billingUi.settings.stripeTitle")}
+        hint={t("billingUi.settings.stripeHint")}
         actions={
           <Button
             size="sm"
@@ -500,26 +530,28 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
             disabled={!view.providers.stripe.secretKey.set}
             onClick={() => void test("stripe")}
           >
-            <FlaskConical aria-hidden /> Test saved key
+            <FlaskConical aria-hidden /> {t("billingUi.settings.testStripe")}
           </Button>
         }
       >
-        <Toggle label="Take card payments with Stripe" checked={form.stripe.enabled} onChange={(enabled) => set({ stripe: { ...form.stripe, enabled } })} />
+        <Toggle label={t("billingUi.settings.stripeToggle")} checked={form.stripe.enabled} onChange={(enabled) => set({ stripe: { ...form.stripe, enabled } })} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Secret key (sk_live_… or sk_test_…)" hint={secretHint(view.providers.stripe.secretKey, () => void removeSecret("stripe", "secretKey"))}>
+          <Field label={t("billingUi.settings.stripeSecret")} hint={secretHint(view.providers.stripe.secretKey, () => void removeSecret("stripe", "secretKey"))}>
             <Input
               type="password"
+              dir="ltr"
               autoComplete="off"
               value={form.stripe.secretKey}
               onChange={(e) => set({ stripe: { ...form.stripe, secretKey: e.target.value } })}
             />
           </Field>
           <Field
-            label="Webhook signing secret (whsec_…)"
+            label={t("billingUi.settings.stripeWebhook")}
             hint={secretHint(view.providers.stripe.webhookSecret, () => void removeSecret("stripe", "webhookSecret"))}
           >
             <Input
               type="password"
+              dir="ltr"
               autoComplete="off"
               value={form.stripe.webhookSecret}
               onChange={(e) => set({ stripe: { ...form.stripe, webhookSecret: e.target.value } })}
@@ -527,9 +559,7 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
           </Field>
         </div>
         <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground">
-            In Stripe → Developers → Webhooks, add an endpoint with this URL and select these events, then paste its signing secret above:
-          </p>
+          <p className="text-xs text-muted-foreground">{t("billingUi.settings.stripeWebhookHelp")}</p>
           <CopyBox value={view.providers.stripe.webhookUrl} />
           <div className="flex flex-wrap gap-1">
             {view.providers.stripe.events.map((event) => (
@@ -543,8 +573,8 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
       </Section>
 
       <Section
-        title="SSLCommerz"
-        hint="Bangladesh: bKash, Nagad, Rocket and cards. One-time payments, so plans are prepaid months or years; people get a reminder before theirs ends."
+        title={t("billingUi.settings.sslTitle")}
+        hint={t("billingUi.settings.sslHint")}
         actions={
           <Button
             size="sm"
@@ -553,22 +583,23 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
             disabled={!view.providers.sslcommerz.storePassword.set}
             onClick={() => void test("sslcommerz")}
           >
-            <FlaskConical aria-hidden /> Test saved store
+            <FlaskConical aria-hidden /> {t("billingUi.settings.testSsl")}
           </Button>
         }
       >
         <Toggle
-          label="Take payments with SSLCommerz"
+          label={t("billingUi.settings.sslToggle")}
           checked={form.sslcommerz.enabled}
           onChange={(enabled) => set({ sslcommerz: { ...form.sslcommerz, enabled } })}
         />
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Store ID">
-            <Input value={form.sslcommerz.storeId} onChange={(e) => set({ sslcommerz: { ...form.sslcommerz, storeId: e.target.value } })} />
+          <Field label={t("billingUi.settings.storeId")}>
+            <Input dir="ltr" value={form.sslcommerz.storeId} onChange={(e) => set({ sslcommerz: { ...form.sslcommerz, storeId: e.target.value } })} />
           </Field>
-          <Field label="Store password" hint={secretHint(view.providers.sslcommerz.storePassword, () => void removeSecret("sslcommerz", "storePassword"))}>
+          <Field label={t("billingUi.settings.storePassword")} hint={secretHint(view.providers.sslcommerz.storePassword, () => void removeSecret("sslcommerz", "storePassword"))}>
             <Input
               type="password"
+              dir="ltr"
               autoComplete="off"
               value={form.sslcommerz.storePassword}
               onChange={(e) => set({ sslcommerz: { ...form.sslcommerz, storePassword: e.target.value } })}
@@ -576,28 +607,23 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
           </Field>
         </div>
         <Toggle
-          label="Sandbox"
-          hint="Test payments against sandbox.sslcommerz.com. Turn off for live payments (securepay.sslcommerz.com)."
+          label={t("billingUi.settings.sandbox")}
+          hint={t("billingUi.settings.sandboxHint")}
           checked={form.sslcommerz.sandbox}
           onChange={(sandbox) => set({ sslcommerz: { ...form.sslcommerz, sandbox } })}
         />
         <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground">
-            Set this as the IPN URL in the SSLCommerz merchant panel (the success, fail and cancel pages are sent with each payment):
-          </p>
+          <p className="text-xs text-muted-foreground">{t("billingUi.settings.sslIpnHelp")}</p>
           <CopyBox value={view.providers.sslcommerz.ipnUrl} />
         </div>
         {results.sslcommerz && <Callout tone={results.sslcommerz.ok ? "info" : "danger"} title={results.sslcommerz.message} />}
       </Section>
 
-      <Section
-        title="Manual payments"
-        hint="Bank transfers, bKash or Nagad sent directly: people see these instructions; you record the payment in the table below."
-      >
-        <Toggle label="Show manual payment instructions" checked={form.manual.enabled} onChange={(enabled) => set({ manual: { ...form.manual, enabled } })} />
+      <Section title={t("billingUi.settings.manualTitle")} hint={t("billingUi.settings.manualHint")}>
+        <Toggle label={t("billingUi.settings.manualToggle")} checked={form.manual.enabled} onChange={(enabled) => set({ manual: { ...form.manual, enabled } })} />
         <Textarea
           rows={3}
-          placeholder="Send ৳600 (Pro, one month) to bKash 01XXXXXXXXX with your account email as the reference."
+          placeholder={t("billingUi.settings.manualPlaceholder")}
           value={form.manual.instructions}
           onChange={(e) => set({ manual: { ...form.manual, instructions: e.target.value } })}
         />
@@ -605,7 +631,7 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
 
       <div className="sticky bottom-2 z-10 flex justify-end">
         <Button onClick={() => void save()} loading={saving} className="shadow-md">
-          <Save aria-hidden /> Save billing settings
+          <Save aria-hidden /> {t("billingUi.settings.saveSettings")}
         </Button>
       </div>
     </div>

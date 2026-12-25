@@ -30,5 +30,13 @@ Use Modern Standard Arabic with Palestinian locale `ar-PS`. Keep product names, 
 | Exchange rate | سعر الصرف |
 | Savings goal | هدف ادخاري |
 | AI credits (usage units) | وحدات استخدام الذكاء الاصطناعي |
+| Copilot (assistant) | المساعد |
+| Suggestion (proposed change) | اقتراح |
+| Confirm | تأكيد |
+| Discard | تجاهل |
+| Goals | الأهداف |
+| Projects | المشاريع |
+| Upcoming bills | الفواتير القادمة |
+| Low-cash threshold | حد النقد المنخفض |
 
 Use `dir=auto` or explicit LTR isolation for mixed Arabic and Latin strings. Do not translate stored ledger data or infer financial rules from labels.

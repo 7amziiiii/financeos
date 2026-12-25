@@ -49,13 +49,14 @@ fn save_settings<R: Runtime>(app: &AppHandle<R>, settings: &Settings) -> Result<
 }
 
 /// Accepts `books.example.com` or a full URL; only http(s) servers.
+/// Errors are codes; the connect page shows them in the user's language.
 fn parse_server_url(input: &str) -> Result<Url, String> {
     let input = input.trim();
     let candidate = if input.contains("://") { input.to_string() } else { format!("http://{input}") };
-    let url = Url::parse(&candidate).map_err(|_| "That doesn't look like a server address.".to_string())?;
+    let url = Url::parse(&candidate).map_err(|_| "invalid_address".to_string())?;
     match url.scheme() {
         "http" | "https" if url.host_str().is_some() => Ok(url),
-        _ => Err("Use an http:// or https:// address.".to_string()),
+        _ => Err("invalid_scheme".to_string()),
     }
 }
 
@@ -75,7 +76,34 @@ fn connect_page_url(query: &str) -> Url {
 fn ensure_local<R: Runtime>(webview: &Webview<R>) -> Result<(), String> {
     let url = webview.url().map_err(|e| e.to_string())?;
     let local = url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost");
-    if local { Ok(()) } else { Err("Not allowed from this page.".to_string()) }
+    if local { Ok(()) } else { Err("not_allowed".to_string()) }
+}
+
+/// The system language, from the platform's user locale (no extra crates).
+#[cfg(windows)]
+fn system_locale() -> Option<String> {
+    extern "system" {
+        fn GetUserDefaultLocaleName(name: *mut u16, len: i32) -> i32;
+    }
+    let mut buf = [0u16; 85];
+    // SAFETY: the buffer holds `len` UTF-16 units and the call writes at most that many.
+    let written = unsafe { GetUserDefaultLocaleName(buf.as_mut_ptr(), buf.len() as i32) };
+    if written <= 0 {
+        return None;
+    }
+    // The count includes the terminating NUL.
+    Some(String::from_utf16_lossy(&buf[..(written as usize - 1)]))
+}
+
+#[cfg(not(windows))]
+fn system_locale() -> Option<String> {
+    ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .find_map(|key| std::env::var(key).ok().filter(|value| !value.is_empty()))
+}
+
+fn system_is_arabic() -> bool {
+    system_locale().is_some_and(|locale| locale.starts_with("ar"))
 }
 
 #[tauri::command]
@@ -95,7 +123,8 @@ fn connect<R: Runtime>(app: AppHandle<R>, webview: Webview<R>, url: String) -> R
 
 fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let reload = MenuItem::with_id(app, "reload", "Reload", true, Some("CmdOrCtrl+R"))?;
-    let change = MenuItem::with_id(app, "change-server", "Change server…", true, None::<&str>)?;
+    let change_label = if system_is_arabic() { "تغيير الخادم…" } else { "Change server…" };
+    let change = MenuItem::with_id(app, "change-server", change_label, true, None::<&str>)?;
     let quit = PredefinedMenuItem::quit(app, Some("Quit"))?;
     let file = Submenu::with_items(
         app,

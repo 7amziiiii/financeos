@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDateTime, timeAgo } from "@/lib/format";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 
 export type SupportRequestRow = {
@@ -30,6 +31,7 @@ export type SupportList = { items: SupportRequestRow[]; total: number; page: num
 /** Admin → Support: messages from the contact page and the in-app help form. */
 export function SupportRequests({ data, status, focus }: { data: SupportList; status: SupportStatus | null; focus: string | null }) {
   const router = useRouter();
+  const { t, locale } = useLocale();
   const [busy, setBusy] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(focus);
 
@@ -37,7 +39,7 @@ export function SupportRequests({ data, status, focus }: { data: SupportList; st
     setBusy(id);
     try {
       await clientApi("/admin/support", { method: "PATCH", body: { ids: [id], status: next } });
-      toast.success(next === "closed" ? "Marked as done" : "Reopened");
+      toast.success(next === "closed" ? t("adminUi.support.doneToast") : t("adminUi.support.reopenedToast"));
       router.refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -47,9 +49,9 @@ export function SupportRequests({ data, status, focus }: { data: SupportList; st
   };
 
   const tabs: Array<{ value: SupportStatus | null; label: string; count?: number }> = [
-    { value: "open", label: "Open", count: data.counts.open ?? 0 },
-    { value: "closed", label: "Done", count: data.counts.closed ?? 0 },
-    { value: null, label: "All" },
+    { value: "open", label: t("adminUi.support.tabOpen"), count: data.counts.open ?? 0 },
+    { value: "closed", label: t("adminUi.support.tabDone"), count: data.counts.closed ?? 0 },
+    { value: null, label: t("adminUi.support.tabAll") },
   ];
 
   return (
@@ -73,12 +75,12 @@ export function SupportRequests({ data, status, focus }: { data: SupportList; st
       {data.items.length === 0 ? (
         <EmptyState
           icon={Inbox}
-          title={status === "open" ? "No open requests" : "No requests here"}
-          description="Messages from the contact page and the in-app Help & support form appear here, and are also emailed to SUPPORT_EMAIL."
+          title={status === "open" ? t("adminUi.support.emptyOpenTitle") : t("adminUi.support.emptyTitle")}
+          description={t("adminUi.support.emptyDescription")}
           action={
             status !== null ? (
               <Button size="sm" variant="outline" render={<Link href="/admin/support?status=all" />}>
-                Show all requests
+                {t("adminUi.support.showAll")}
               </Button>
             ) : undefined
           }
@@ -91,7 +93,7 @@ export function SupportRequests({ data, status, focus }: { data: SupportList; st
               <li key={item.id} className="p-4">
                 <button
                   type="button"
-                  className="flex w-full items-start gap-3 text-left"
+                  className="flex w-full items-start gap-3 text-start"
                   onClick={() => setExpanded(open ? null : item.id)}
                   aria-expanded={open}
                 >
@@ -100,8 +102,8 @@ export function SupportRequests({ data, status, focus }: { data: SupportList; st
                     <span className="block truncate font-medium">{item.subject}</span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {item.name ? `${item.name} · ` : ""}
-                      {item.email} · {timeAgo(item.createdAt)}
-                      {item.userId ? " · signed in" : ""}
+                      <span dir="ltr">{item.email}</span> · {timeAgo(item.createdAt, locale)}
+                      {item.userId ? ` · ${t("adminUi.support.signedIn")}` : ""}
                     </span>
                   </span>
                 </button>
@@ -109,20 +111,29 @@ export function SupportRequests({ data, status, focus }: { data: SupportList; st
                   <div className="mt-3 space-y-3 ps-5">
                     <p className="whitespace-pre-wrap rounded-lg bg-muted/40 px-3 py-2 text-sm">{item.message}</p>
                     <p className="text-xs text-muted-foreground">
-                      {formatDateTime(item.createdAt)}
-                      {item.page ? ` · sent from ${item.page}` : ""} · ref {item.id.slice(-8).toUpperCase()}
+                      {formatDateTime(item.createdAt, locale)}
+                      {item.page ? ` · ${t("adminUi.support.sentFrom", { page: item.page })}` : ""} ·{" "}
+                      {t("adminUi.support.ref", { ref: item.id.slice(-8).toUpperCase() })}
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" render={<a href={`mailto:${item.email}?subject=${encodeURIComponent(`Re: ${item.subject}`)}`} />}>
-                        <Mail aria-hidden /> Reply by email
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        render={
+                          <a
+                            href={`mailto:${item.email}?subject=${encodeURIComponent(t("adminUi.support.replySubject", { subject: item.subject }))}`}
+                          />
+                        }
+                      >
+                        <Mail aria-hidden /> {t("adminUi.support.replyEmail")}
                       </Button>
                       {item.status === "open" ? (
                         <Button size="sm" onClick={() => setStatus(item.id, "closed")} loading={busy === item.id}>
-                          <CheckCircle2 aria-hidden /> Mark as done
+                          <CheckCircle2 aria-hidden /> {t("adminUi.support.markDone")}
                         </Button>
                       ) : (
                         <Button size="sm" variant="ghost" onClick={() => setStatus(item.id, "open")} loading={busy === item.id}>
-                          <RotateCcw aria-hidden /> Reopen
+                          <RotateCcw aria-hidden /> {t("adminUi.support.reopen")}
                         </Button>
                       )}
                     </div>

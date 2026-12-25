@@ -44,30 +44,30 @@ export function AuthNotice({ tone = "info", children, className }: { tone?: "inf
 }
 
 /** The user-facing version of a Better Auth error. */
-export function authErrorMessage(error: { code?: string; message?: string; status?: number } | null | undefined, fallback: string, t?: (key: import("@/lib/i18n").MessageKey) => string): string {
+export function authErrorMessage(error: { code?: string; message?: string; status?: number } | null | undefined, fallback: string, t: (key: import("@/lib/i18n").MessageKey) => string): string {
   if (!error) return fallback;
-  if (error.status === 429) return t?.("public.auth.errorTooMany") ?? "Too many attempts. Wait a minute, then try again.";
+  if (error.status === 429) return t("public.auth.errorTooMany");
   switch (error.code) {
     case "INVALID_EMAIL_OR_PASSWORD":
-      return t?.("public.auth.errorMismatch") ?? "That email and password do not match.";
+      return t("public.auth.errorMismatch");
     case "USER_ALREADY_EXISTS":
     case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
-      return t?.("public.auth.errorExists") ?? "An account with this email already exists. Sign in instead.";
+      return t("public.auth.errorExists");
     case "PASSWORD_TOO_SHORT":
-      return t?.("public.auth.errorShort") ?? "Use at least 10 characters.";
+      return t("public.auth.errorShort");
     case "PASSWORD_TOO_LONG":
-      return t?.("public.auth.errorLong") ?? "Use at most 128 characters.";
+      return t("public.auth.errorLong");
     case "BANNED_USER":
-      return t?.("public.auth.errorBanned") ?? "This account is suspended. Contact support if you think this is a mistake.";
+      return t("public.auth.errorBanned");
     case "EMAIL_PASSWORD_SIGN_UP_DISABLED":
-      return t?.("public.auth.errorClosed") ?? "New sign-ups are closed on this server.";
+      return t("public.auth.errorClosed");
     default:
       return fallback;
   }
 }
 
 /** "Send a new link" for an address that still needs verifying. */
-export function ResendVerification({ email, next, label = "Send a new link" }: { email: string; next?: string; label?: string }) {
+export function ResendVerification({ email, next, label }: { email: string; next?: string; label?: string }) {
   const { t } = useLocale();
   const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +90,7 @@ export function ResendVerification({ email, next, label = "Send a new link" }: {
             <MailCheck className="size-4" /> {t("public.auth.sentCheck")}
           </>
         ) : (
-          label
+          (label ?? t("public.auth.sendLink"))
         )}
       </Button>
       {error && <p className="text-xs text-destructive-foreground">{error}</p>}
@@ -113,7 +113,7 @@ function GoogleMark() {
 }
 
 /** "Continue with Google": shown only when the server has Google credentials. */
-export function GoogleButton({ next, label = "Continue with Google" }: { next: string; label?: string }) {
+export function GoogleButton({ next, label }: { next: string; label?: string }) {
   const { t } = useLocale();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,7 +130,7 @@ export function GoogleButton({ next, label = "Continue with Google" }: { next: s
   return (
     <div className="space-y-2">
       <Button type="button" variant="outline" className="w-full" loading={busy} onClick={() => void start()}>
-        <GoogleMark /> {label}
+        <GoogleMark /> {label ?? t("public.auth.googleContinue")}
       </Button>
       {error && <p className="text-xs text-destructive-foreground">{error}</p>}
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { type CommitmentKind, DEFAULT_REMINDER_OFFSETS, type Frequency, formatDay, relativeDays } from "@financeos/core";
+import { type CommitmentKind, DEFAULT_REMINDER_OFFSETS, diffDays, type Frequency, formatDay } from "@financeos/core";
 import {
   Banknote,
   BookOpen,
@@ -146,11 +146,11 @@ export function useCatalog(options: { projects: boolean }) {
   return { accounts: accounts.data ?? [], categories: categories.data ?? [], projects: projects.data ?? [] };
 }
 
-export function accountOptions(accounts: Account[], none = "No account"): Option[] {
+export function accountOptions(accounts: Account[], none: string): Option[] {
   return [{ value: NONE, label: none }, ...accounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))];
 }
 
-export function categoryOptions(categories: Category[], kind: "expense" | "income", none = "No category"): Option[] {
+export function categoryOptions(categories: Category[], kind: "expense" | "income", none: string): Option[] {
   const parents = categories.filter((c) => c.kind === kind && !c.parentId && !c.archived);
   const ordered: Category[] = [];
   for (const parent of parents) {
@@ -160,7 +160,7 @@ export function categoryOptions(categories: Category[], kind: "expense" | "incom
   return [{ value: NONE, label: none }, ...ordered.map((c) => ({ value: c.id, label: <span className={cn(c.parentId && "ps-3")}>{c.name}</span> }))];
 }
 
-export function projectOptions(projects: Project[], none = "No project"): Option[] {
+export function projectOptions(projects: Project[], none: string): Option[] {
   return [{ value: NONE, label: none }, ...projects.map((p) => ({ value: p.id, label: p.name }))];
 }
 
@@ -168,13 +168,13 @@ export const fromOption = (value: string) => (value === NONE ? null : value);
 
 /** "10 Oct 2027 · in 5 days". */
 export function DueDate({ date, today, className }: { date: string | null | undefined; today: string; className?: string }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   if (!date) return <span className={cn("text-muted-foreground", className)}>—</span>;
   const overdue = date < today;
   return (
     <span className={cn("tabular-nums", className)}>
-      {formatDay(date)}
-      <span className={cn("ms-1 text-xs", overdue ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>· {t(overdue ? "planning.shared.daysOverdue" : "planning.shared.daysFromNow", { count: Math.abs(Number(relativeDays(date, today).match(/\d+/)?.[0] ?? 0)) })}</span>
+      {formatDay(date, "medium", locale === "en" ? undefined : locale)}
+      <span className={cn("ms-1 text-xs", overdue ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>· {t(overdue ? "planning.shared.daysOverdue" : "planning.shared.daysFromNow", { count: Math.abs(diffDays(today, date)) })}</span>
     </span>
   );
 }
@@ -187,20 +187,22 @@ export function renewalStatement(
   subscription: Pick<SubscriptionView, "autoRenew" | "nextRenewalDate" | "expiryDate" | "derivedStatus" | "amount" | "currency">,
   money: (minor: number, currency?: string) => string,
   t: (key: import("@/lib/i18n").MessageKey, vars?: Record<string, string | number>) => string,
+  dateLocale?: string,
 ): { text: string; tone: "info" | "warn" | "muted" } {
   const amount = money(subscription.amount, subscription.currency);
+  const fmt = (day: string) => formatDay(day, "medium", dateLocale);
   if (subscription.derivedStatus === "cancellation_pending" || subscription.derivedStatus === "cancelled") {
     return subscription.expiryDate
-      ? { text: t("planning.shared.cancelledEnds", { date: formatDay(subscription.expiryDate) }), tone: "muted" }
+      ? { text: t("planning.shared.cancelledEnds", { date: fmt(subscription.expiryDate) }), tone: "muted" }
       : { text: t("planning.shared.cancelledNoRenewals"), tone: "muted" };
   }
   if (subscription.derivedStatus === "expired")
-    return { text: t("planning.shared.expired", { date: subscription.expiryDate ? ` ${formatDay(subscription.expiryDate)}` : "" }), tone: "warn" };
+    return { text: t("planning.shared.expired", { date: subscription.expiryDate ? ` ${fmt(subscription.expiryDate)}` : "" }), tone: "warn" };
   if (subscription.derivedStatus === "paused") return { text: t("planning.shared.pausedReminders"), tone: "muted" };
   if (!subscription.nextRenewalDate) return { text: t("planning.shared.noRenewal"), tone: "muted" };
-  if (subscription.autoRenew) return { text: t("planning.shared.expectedRenewal", { amount, date: formatDay(subscription.nextRenewalDate) }), tone: "info" };
+  if (subscription.autoRenew) return { text: t("planning.shared.expectedRenewal", { amount, date: fmt(subscription.nextRenewalDate) }), tone: "info" };
   const deadline = subscription.expiryDate && subscription.expiryDate < subscription.nextRenewalDate ? subscription.expiryDate : subscription.nextRenewalDate;
-  return { text: t("planning.shared.manualRenewal", { date: formatDay(deadline), amount }), tone: "warn" };
+  return { text: t("planning.shared.manualRenewal", { date: fmt(deadline), amount }), tone: "warn" };
 }
 
 export function AutoRenewBadge({ autoRenew }: { autoRenew: boolean }) {
@@ -299,7 +301,7 @@ export function ReminderOffsetsField({
         <span>
           {t("planning.shared.customReminders")}
           <span className="block text-xs text-muted-foreground">
-            {own ? t("planning.shared.onlyThisItem") : t("planning.shared.workspaceDefault", { days: workspaceDefault.map((o) => (o === 0 ? t("planning.shared.onTheDay") : `${o}d`)).join(", ") })}
+            {own ? t("planning.shared.onlyThisItem") : t("planning.shared.workspaceDefault", { days: workspaceDefault.map((o) => label(o)).join(", ") })}
           </span>
         </span>
         <Switch checked={own} onCheckedChange={(checked) => onChange(checked ? [...workspaceDefault] : null)} />

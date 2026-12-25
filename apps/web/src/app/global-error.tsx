@@ -2,6 +2,14 @@
 
 import { useEffect } from "react";
 import { reportClientError } from "@/lib/client-errors";
+import { getDirection, getLocale, LOCALE_COOKIE, translate } from "@/lib/i18n";
+
+// The root layout is gone here, so the locale comes from the cookie the app sets.
+function readLocale() {
+  if (typeof document === "undefined") return getLocale(undefined);
+  const match = document.cookie.match(new RegExp(`(?:^|; )${LOCALE_COOKIE}=([^;]*)`));
+  return getLocale(match?.[1]);
+}
 
 // Replaces the root layout when it fails, so it brings its own document and
 // styles: globals.css and the theme script are not loaded here.
@@ -24,20 +32,22 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
   useEffect(() => {
     reportClientError(error, "global");
   }, [error]);
+  const locale = readLocale();
+  const t = (key: "appUi.errors.global.title" | "appUi.errors.global.heading" | "appUi.errors.global.body" | "appUi.errors.global.retry") => translate(locale, key);
 
   return (
-    <html lang="en">
+    <html lang={locale} dir={getDirection(locale)}>
       <body>
-        <title>Something went wrong · FinanceOS</title>
+        <title>{t("appUi.errors.global.title")}</title>
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static styles for the fallback document */}
         <style dangerouslySetInnerHTML={{ __html: styles }} />
         <main>
-          <h1>FinanceOS could not load</h1>
-          <p>Something went wrong on our side. Your records are safe, and the error has been reported.</p>
+          <h1>{t("appUi.errors.global.heading")}</h1>
+          <p>{t("appUi.errors.global.body")}</p>
           <button type="button" onClick={retry}>
-            Try again
+            {t("appUi.errors.global.retry")}
           </button>
-          {error.digest && <small>Reference {error.digest}</small>}
+          {error.digest && <small>{translate(locale, "appUi.errors.page.reference", { reference: error.digest })}</small>}
         </main>
       </body>
     </html>

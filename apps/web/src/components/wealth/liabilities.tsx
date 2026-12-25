@@ -1,6 +1,6 @@
 "use client";
 
-import { FREQUENCY_LABELS, formatDay, minorToInput, today } from "@financeos/core";
+import { formatDay, minorToInput, today } from "@financeos/core";
 import { AlarmClock, CalendarClock, CircleAlert, HandCoins, Landmark, Pencil, Percent, Plus, Receipt, Trash2, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Liability, LiabilityDetail, LiabilityKind, LiabilityList, LiabilityPaymentResult, PayableList } from "@/lib/api/types/wealth";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import {
   AccountSelect,
@@ -26,7 +27,6 @@ import {
   Field,
   FormError,
   KindSelect,
-  LIABILITY_KIND_LABELS,
   LinkedTransactions,
   MoneyInput,
   NewParamOpener,
@@ -40,18 +40,49 @@ import {
 const ORDER: LiabilityKind[] = ["loan", "mortgage", "credit", "business_debt", "personal_debt", "payable", "other"];
 const PAYABLE_KINDS: LiabilityKind[] = ["payable", "personal_debt", "business_debt"];
 const SCHEDULE_FREQUENCIES = ["monthly", "quarterly", "half_yearly", "yearly", "weekly", "once"] as const;
+const FREQUENCY_KEYS = ["once", "weekly", "monthly", "quarterly", "half_yearly", "yearly"] as const;
+const STATUS_KEYS = ["active", "paid_off", "overdue", "cancelled"] as const;
+
+type Translate = ReturnType<typeof useLocale>["t"];
+
+/** Localized kind labels; the stored kind values are unchanged. */
+function useKindLabels(): Record<LiabilityKind, string> {
+  const { t } = useLocale();
+  return {
+    loan: t("wealth.liabilityKinds.loan"),
+    mortgage: t("wealth.liabilityKinds.mortgage"),
+    credit: t("wealth.liabilityKinds.credit"),
+    personal_debt: t("wealth.liabilityKinds.personal_debt"),
+    business_debt: t("wealth.liabilityKinds.business_debt"),
+    payable: t("wealth.liabilityKinds.payable"),
+    other: t("wealth.liabilityKinds.other"),
+  };
+}
+
+function frequencyLabel(t: Translate, value: string): string {
+  return (FREQUENCY_KEYS as readonly string[]).includes(value) ? t(`liabilitiesUi.frequency.${value as (typeof FREQUENCY_KEYS)[number]}`) : value;
+}
+
+function statusLabel(t: Translate, value: string): string {
+  return (STATUS_KEYS as readonly string[]).includes(value) ? t(`liabilitiesUi.status.${value as (typeof STATUS_KEYS)[number]}`) : value;
+}
 
 function paidShare(item: { paid: number; total: number }) {
   return item.total > 0 ? Math.round((item.paid / item.total) * 100) : 0;
 }
 
 function DueText({ status, dueDate, daysOverdue }: { status: string; dueDate: string | null; daysOverdue: number }) {
-  if (status === "paid_off") return <span className="text-xs text-muted-foreground">Paid off</span>;
-  if (status === "cancelled") return <span className="text-xs text-muted-foreground">Cancelled</span>;
-  if (!dueDate) return <span className="text-xs text-muted-foreground">No due date</span>;
+  const { t, locale } = useLocale();
+  if (status === "paid_off") return <span className="text-xs text-muted-foreground">{t("liabilitiesUi.due.paidOff")}</span>;
+  if (status === "cancelled") return <span className="text-xs text-muted-foreground">{t("liabilitiesUi.due.cancelled")}</span>;
+  if (!dueDate) return <span className="text-xs text-muted-foreground">{t("liabilitiesUi.due.noDueDate")}</span>;
   return (
     <span className={cn("text-xs", status === "overdue" ? "font-medium text-red-600 dark:text-red-400" : "text-muted-foreground")}>
-      {status === "overdue" ? `${daysOverdue} days overdue` : `Due ${formatDay(dueDate)}`}
+      {status === "overdue"
+        ? daysOverdue === 1
+          ? t("liabilitiesUi.due.overdueOne")
+          : t("liabilitiesUi.due.overdueMany", { count: daysOverdue })
+        : t("liabilitiesUi.due.dueOn", { date: formatDay(dueDate, "medium", locale === "en" ? undefined : locale) })}
     </span>
   );
 }
@@ -72,6 +103,8 @@ export function LiabilitiesView({
   projectFilter?: boolean;
 }) {
   const { money, canWrite } = useApp();
+  const { t } = useLocale();
+  const kindLabels = useKindLabels();
   const [creating, setCreating] = useState<LiabilityKind | null>(null);
   const [paying, setPaying] = useState<Liability | null>(null);
   const openCreate = useCallback(() => setCreating(view === "payables" ? "payable" : "loan"), [view]);
@@ -89,11 +122,11 @@ export function LiabilitiesView({
   const tabs = (
     <ParamTabs
       param="view"
-      label="View"
+      label={t("liabilitiesUi.nav.view")}
       value={view}
       options={[
-        { value: "all", label: "All debts" },
-        { value: "payables", label: "Payables" },
+        { value: "all", label: t("liabilitiesUi.nav.allDebts") },
+        { value: "payables", label: t("liabilitiesUi.nav.payables") },
       ]}
     />
   );
@@ -103,7 +136,7 @@ export function LiabilitiesView({
       href={view === "payables" ? "/wealth/liabilities?view=payables" : "/wealth/liabilities"}
       className="rounded-full bg-muted px-2.5 py-1 text-xs hover:bg-accent"
     >
-      One project only ✕
+      {t("liabilitiesUi.nav.projectOnly")}
     </Link>
   ) : null;
 
@@ -127,16 +160,16 @@ export function LiabilitiesView({
         {tabs}
         <EmptyState
           icon={Landmark}
-          title="Keep track of what you owe"
-          description="Bank loans, a mortgage, money borrowed from family, or bills you still have to pay. Payments reduce the balance; interest is kept apart as an expense."
+          title={t("liabilitiesUi.list.emptyTitle")}
+          description={t("liabilitiesUi.list.emptyDescription")}
           action={
             canWrite ? (
               <div className="flex flex-wrap justify-center gap-2">
                 <Button size="sm" onClick={() => setCreating("loan")}>
-                  <Plus className="size-3.5" /> Add a debt
+                  <Plus className="size-3.5" /> {t("liabilitiesUi.nav.addDebt")}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setCreating("payable")}>
-                  <Receipt className="size-3.5" /> Add a bill to pay
+                  <Receipt className="size-3.5" /> {t("liabilitiesUi.nav.addBill")}
                 </Button>
               </div>
             ) : undefined
@@ -155,26 +188,32 @@ export function LiabilitiesView({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Landmark} label="Total owed" value={money(list.totals.outstanding)} hint={`${list.totals.count} open`} href="/wealth/net-worth" />
+        <StatCard
+          icon={Landmark}
+          label={t("liabilitiesUi.list.totalOwed")}
+          value={money(list.totals.outstanding)}
+          hint={t("liabilitiesUi.list.openCount", { count: list.totals.count })}
+          href="/wealth/net-worth"
+        />
         <StatCard
           icon={AlarmClock}
-          label="Overdue"
+          label={t("liabilitiesUi.list.overdue")}
           value={money(list.totals.overdueOutstanding)}
-          hint={list.totals.overdueCount ? `${list.totals.overdueCount} past due` : "Nothing overdue"}
+          hint={list.totals.overdueCount ? t("liabilitiesUi.list.pastDue", { count: list.totals.overdueCount }) : t("liabilitiesUi.list.nothingOverdue")}
           tone={list.totals.overdueCount ? "danger" : "default"}
           href={list.totals.overdueCount ? "/wealth/liabilities?status=overdue" : undefined}
         />
         <StatCard
           icon={Receipt}
-          label="Bills and personal debts"
+          label={t("liabilitiesUi.list.billsAndDebts")}
           value={money(payables?.totals.remaining ?? 0)}
-          hint="See the Payables tab"
+          hint={t("liabilitiesUi.list.seePayables")}
           href="/wealth/liabilities?view=payables"
         />
         <StatCard
           icon={Wallet}
-          label="Largest group"
-          value={list.groups[0] ? LIABILITY_KIND_LABELS[list.groups[0].kind] : "—"}
+          label={t("liabilitiesUi.list.largestGroup")}
+          value={list.groups[0] ? kindLabels[list.groups[0].kind] : "—"}
           hint={list.groups[0] ? money(list.groups[0].outstanding) : undefined}
         />
       </div>
@@ -184,7 +223,7 @@ export function LiabilitiesView({
         {filterChip}
         {status && (
           <Link href="/wealth/liabilities" className="rounded-full bg-muted px-2.5 py-1 text-xs hover:bg-accent">
-            Status: {status.replace(/_/g, " ")} ✕
+            {t("liabilitiesUi.nav.statusChip", { status: statusLabel(t, status) })}
           </Link>
         )}
       </div>
@@ -195,7 +234,7 @@ export function LiabilitiesView({
           className="flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
         >
           <CircleAlert className="size-3.5 shrink-0" />
-          {list.unconvertible.map((u) => `${u.name} (${u.currency})`).join(", ")} — no exchange rate, left out of the totals. Add a rate.
+          {t("liabilitiesUi.list.unconvertible", { list: list.unconvertible.map((u) => `${u.name} (${u.currency})`).join(", ") })}
         </Link>
       )}
 
@@ -203,11 +242,11 @@ export function LiabilitiesView({
         <EmptyNote
           action={
             <Button size="sm" variant="outline" render={<Link href="/wealth/liabilities" />}>
-              Show all debts
+              {t("liabilitiesUi.list.showAllDebts")}
             </Button>
           }
         >
-          No debts with this status.
+          {t("liabilitiesUi.list.noDebtsWithStatus")}
         </EmptyNote>
       )}
 
@@ -216,8 +255,8 @@ export function LiabilitiesView({
         return (
           <section key={group.kind} className="space-y-2">
             <div className="flex items-baseline justify-between px-1">
-              <h2 className="text-xs font-medium text-muted-foreground">{LIABILITY_KIND_LABELS[group.kind]}</h2>
-              {summary && <span className="text-xs text-muted-foreground tabular-nums">{money(summary.outstanding)} owed</span>}
+              <h2 className="text-xs font-medium text-muted-foreground">{kindLabels[group.kind]}</h2>
+              {summary && <span className="text-xs text-muted-foreground tabular-nums">{t("liabilitiesUi.list.groupOwed", { amount: money(summary.outstanding) })}</span>}
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {group.items.map((item) => (
@@ -234,11 +273,11 @@ export function LiabilitiesView({
                         <p className="truncate text-sm font-medium">{item.name}</p>
                         <p className="truncate text-xs text-muted-foreground">{[item.counterparty, item.currency].filter(Boolean).join(" · ")}</p>
                       </div>
-                      <StatusBadge status={item.status === "paid_off" ? "paid" : item.status} label={item.status.replace(/_/g, " ")} />
+                      <StatusBadge status={item.status === "paid_off" ? "paid" : item.status} />
                     </div>
                     <p className="mt-2 text-xl font-semibold tabular-nums">{money(Math.max(0, item.outstanding), item.currency)}</p>
                     <p className="text-xs text-muted-foreground tabular-nums">
-                      of {money(item.total, item.currency)} · {money(item.paid, item.currency)} paid
+                      {t("liabilitiesUi.list.ofPaid", { total: money(item.total, item.currency), paid: money(item.paid, item.currency) })}
                     </p>
                     <ProgressBar value={paidShare(item)} tone={item.status === "overdue" ? "danger" : "good"} className="mt-2" />
                   </Link>
@@ -246,7 +285,7 @@ export function LiabilitiesView({
                     <DueText status={item.status} dueDate={item.dueDate} daysOverdue={item.daysOverdue} />
                     {canWrite && item.status !== "paid_off" && item.status !== "cancelled" && (
                       <Button size="xs" variant="outline" onClick={() => setPaying(item)}>
-                        <HandCoins className="size-3.5" /> Pay
+                        <HandCoins className="size-3.5" /> {t("liabilitiesUi.list.pay")}
                       </Button>
                     )}
                   </div>
@@ -263,17 +302,20 @@ export function LiabilitiesView({
 
 function PayablesTable({ payables, onPay, onCreate }: { payables: PayableList; onPay: (id: string) => void; onCreate: () => void }) {
   const { money, canWrite, isBusiness } = useApp();
+  const { t, locale } = useLocale();
+  const kindLabels = useKindLabels();
+  const dateLocale = locale === "en" ? undefined : locale;
   const { totals } = payables;
   if (!payables.items.length) {
     return (
       <EmptyState
         icon={Receipt}
-        title="No bills or personal debts"
-        description="A contractor's invoice you still owe, a supplier on credit, or money borrowed from a friend. Paying a bill records the expense in its category."
+        title={t("liabilitiesUi.payables.emptyTitle")}
+        description={t("liabilitiesUi.payables.emptyDescription")}
         action={
           canWrite ? (
             <Button size="sm" onClick={onCreate}>
-              <Plus className="size-3.5" /> Add a bill to pay
+              <Plus className="size-3.5" /> {t("liabilitiesUi.nav.addBill")}
             </Button>
           ) : undefined
         }
@@ -283,29 +325,29 @@ function PayablesTable({ payables, onPay, onCreate }: { payables: PayableList; o
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Receipt} label="Still to pay" value={money(totals.remaining)} hint={`${totals.count} open`} />
+        <StatCard icon={Receipt} label={t("liabilitiesUi.payables.stillToPay")} value={money(totals.remaining)} hint={t("liabilitiesUi.list.openCount", { count: totals.count })} />
         <StatCard
           icon={AlarmClock}
-          label="Overdue"
+          label={t("liabilitiesUi.list.overdue")}
           value={money(totals.overdue)}
-          hint={`${totals.overdueCount} past due`}
+          hint={t("liabilitiesUi.list.pastDue", { count: totals.overdueCount })}
           tone={totals.overdueCount ? "danger" : "default"}
         />
-        <StatCard icon={CalendarClock} label="Due in 30 days" value={money(totals.dueNext30Days)} />
-        <StatCard icon={Wallet} label="Tracked" value={String(payables.items.length)} hint="Including paid and cancelled" />
+        <StatCard icon={CalendarClock} label={t("liabilitiesUi.payables.dueIn30Days")} value={money(totals.dueNext30Days)} />
+        <StatCard icon={Wallet} label={t("liabilitiesUi.payables.tracked")} value={String(payables.items.length)} hint={t("liabilitiesUi.payables.trackedHint")} />
       </div>
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs text-muted-foreground">
-            <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-              <th>Owed to</th>
-              <th className="hidden md:table-cell">Due</th>
-              <th className="hidden text-right! md:table-cell">Amount</th>
-              <th className="hidden text-right! sm:table-cell">Paid</th>
-              <th className="text-right!">Remaining</th>
-              <th className="hidden lg:table-cell">Category</th>
-              {isBusiness && <th className="hidden lg:table-cell">Project</th>}
-              <th className="w-24">Status</th>
+            <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
+              <th>{t("liabilitiesUi.payables.owedTo")}</th>
+              <th className="hidden md:table-cell">{t("liabilitiesUi.payables.due")}</th>
+              <th className="hidden text-end! md:table-cell">{t("liabilitiesUi.payables.amount")}</th>
+              <th className="hidden text-end! sm:table-cell">{t("liabilitiesUi.payables.paid")}</th>
+              <th className="text-end!">{t("liabilitiesUi.payables.remaining")}</th>
+              <th className="hidden lg:table-cell">{t("liabilitiesUi.payables.category")}</th>
+              {isBusiness && <th className="hidden lg:table-cell">{t("liabilitiesUi.payables.project")}</th>}
+              <th className="w-24">{t("liabilitiesUi.payables.status")}</th>
               {canWrite && <th className="w-16" />}
             </tr>
           </thead>
@@ -317,26 +359,29 @@ function PayablesTable({ payables, onPay, onCreate }: { payables: PayableList; o
                     {p.counterparty ?? p.name}
                   </Link>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {p.counterparty ? p.name : LIABILITY_KIND_LABELS[p.kind]}
-                    <span className="md:hidden"> · {p.dueDate ? formatDay(p.dueDate, "short") : "no due date"}</span>
+                    {p.counterparty ? p.name : kindLabels[p.kind]}
+                    <span className="md:hidden">
+                      {" "}
+                      · {p.dueDate ? formatDay(p.dueDate, "short", dateLocale) : t("liabilitiesUi.due.noDueDate")}
+                    </span>
                   </span>
                 </td>
                 <td className="hidden md:table-cell">
                   <DueText status={p.status} dueDate={p.dueDate} daysOverdue={p.daysOverdue} />
                 </td>
-                <td className="hidden text-right tabular-nums md:table-cell">{money(p.amount, p.currency)}</td>
-                <td className="hidden text-right tabular-nums sm:table-cell">{money(p.paid, p.currency)}</td>
-                <td className="text-right font-medium tabular-nums">{money(p.remaining, p.currency)}</td>
+                <td className="hidden text-end tabular-nums md:table-cell">{money(p.amount, p.currency)}</td>
+                <td className="hidden text-end tabular-nums sm:table-cell">{money(p.paid, p.currency)}</td>
+                <td className="text-end font-medium tabular-nums">{money(p.remaining, p.currency)}</td>
                 <td className="hidden text-xs text-muted-foreground lg:table-cell">{p.categoryName ?? "—"}</td>
                 {isBusiness && <td className="hidden text-xs text-muted-foreground lg:table-cell">{p.projectName ?? "—"}</td>}
                 <td>
-                  <StatusBadge status={p.status === "paid_off" ? "paid" : p.status} label={p.status.replace(/_/g, " ")} />
+                  <StatusBadge status={p.status === "paid_off" ? "paid" : p.status} />
                 </td>
                 {canWrite && (
-                  <td className="text-right">
+                  <td className="text-end">
                     {p.remaining > 0 && p.status !== "cancelled" && (
                       <Button size="xs" variant="outline" onClick={() => onPay(p.id)}>
-                        Pay
+                        {t("liabilitiesUi.list.pay")}
                       </Button>
                     )}
                   </td>
@@ -352,12 +397,13 @@ function PayablesTable({ payables, onPay, onCreate }: { payables: PayableList; o
 
 export function AddLiabilityButton() {
   const { canWrite } = useApp();
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   if (!canWrite) return null;
   return (
     <>
       <Button size="xs" onClick={() => setOpen(true)}>
-        <Plus className="size-3.5" /> Add debt
+        <Plus className="size-3.5" /> {t("liabilitiesUi.nav.addDebt")}
       </Button>
       <LiabilityFormDialog open={open} onOpenChange={setOpen} defaultKind="loan" />
     </>
@@ -381,6 +427,8 @@ export function LiabilityFormDialog({
   const router = useRouter();
   const refresh = useRefresh();
   const { workspace, isBusiness } = useApp();
+  const { t } = useLocale();
+  const kindLabels = useKindLabels();
   const [kind, setKind] = useState<LiabilityKind>(defaultKind);
   const [name, setName] = useState("");
   const [counterparty, setCounterparty] = useState("");
@@ -435,10 +483,10 @@ export function LiabilityFormDialog({
     event.preventDefault();
     setError(null);
     const principalMinor = toMinor(principal, currency);
-    if (!principalMinor) return setError("Enter the amount borrowed or billed");
+    if (!principalMinor) return setError(t("liabilitiesUi.form.errAmount"));
     const owedMinor = owed ? toMinor(owed, currency) : principalMinor;
-    if (owedMinor === null) return setError("Enter what is still owed as a number");
-    if (rate && !/^\d+(\.\d+)?$/.test(rate.trim())) return setError("Enter the interest rate as a percentage, e.g. 9.5");
+    if (owedMinor === null) return setError(t("liabilitiesUi.form.errOwed"));
+    if (rate && !/^\d+(\.\d+)?$/.test(rate.trim())) return setError(t("liabilitiesUi.form.errRate"));
     const base = {
       kind,
       name: name.trim(),
@@ -457,11 +505,11 @@ export function LiabilityFormDialog({
     let schedule = null;
     if (!liability && withSchedule) {
       const amount = toMinor(installment, currency);
-      if (!amount) return setError("Enter the installment amount");
-      if (!firstDue) return setError("Choose when the first installment is due");
+      if (!amount) return setError(t("liabilitiesUi.form.errInstallment"));
+      if (!firstDue) return setError(t("liabilitiesUi.form.errFirstDue"));
       schedule = { amount, frequency, firstDueDate: firstDue, autoPay };
     }
-    if (!liability && received && !receivedInto) return setError("Choose the account the money went into");
+    if (!liability && received && !receivedInto) return setError(t("liabilitiesUi.form.errReceivedInto"));
     setSaving(true);
     try {
       if (liability) {
@@ -469,7 +517,7 @@ export function LiabilityFormDialog({
           method: "PATCH",
           body: base,
         });
-        toast.success("Saved");
+        toast.success(t("liabilitiesUi.form.saved"));
         refresh();
       } else {
         const created = await clientApi<LiabilityDetail>("/liabilities", {
@@ -480,8 +528,8 @@ export function LiabilityFormDialog({
             schedule,
           },
         });
-        toast.success(isBill ? "Bill added" : "Debt added", {
-          description: schedule ? "Installments are on your commitments calendar." : undefined,
+        toast.success(isBill ? t("liabilitiesUi.form.billAdded") : t("liabilitiesUi.form.debtAdded"), {
+          description: schedule ? t("liabilitiesUi.form.installmentsOnCalendar") : undefined,
         });
         refresh();
         router.push(`/wealth/liabilities/${created.id}`);
@@ -499,70 +547,76 @@ export function LiabilityFormDialog({
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{liability ? `Edit ${liability.name}` : isBill ? "Add a bill or debt" : "Add a debt"}</DialogTitle>
+            <DialogTitle>
+              {liability
+                ? t("liabilitiesUi.form.editTitle", { name: liability.name })
+                : isBill
+                  ? t("liabilitiesUi.form.addBillTitle")
+                  : t("liabilitiesUi.form.addDebtTitle")}
+            </DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Kind" htmlFor={`${id}-kind`}>
-                <KindSelect id={`${id}-kind`} value={kind} onChange={setKind} labels={LIABILITY_KIND_LABELS} />
+              <Field label={t("liabilitiesUi.form.kind")} htmlFor={`${id}-kind`}>
+                <KindSelect id={`${id}-kind`} value={kind} onChange={setKind} labels={kindLabels} />
               </Field>
-              <Field label="Currency" htmlFor={`${id}-currency`}>
+              <Field label={t("liabilitiesUi.form.currency")} htmlFor={`${id}-currency`}>
                 <CurrencySelect id={`${id}-currency`} value={currency} onChange={setCurrency} />
               </Field>
             </div>
-            <Field label="Name" htmlFor={`${id}-name`}>
+            <Field label={t("liabilitiesUi.form.name")} htmlFor={`${id}-name`}>
               <Input
                 id={`${id}-name`}
                 required
                 maxLength={120}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={isBill ? "Design agency invoice, Supplier credit…" : "Car loan, Home loan, Borrowed from Karim…"}
+                placeholder={isBill ? t("liabilitiesUi.form.namePlaceholderBill") : t("liabilitiesUi.form.namePlaceholderDebt")}
               />
             </Field>
-            <Field label={isBill ? "Owed to" : "Lender"} htmlFor={`${id}-counterparty`}>
+            <Field label={isBill ? t("liabilitiesUi.form.owedTo") : t("liabilitiesUi.form.lender")} htmlFor={`${id}-counterparty`}>
               <Input
                 id={`${id}-counterparty`}
                 value={counterparty}
                 onChange={(e) => setCounterparty(e.target.value)}
-                placeholder="City Bank, Pixel Studio, Karim…"
+                placeholder={t("liabilitiesUi.form.counterpartyPlaceholder")}
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label={isBill ? "Bill amount" : "Borrowed"} htmlFor={`${id}-principal`}>
+              <Field label={isBill ? t("liabilitiesUi.form.billAmount") : t("liabilitiesUi.form.borrowed")} htmlFor={`${id}-principal`}>
                 <MoneyInput id={`${id}-principal`} value={principal} onChange={setPrincipal} currency={currency} required />
               </Field>
               <Field
-                label={liability ? "Owed when added" : "Still owed"}
+                label={liability ? t("liabilitiesUi.form.owedWhenAdded") : t("liabilitiesUi.form.stillOwed")}
                 htmlFor={`${id}-owed`}
-                hint={liability ? "Payments since then are counted separately" : "Defaults to the full amount"}
+                hint={liability ? t("liabilitiesUi.form.owedWhenAddedHint") : t("liabilitiesUi.form.stillOwedHint")}
               >
                 <MoneyInput id={`${id}-owed`} value={owed} onChange={setOwed} currency={currency} placeholder={principal || "0"} />
               </Field>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <Field label="Since" htmlFor={`${id}-start`}>
+              <Field label={t("liabilitiesUi.form.since")} htmlFor={`${id}-start`}>
                 <Input id={`${id}-start`} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
               </Field>
-              <Field label="Due" htmlFor={`${id}-due`}>
+              <Field label={t("liabilitiesUi.form.due")} htmlFor={`${id}-due`}>
                 <Input id={`${id}-due`} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
               </Field>
-              <Field label="Interest %" htmlFor={`${id}-rate`}>
+              <Field label={t("liabilitiesUi.form.interestPercent")} htmlFor={`${id}-rate`}>
                 <Input id={`${id}-rate`} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="9.5" />
               </Field>
             </div>
             {isBill && (
-              <Field label="Expense category" htmlFor={`${id}-category`} hint="Paying the bill records the cost here.">
+              <Field label={t("liabilitiesUi.form.expenseCategory")} htmlFor={`${id}-category`} hint={t("liabilitiesUi.form.expenseCategoryHint")}>
                 <CategorySelect id={`${id}-category`} kind="expense" value={categoryId} onChange={setCategoryId} enabled={open} />
               </Field>
             )}
             {kind === "credit" && (
-              <Field label="Card account" htmlFor={`${id}-card`} hint="If the card is an account, its balance already counts in net worth.">
-                <AccountSelect id={`${id}-card`} value={accountId} onChange={setAccountId} noneLabel="Not an account here" enabled={open} />
+              <Field label={t("liabilitiesUi.form.cardAccount")} htmlFor={`${id}-card`} hint={t("liabilitiesUi.form.cardAccountHint")}>
+                <AccountSelect id={`${id}-card`} value={accountId} onChange={setAccountId} noneLabel={t("liabilitiesUi.form.notAnAccount")} enabled={open} />
               </Field>
             )}
             {isBusiness && (
-              <Field label="Project" htmlFor={`${id}-project`}>
+              <Field label={t("liabilitiesUi.form.project")} htmlFor={`${id}-project`}>
                 <ProjectSelect id={`${id}-project`} value={projectId} onChange={setProjectId} enabled={open} />
               </Field>
             )}
@@ -570,8 +624,8 @@ export function LiabilityFormDialog({
               <div className="space-y-2 rounded-lg border border-border px-3 py-2">
                 <SwitchRow
                   id={`${id}-received`}
-                  title="The money came into an account"
-                  hint="Records the borrowing as a loan — not income."
+                  title={t("liabilitiesUi.form.receivedTitle")}
+                  hint={t("liabilitiesUi.form.receivedHint")}
                   checked={received}
                   onCheckedChange={setReceived}
                 />
@@ -582,52 +636,52 @@ export function LiabilityFormDialog({
               <div className="space-y-2 rounded-lg border border-border px-3 py-2">
                 <SwitchRow
                   id={`${id}-schedule`}
-                  title="Pay it in installments"
-                  hint="Adds a schedule with reminders to your commitments."
+                  title={t("liabilitiesUi.form.scheduleTitle")}
+                  hint={t("liabilitiesUi.form.scheduleHint")}
                   checked={withSchedule}
                   onCheckedChange={setWithSchedule}
                 />
                 {withSchedule && (
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Installment" htmlFor={`${id}-installment`}>
+                    <Field label={t("liabilitiesUi.form.installment")} htmlFor={`${id}-installment`}>
                       <MoneyInput id={`${id}-installment`} value={installment} onChange={setInstallment} currency={currency} />
                     </Field>
-                    <Field label="Every" htmlFor={`${id}-frequency`}>
+                    <Field label={t("liabilitiesUi.form.every")} htmlFor={`${id}-frequency`}>
                       <Select value={frequency} onValueChange={(v) => typeof v === "string" && setFrequency(v as (typeof SCHEDULE_FREQUENCIES)[number])}>
                         <SelectTrigger id={`${id}-frequency`}>
-                          <SelectValue>{FREQUENCY_LABELS[frequency]}</SelectValue>
+                          <SelectValue>{frequencyLabel(t, frequency)}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           {SCHEDULE_FREQUENCIES.map((f) => (
                             <SelectItem key={f} value={f}>
-                              {FREQUENCY_LABELS[f]}
+                              {frequencyLabel(t, f)}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </Field>
-                    <Field label="First due" htmlFor={`${id}-first`}>
+                    <Field label={t("liabilitiesUi.form.firstDue")} htmlFor={`${id}-first`}>
                       <Input id={`${id}-first`} type="date" value={firstDue} onChange={(e) => setFirstDue(e.target.value)} />
                     </Field>
                     <div className="flex items-end justify-between gap-2 pb-2 text-sm">
-                      <label htmlFor={`${id}-autopay`}>Auto-debit</label>
+                      <label htmlFor={`${id}-autopay`}>{t("liabilitiesUi.form.autoDebit")}</label>
                       <Switch id={`${id}-autopay`} checked={autoPay} onCheckedChange={setAutoPay} />
                     </div>
                   </div>
                 )}
               </div>
             )}
-            <Field label="Notes" htmlFor={`${id}-notes`}>
+            <Field label={t("liabilitiesUi.form.notes")} htmlFor={`${id}-notes`}>
               <Textarea id={`${id}-notes`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
             <FormError error={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {liability ? "Save" : "Add"}
+              {liability ? t("common.actions.save") : t("liabilitiesUi.form.add")}
             </Button>
           </DialogFooter>
         </form>
@@ -641,6 +695,7 @@ export function PaymentDialog({ open, onOpenChange, liability }: { open: boolean
   const id = useId();
   const refresh = useRefresh();
   const { workspace, money } = useApp();
+  const { t } = useLocale();
   const bill = liability.kind === "payable";
   const [amount, setAmount] = useState("");
   const [interest, setInterest] = useState("");
@@ -677,10 +732,10 @@ export function PaymentDialog({ open, onOpenChange, liability }: { open: boolean
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!total) return setError("Enter the amount paid");
-    if (interestMinor === null || interestMinor > total) return setError("Interest has to be part of the payment");
-    if (!accountId) return setError("Choose the account you paid from");
-    if (!attachments.length) return setError("Attach the receipt. If a file is still uploading, wait for it to finish.");
+    if (!total) return setError(t("liabilitiesUi.payment.errAmount"));
+    if (interestMinor === null || interestMinor > total) return setError(t("liabilitiesUi.payment.errInterest"));
+    if (!accountId) return setError(t("liabilitiesUi.payment.errAccount"));
+    if (!attachments.length) return setError(t("liabilitiesUi.payment.errReceipt"));
     setSaving(true);
     setError(null);
     try {
@@ -696,9 +751,11 @@ export function PaymentDialog({ open, onOpenChange, liability }: { open: boolean
           attachmentFileIds: attachments.length ? attachments.map((file) => file.id) : undefined,
         },
       });
-      toast.success("Payment recorded", {
+      toast.success(t("liabilitiesUi.payment.recorded"), {
         description:
-          result.liability.status === "paid_off" ? "Paid off in full." : `${money(Math.max(0, result.liability.outstanding), liability.currency)} still owed.`,
+          result.liability.status === "paid_off"
+            ? t("liabilitiesUi.payment.paidOffInFull")
+            : t("liabilitiesUi.payment.stillOwedToast", { amount: money(Math.max(0, result.liability.outstanding), liability.currency) }),
       });
       refresh();
       setAttachments([]);
@@ -715,79 +772,86 @@ export function PaymentDialog({ open, onOpenChange, liability }: { open: boolean
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>Pay · {liability.name}</DialogTitle>
+            <DialogTitle>{t("liabilitiesUi.payment.title", { name: liability.name })}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              {money(outstanding, liability.currency)} owed
-              {liability.counterparty ? ` to ${liability.counterparty}` : ""}.
+              {t("liabilitiesUi.payment.owed", { amount: money(outstanding, liability.currency) })}
+              {liability.counterparty ? ` ${t("liabilitiesUi.payment.owedTo", { name: liability.counterparty })}` : ""}
             </p>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Amount paid" htmlFor={`${id}-amount`}>
+              <Field label={t("liabilitiesUi.payment.amountPaid")} htmlFor={`${id}-amount`}>
                 <MoneyInput id={`${id}-amount`} value={amount} onChange={setAmount} currency={liability.currency} required />
               </Field>
-              <Field label="Of which interest" htmlFor={`${id}-interest`}>
+              <Field label={t("liabilitiesUi.payment.ofWhichInterest")} htmlFor={`${id}-interest`}>
                 <MoneyInput id={`${id}-interest`} value={interest} onChange={setInterest} currency={liability.currency} placeholder="0" />
               </Field>
             </div>
             <Button type="button" variant="link" size="xs" className="h-auto px-0" onClick={() => setAmount(minorToInput(outstanding, liability.currency))}>
-              Pay the full {money(outstanding, liability.currency)}
+              {t("liabilitiesUi.payment.payFull", { amount: money(outstanding, liability.currency) })}
             </Button>
             {principal !== null && total ? (
               <div className="rounded-lg bg-muted px-3 py-2 text-sm">
                 <p className="flex justify-between gap-2">
-                  <span>Reduces what is owed</span>
+                  <span>{t("liabilitiesUi.payment.reducesOwed")}</span>
                   <span className="tabular-nums">{money(principal, liability.currency)}</span>
                 </p>
                 {interestMinor ? (
                   <p className="flex justify-between gap-2 text-muted-foreground">
-                    <span>Interest (an expense)</span>
+                    <span>{t("liabilitiesUi.payment.interestExpense")}</span>
                     <span className="tabular-nums">{money(interestMinor, liability.currency)}</span>
                   </p>
                 ) : null}
                 <p className={cn("flex justify-between gap-2 border-t border-border pt-1", principal > outstanding && "text-red-600 dark:text-red-400")}>
-                  <span>{principal > outstanding ? "More than is owed" : "Left to pay"}</span>
+                  <span>{principal > outstanding ? t("liabilitiesUi.payment.moreThanOwed") : t("liabilitiesUi.payment.leftToPay")}</span>
                   <span className="tabular-nums">{money(Math.max(0, outstanding - principal), liability.currency)}</span>
                 </p>
               </div>
             ) : null}
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Paid from" htmlFor={`${id}-account`}>
+              <Field label={t("liabilitiesUi.payment.paidFrom")} htmlFor={`${id}-account`}>
                 <AccountSelect id={`${id}-account`} value={accountId} onChange={setAccountId} enabled={open} />
               </Field>
-              <Field label="Date" htmlFor={`${id}-date`}>
+              <Field label={t("liabilitiesUi.payment.date")} htmlFor={`${id}-date`}>
                 <Input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
               </Field>
             </div>
             <Field
-              label="Record the payment as"
+              label={t("liabilitiesUi.payment.recordAs")}
               hint={
                 recordAs === "expense"
-                  ? `An expense${liability.categoryName ? ` in ${liability.categoryName}` : ""}: paying a bill is when its cost counts.`
-                  : "A debt payment: it reduces the debt and is not spending."
+                  ? liability.categoryName
+                    ? t("liabilitiesUi.payment.expenseHintCategory", { category: liability.categoryName })
+                    : t("liabilitiesUi.payment.expenseHint")
+                  : t("liabilitiesUi.payment.debtHint")
               }
             >
               <div className="flex gap-1.5">
                 <Button type="button" size="xs" variant={recordAs === "debt_payment" ? "default" : "outline"} onClick={() => setRecordAs("debt_payment")}>
-                  Debt payment
+                  {t("liabilitiesUi.payment.debtPayment")}
                 </Button>
                 <Button type="button" size="xs" variant={recordAs === "expense" ? "default" : "outline"} onClick={() => setRecordAs("expense")}>
-                  Expense (bill)
+                  {t("liabilitiesUi.payment.expenseBill")}
                 </Button>
               </div>
             </Field>
-            <Field label="Note" htmlFor={`${id}-note`}>
+            <Field label={t("liabilitiesUi.payment.note")} htmlFor={`${id}-note`}>
               <Input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
-            <AttachmentField value={attachments} onChange={setAttachments} label="Receipt (required)" hint="Saved with the payment transaction." />
+            <AttachmentField
+              value={attachments}
+              onChange={setAttachments}
+              label={t("liabilitiesUi.payment.receipt")}
+              hint={t("liabilitiesUi.payment.receiptHint")}
+            />
             <FormError error={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => close(false)}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              Record payment
+              {t("liabilitiesUi.payment.record")}
             </Button>
           </DialogFooter>
         </form>
@@ -800,6 +864,9 @@ export function PaymentDialog({ open, onOpenChange, liability }: { open: boolean
 
 export function LiabilityDetailView({ liability }: { liability: LiabilityDetail }) {
   const { money, canWrite } = useApp();
+  const { t, locale } = useLocale();
+  const kindLabels = useKindLabels();
+  const dateLocale = locale === "en" ? undefined : locale;
   const router = useRouter();
   const refresh = useRefresh();
   const [editing, setEditing] = useState(false);
@@ -815,7 +882,7 @@ export function LiabilityDetailView({ liability }: { liability: LiabilityDetail 
         method: "DELETE",
         query: { voidLinked: linked > 0 },
       });
-      toast.success("Deleted");
+      toast.success(t("liabilitiesUi.detail.deleted"));
       refresh();
       router.push("/wealth/liabilities");
     } catch (error) {
@@ -829,7 +896,7 @@ export function LiabilityDetailView({ liability }: { liability: LiabilityDetail 
         method: "PATCH",
         body: { status: cancelled ? "cancelled" : "active" },
       });
-      toast.success(cancelled ? "Marked as cancelled" : "Reopened");
+      toast.success(cancelled ? t("liabilitiesUi.detail.markedCancelled") : t("liabilitiesUi.detail.reopened"));
       refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -842,12 +909,12 @@ export function LiabilityDetailView({ liability }: { liability: LiabilityDetail 
         <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4">
           <div>
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              {[LIABILITY_KIND_LABELS[liability.kind], liability.counterparty, liability.currency].filter(Boolean).join(" · ")}
-              <StatusBadge status={liability.status === "paid_off" ? "paid" : liability.status} label={liability.status.replace(/_/g, " ")} />
+              {[kindLabels[liability.kind], liability.counterparty, liability.currency].filter(Boolean).join(" · ")}
+              <StatusBadge status={liability.status === "paid_off" ? "paid" : liability.status} />
             </p>
             <p className="mt-1 text-3xl font-semibold tabular-nums">{money(Math.max(0, liability.outstanding), liability.currency)}</p>
             <p className="text-xs text-muted-foreground tabular-nums">
-              owed of {money(liability.total, liability.currency)} · {money(liability.paid, liability.currency)} paid
+              {t("liabilitiesUi.detail.owedOf", { total: money(liability.total, liability.currency), paid: money(liability.paid, liability.currency) })}
             </p>
             <ProgressBar value={paidShare(liability)} tone={liability.status === "overdue" ? "danger" : "good"} className="mt-2" />
             <div className="mt-2">
@@ -855,7 +922,7 @@ export function LiabilityDetailView({ liability }: { liability: LiabilityDetail 
             </div>
             {liability.baseOutstanding === null && (
               <Link href="/settings/currency" className="block text-xs text-amber-600 hover:underline dark:text-amber-400">
-                No {liability.currency} exchange rate — left out of net worth. Add one.
+                {t("liabilitiesUi.detail.noRate", { currency: liability.currency })}
               </Link>
             )}
           </div>
@@ -863,25 +930,25 @@ export function LiabilityDetailView({ liability }: { liability: LiabilityDetail 
             <div className="flex flex-wrap gap-2">
               {open && (
                 <Button size="sm" onClick={() => setPaying(true)}>
-                  <HandCoins className="size-3.5" /> Record payment
+                  <HandCoins className="size-3.5" /> {t("liabilitiesUi.detail.recordPayment")}
                 </Button>
               )}
               <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                <Pencil className="size-3.5" /> Edit
+                <Pencil className="size-3.5" /> {t("liabilitiesUi.detail.edit")}
               </Button>
               {liability.status === "cancelled" ? (
                 <Button size="sm" variant="ghost" onClick={() => void setCancelled(false)}>
-                  Reopen
+                  {t("liabilitiesUi.detail.reopen")}
                 </Button>
               ) : (
                 open && (
                   <Button size="sm" variant="ghost" onClick={() => setCancelling(true)}>
-                    Cancel debt
+                    {t("liabilitiesUi.detail.cancelDebt")}
                   </Button>
                 )
               )}
               <Button size="sm" variant="ghost" onClick={() => setDeleting(true)}>
-                <Trash2 className="size-3.5" /> Delete
+                <Trash2 className="size-3.5" /> {t("liabilitiesUi.detail.delete")}
               </Button>
             </div>
           )}
@@ -889,43 +956,52 @@ export function LiabilityDetailView({ liability }: { liability: LiabilityDetail 
         <div className="grid grid-cols-2 gap-3 self-start">
           <StatCard
             icon={Landmark}
-            label="Borrowed or billed"
+            label={t("liabilitiesUi.detail.borrowedOrBilled")}
             value={money(liability.total, liability.currency)}
-            hint={liability.borrowed ? `${money(liability.borrowed, liability.currency)} received into accounts` : undefined}
+            hint={liability.borrowed ? t("liabilitiesUi.detail.receivedIntoAccounts", { amount: money(liability.borrowed, liability.currency) }) : undefined}
           />
           <StatCard
             icon={Wallet}
-            label="Paid down"
+            label={t("liabilitiesUi.detail.paidDown")}
             value={money(liability.paid, liability.currency)}
-            hint={liability.lastPaymentDate ? `Last on ${formatDay(liability.lastPaymentDate)}` : "No payments yet"}
+            hint={
+              liability.lastPaymentDate
+                ? t("liabilitiesUi.detail.lastOn", { date: formatDay(liability.lastPaymentDate, "medium", dateLocale) })
+                : t("liabilitiesUi.detail.noPaymentsYet")
+            }
           />
           <StatCard
             icon={Percent}
-            label="Interest paid"
+            label={t("liabilitiesUi.detail.interestPaid")}
             value={money(liability.interestPaid, liability.currency)}
-            hint={liability.interestRate ? `${Number(liability.interestRate)}% a year` : "Recorded as an expense"}
+            hint={liability.interestRate ? t("liabilitiesUi.detail.ratePerYear", { rate: Number(liability.interestRate) }) : t("liabilitiesUi.detail.recordedAsExpense")}
           />
           <StatCard
             icon={CalendarClock}
-            label="Next installment"
-            value={liability.nextDueDate ? formatDay(liability.nextDueDate) : "—"}
-            hint={liability.commitments.length ? `${liability.commitments.length} schedule` : "No schedule"}
+            label={t("liabilitiesUi.detail.nextInstallment")}
+            value={liability.nextDueDate ? formatDay(liability.nextDueDate, "medium", dateLocale) : "—"}
+            hint={liability.commitments.length ? t("liabilitiesUi.detail.scheduleCount", { count: liability.commitments.length }) : t("liabilitiesUi.detail.noSchedule")}
             href={liability.commitments.length ? "/commitments?kind=loan_payment" : undefined}
           />
         </div>
       </div>
 
       {liability.commitments.length > 0 && (
-        <Section title="Installment schedule" hint="Commitments with reminders" href="/commitments?kind=loan_payment" linkLabel="Commitments">
+        <Section
+          title={t("liabilitiesUi.detail.installmentSchedule")}
+          hint={t("liabilitiesUi.detail.schedulesHint")}
+          href="/commitments?kind=loan_payment"
+          linkLabel={t("liabilitiesUi.detail.commitments")}
+        >
           <ul className="divide-y divide-border">
             {liability.commitments.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 py-2">
                 <span className="min-w-0">
                   <span className="block truncate text-sm">{c.name}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {FREQUENCY_LABELS[c.frequency as keyof typeof FREQUENCY_LABELS] ?? c.frequency}
-                    {c.autoPay ? " · auto-debit" : ""}
-                    {c.nextDueDate ? ` · next ${formatDay(c.nextDueDate)}` : ""}
+                    {frequencyLabel(t, c.frequency)}
+                    {c.autoPay ? ` · ${t("liabilitiesUi.detail.autoDebit")}` : ""}
+                    {c.nextDueDate ? ` · ${t("liabilitiesUi.detail.nextDate", { date: formatDay(c.nextDueDate, "medium", dateLocale) })}` : ""}
                   </span>
                 </span>
                 <span className="flex items-center gap-2">
@@ -938,7 +1014,7 @@ export function LiabilityDetailView({ liability }: { liability: LiabilityDetail 
         </Section>
       )}
 
-      <Section title="Payment history" hint="Borrowing, payments, and interest paid with them">
+      <Section title={t("liabilitiesUi.detail.paymentHistory")} hint={t("liabilitiesUi.detail.paymentHistoryHint")}>
         {linked ? (
           <LinkedTransactions items={liability.transactions} empty="" />
         ) : (
@@ -946,38 +1022,41 @@ export function LiabilityDetailView({ liability }: { liability: LiabilityDetail 
             action={
               canWrite && open ? (
                 <Button size="xs" variant="outline" onClick={() => setPaying(true)}>
-                  <HandCoins className="size-3.5" /> Record a payment
+                  <HandCoins className="size-3.5" /> {t("liabilitiesUi.detail.recordAPayment")}
                 </Button>
               ) : undefined
             }
           >
-            No payments recorded yet.
+            {t("liabilitiesUi.detail.noPaymentsRecorded")}
           </EmptyNote>
         )}
       </Section>
 
-      <Section title="Details">
+      <Section title={t("liabilitiesUi.detail.details")}>
         <Facts
           items={[
             {
-              label: "Opening balance owed",
+              label: t("liabilitiesUi.detail.openingBalance"),
               value: money(liability.openingOutstanding, liability.currency),
             },
             {
-              label: "Since",
-              value: liability.startDate ? formatDay(liability.startDate) : "—",
+              label: t("liabilitiesUi.detail.since"),
+              value: liability.startDate ? formatDay(liability.startDate, "medium", dateLocale) : "—",
             },
             {
-              label: "Due",
-              value: liability.dueDate ? formatDay(liability.dueDate) : "—",
+              label: t("liabilitiesUi.detail.due"),
+              value: liability.dueDate ? formatDay(liability.dueDate, "medium", dateLocale) : "—",
             },
-            liability.categoryName ? { label: "Category", value: liability.categoryName } : false,
-            liability.projectName ? { label: "Project", value: liability.projectName } : false,
+            liability.categoryName ? { label: t("liabilitiesUi.detail.category"), value: liability.categoryName } : false,
+            liability.projectName ? { label: t("liabilitiesUi.detail.project"), value: liability.projectName } : false,
             liability.unconvertedFlows > 0 && {
-              label: "Not converted",
-              value: `${liability.unconvertedFlows} transactions without an exchange rate`,
+              label: t("liabilitiesUi.detail.notConverted"),
+              value:
+                liability.unconvertedFlows === 1
+                  ? t("liabilitiesUi.detail.unconvertedOne")
+                  : t("liabilitiesUi.detail.unconvertedMany", { count: liability.unconvertedFlows }),
             },
-            liability.notes ? { label: "Notes", value: liability.notes } : false,
+            liability.notes ? { label: t("liabilitiesUi.detail.notes"), value: liability.notes } : false,
           ]}
         />
       </Section>
@@ -987,21 +1066,23 @@ export function LiabilityDetailView({ liability }: { liability: LiabilityDetail 
       <ConfirmDialog
         open={cancelling}
         onOpenChange={setCancelling}
-        title="Cancel this debt?"
-        description="Use this when it was forgiven or written off. It stops counting in net worth; payments already made stay in the ledger."
-        confirmLabel="Cancel debt"
+        title={t("liabilitiesUi.detail.cancelTitle")}
+        description={t("liabilitiesUi.detail.cancelDescription")}
+        confirmLabel={t("liabilitiesUi.detail.cancelDebt")}
         onConfirm={() => setCancelled(true)}
       />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`Delete ${liability.name}?`}
+        title={t("liabilitiesUi.detail.deleteTitle", { name: liability.name })}
         description={
           linked
-            ? `Its ${linked} linked transaction${linked === 1 ? " is" : "s are"} voided too (borrowing, payments and interest), so balances change back. To keep the history, cancel it instead.`
-            : "It is removed; no money moved through it."
+            ? linked === 1
+              ? t("liabilitiesUi.detail.deleteLinkedOne")
+              : t("liabilitiesUi.detail.deleteLinkedMany", { count: linked })
+            : t("liabilitiesUi.detail.deleteUnlinked")
         }
-        confirmLabel={linked ? "Delete and void" : "Delete"}
+        confirmLabel={linked ? t("liabilitiesUi.detail.deleteAndVoid") : t("liabilitiesUi.detail.delete")}
         onConfirm={remove}
       />
     </div>

@@ -14,9 +14,10 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import { fileUrl } from "@/lib/api/files";
 import type { OccurrenceView, SubscriptionDetail } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
+import type { MessageKey } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
-import { useLocale } from "@/lib/locale-context";
 import { ConfirmDialog, OccurrenceTable } from "./occurrence-history";
 import { MarkPaidDialog, type PayTarget, SkipDialog, type SkipTarget, undoPayment } from "./payment-dialogs";
 import { AutoRenewBadge, DueDate, Field, PriceChangeBadge, renewalStatement } from "./shared";
@@ -25,9 +26,12 @@ import { StatusMenu } from "./subscription-status";
 
 export function SubscriptionDetailView({ subscription: s }: { subscription: SubscriptionDetail }) {
   const { money, canWrite, workspace, isBusiness } = useApp();
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const router = useRouter();
   const id = useId();
   const day = today(workspace.timezone);
+  const d = (key: string, vars?: Record<string, string | number>) => t(`subscriptionsUi.detail.${key}` as MessageKey, vars);
   const [editing, setEditing] = useState(false);
   const [paying, setPaying] = useState<PayTarget | null>(null);
   const [skipping, setSkipping] = useState<SkipTarget | null>(null);
@@ -38,11 +42,11 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
-  const { t } = useLocale();
-  const statement = renewalStatement(s, money, t);
+  const statement = renewalStatement(s, money, t, dateLocale);
   const stopped = s.derivedStatus === "cancelled" || s.derivedStatus === "cancellation_pending" || s.derivedStatus === "expired";
   const paused = s.derivedStatus === "paused";
   const next = s.renewals.find((o) => o.id === s.nextOccurrenceId) ?? null;
+  const fmt = (value: string, style: "short" | "medium" = "medium") => formatDay(value, style, dateLocale);
 
   const payTarget = (o: OccurrenceView): PayTarget => ({
     occurrenceId: o.id,
@@ -77,7 +81,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
         "cancel",
         `/subscriptions/${s.id}/cancel`,
         { effectiveDate: effectiveDate || null, reason: reason.trim() || null },
-        "Subscription cancelled; the history is kept",
+        d("cancelledToast"),
       )
     ) {
       setCancelOpen(false);
@@ -88,7 +92,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
     setBusy("delete");
     try {
       const result = await clientApi<{ deleted: boolean; ended: boolean }>(`/subscriptions/${s.id}`, { method: "DELETE" });
-      toast.success(result.deleted ? "Subscription deleted" : "It has payment history, so it was cancelled and kept");
+      toast.success(result.deleted ? d("deletedToast") : d("keptToast"));
       invalidateApiCache("/subscriptions");
       if (result.deleted) router.push("/subscriptions");
       router.refresh();
@@ -101,6 +105,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
   };
 
   const reminders = s.reminderOffsets?.length ? s.reminderOffsets : (workspace.settings.reminderOffsets ?? DEFAULT_REMINDER_OFFSETS);
+  const reminderList = reminders.map((o) => (o === 0 ? d("onTheDay") : `${o}d`)).join(", ");
 
   return (
     <div className="space-y-4">
@@ -116,41 +121,41 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
               <p className="mt-2 text-3xl font-semibold tabular-nums">{money(s.amount, s.currency)}</p>
               <p className="text-sm text-muted-foreground">
                 {s.billingLabel}
-                {s.currency !== s.baseCurrency && s.baseAmount !== null ? ` · ≈ ${money(s.baseAmount)}` : ""} ·{" "}
-                {money(s.monthlyEquivalentBase ?? s.monthlyEquivalent, s.monthlyEquivalentBase !== null ? undefined : s.currency)}/month
+                {s.currency !== s.baseCurrency && s.baseAmount !== null ? ` · ${d("converted", { amount: money(s.baseAmount) })}` : ""} ·{" "}
+                {d("perMonth", { amount: money(s.monthlyEquivalentBase ?? s.monthlyEquivalent, s.monthlyEquivalentBase !== null ? undefined : s.currency) })}
               </p>
             </div>
             {canWrite && (
               <DropdownMenu>
-                <DropdownMenuTrigger render={<Button aria-label="More actions" size="icon-sm" variant="ghost" />}>
+                <DropdownMenuTrigger render={<Button aria-label={d("moreActions")} size="icon-sm" variant="ghost" />}>
                   <MoreHorizontal className="size-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-44">
                   <DropdownMenuItem onClick={() => setEditing(true)}>
-                    <Pencil className="size-3.5" /> Edit
+                    <Pencil className="size-3.5" /> {d("edit")}
                   </DropdownMenuItem>
                   {!stopped &&
                     (paused ? (
-                      <DropdownMenuItem onClick={() => void act("resume", `/subscriptions/${s.id}/resume`, undefined, "Resumed")}>
-                        <Play className="size-3.5" /> Resume
+                      <DropdownMenuItem onClick={() => void act("resume", `/subscriptions/${s.id}/resume`, undefined, d("resumed"))}>
+                        <Play className="size-3.5" /> {d("resume")}
                       </DropdownMenuItem>
                     ) : (
-                      <DropdownMenuItem onClick={() => void act("pause", `/subscriptions/${s.id}/pause`, undefined, "Paused; reminders stop until you resume")}>
-                        <Pause className="size-3.5" /> Pause
+                      <DropdownMenuItem onClick={() => void act("pause", `/subscriptions/${s.id}/pause`, undefined, d("pausedToast"))}>
+                        <Pause className="size-3.5" /> {d("pause")}
                       </DropdownMenuItem>
                     ))}
                   {stopped ? (
-                    <DropdownMenuItem onClick={() => void act("resume", `/subscriptions/${s.id}/resume`, undefined, "Reactivated")}>
-                      <Play className="size-3.5" /> Reactivate
+                    <DropdownMenuItem onClick={() => void act("resume", `/subscriptions/${s.id}/resume`, undefined, d("reactivated"))}>
+                      <Play className="size-3.5" /> {d("reactivate")}
                     </DropdownMenuItem>
                   ) : (
                     <DropdownMenuItem onClick={() => setCancelOpen(true)}>
-                      <Ban className="size-3.5" /> Cancel subscription
+                      <Ban className="size-3.5" /> {d("cancel")}
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
-                    <Trash2 className="size-3.5" /> Delete
+                    <Trash2 className="size-3.5" /> {d("delete")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -172,51 +177,54 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
             <div className="flex flex-wrap gap-2">
               {next && (
                 <Button size="sm" onClick={() => setPaying(payTarget(next))}>
-                  <CheckCircle2 className="size-3.5" /> Mark {formatDay(next.dueDate, "short")} as paid
+                  <CheckCircle2 className="size-3.5" /> {d("markPaid", { date: fmt(next.dueDate, "short") })}
                 </Button>
               )}
               {next && (
                 <Button size="sm" variant="outline" onClick={() => setSkipping({ occurrenceId: next.id, name: s.name, dueDate: next.dueDate })}>
-                  Skip
+                  {d("skip")}
                 </Button>
               )}
               <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                <Pencil className="size-3.5" /> Edit
+                <Pencil className="size-3.5" /> {d("edit")}
               </Button>
               {!stopped && (
                 <Button size="sm" variant="ghost" onClick={() => setCancelOpen(true)}>
-                  <Ban className="size-3.5" /> Cancel
+                  <Ban className="size-3.5" /> {d("cancelShort")}
                 </Button>
               )}
             </div>
           )}
         </div>
 
-        <Section title="Details">
+        <Section title={d("details")}>
           <Facts
             items={[
-              { label: "Provider", value: s.provider },
-              s.planName ? { label: "Plan", value: s.planName } : false,
-              { label: "Next renewal", value: <DueDate date={s.nextRenewalDate} today={day} /> },
-              { label: "Expiry date", value: s.expiryDate ? <DueDate date={s.expiryDate} today={day} /> : "—" },
-              { label: "Cancellation deadline", value: s.cancellationDeadline ? <DueDate date={s.cancellationDeadline} today={day} /> : "None" },
-              s.trialEndsOn ? { label: "Trial ends", value: <DueDate date={s.trialEndsOn} today={day} /> } : false,
-              { label: "Purchased", value: s.purchaseDate ? formatDay(s.purchaseDate) : "—" },
-              { label: "Started", value: s.startDate ? formatDay(s.startDate) : "—" },
-              s.cancelledAt ? { label: "Cancelled", value: formatDay(s.cancelledAt.slice(0, 10)) } : false,
-              { label: "Paid from", value: s.accountName ?? "—" },
-              { label: "Category", value: s.categoryName ?? "Uncategorized" },
-              isBusiness ? { label: "Project", value: s.projectName ?? "No project" } : false,
+              { label: d("facts.provider"), value: s.provider },
+              s.planName ? { label: d("facts.plan"), value: s.planName } : false,
+              { label: d("facts.nextRenewal"), value: <DueDate date={s.nextRenewalDate} today={day} /> },
+              { label: d("facts.expiryDate"), value: s.expiryDate ? <DueDate date={s.expiryDate} today={day} /> : "—" },
               {
-                label: "Annual cost",
+                label: d("facts.cancellationDeadline"),
+                value: s.cancellationDeadline ? <DueDate date={s.cancellationDeadline} today={day} /> : d("facts.noDeadline"),
+              },
+              s.trialEndsOn ? { label: d("facts.trialEnds"), value: <DueDate date={s.trialEndsOn} today={day} /> } : false,
+              { label: d("facts.purchased"), value: s.purchaseDate ? fmt(s.purchaseDate) : "—" },
+              { label: d("facts.started"), value: s.startDate ? fmt(s.startDate) : "—" },
+              s.cancelledAt ? { label: d("facts.cancelled"), value: fmt(s.cancelledAt.slice(0, 10)) } : false,
+              { label: d("facts.paidFrom"), value: s.accountName ?? "—" },
+              { label: d("facts.category"), value: s.categoryName ?? d("uncategorized") },
+              isBusiness ? { label: d("facts.project"), value: s.projectName ?? d("noProject") } : false,
+              {
+                label: d("facts.annualCost"),
                 value: <span className="tabular-nums">{money(s.annualCostBase ?? s.annualCost, s.annualCostBase !== null ? undefined : s.currency)}</span>,
               },
               {
-                label: "Reminders",
-                value: `${reminders.map((o) => (o === 0 ? "on the day" : `${o}d`)).join(", ")}${s.reminderOffsets?.length ? "" : " (default)"}`,
+                label: d("facts.reminders"),
+                value: s.reminderOffsets?.length ? reminderList : d("defaultReminders", { reminders: reminderList }),
               },
               {
-                label: "Invoice",
+                label: d("facts.invoice"),
                 value: s.attachmentFileId ? (
                   <a
                     href={fileUrl(s.attachmentFileId)}
@@ -224,7 +232,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
                   >
-                    <Paperclip className="size-3.5" aria-hidden /> Open
+                    <Paperclip className="size-3.5" aria-hidden /> {d("open")}
                   </a>
                 ) : canWrite ? (
                   <button
@@ -232,7 +240,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
                     onClick={() => setEditing(true)}
                     className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                   >
-                    Attach
+                    {d("attach")}
                   </button>
                 ) : (
                   "—"
@@ -247,43 +255,40 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard
           icon={Receipt}
-          label="Renewals paid"
+          label={d("stats.renewalsPaid")}
           value={s.stats.paidCount}
-          hint={s.stats.skippedCount ? `${s.stats.skippedCount} skipped` : "Since the purchase"}
+          hint={s.stats.skippedCount ? d("stats.skipped", { count: s.stats.skippedCount }) : d("stats.sincePurchase")}
         />
         <StatCard
           icon={Wallet}
-          label="Total paid"
+          label={d("stats.totalPaid")}
           value={money(s.stats.totalPaidBase)}
-          hint="From the linked transactions"
+          hint={d("stats.fromTransactions")}
           href={s.stats.transactionsHref ?? undefined}
         />
         <StatCard
           icon={CalendarClock}
-          label="Last paid"
-          value={s.stats.lastPaidOn ? formatDay(s.stats.lastPaidOn, "short") : "—"}
-          hint={s.stats.lastPaidOn ? relativeDays(s.stats.lastPaidOn, day) : "No payment yet"}
+          label={d("stats.lastPaid")}
+          value={s.stats.lastPaidOn ? fmt(s.stats.lastPaidOn, "short") : "—"}
+          hint={s.stats.lastPaidOn ? relativeDays(s.stats.lastPaidOn, day, locale) : d("stats.noPayment")}
         />
         <StatCard
           icon={TrendingUp}
-          label="Price changes"
+          label={d("stats.priceChanges")}
           value={s.priceChanges.length}
           hint={
             s.priceChanges[0]
-              ? `Latest ${s.priceChanges[0].percent !== null ? `${s.priceChanges[0].percent > 0 ? "+" : ""}${s.priceChanges[0].percent}%` : ""}`
-              : "Same price so far"
+              ? d("stats.latest", {
+                  percent: s.priceChanges[0].percent !== null ? `${s.priceChanges[0].percent > 0 ? "+" : ""}${s.priceChanges[0].percent}%` : "",
+                })
+              : d("stats.samePrice")
           }
           tone={s.priceChanges[0]?.direction === "increase" ? "warn" : "default"}
         />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
-        <Section
-          title="Renewal history"
-          hint="Each renewal with the transaction that paid it"
-          href={s.stats.transactionsHref ?? undefined}
-          linkLabel="All payments"
-        >
+        <Section title={d("renewalHistory")} hint={d("renewalHistoryHint")} href={s.stats.transactionsHref ?? undefined} linkLabel={d("allPayments")}>
           <OccurrenceTable
             renewal
             occurrences={s.renewals}
@@ -294,9 +299,9 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
           />
         </Section>
         <div className="space-y-4">
-          <Section title="Upcoming renewals">
+          <Section title={d("upcomingRenewals")}>
             {s.upcomingRenewals.length === 0 ? (
-              <EmptyNote>No renewals scheduled.</EmptyNote>
+              <EmptyNote>{d("noRenewals")}</EmptyNote>
             ) : (
               <ul className="divide-y divide-border">
                 {s.upcomingRenewals.map((r) => (
@@ -309,12 +314,12 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
             )}
           </Section>
           {s.priceChanges.length > 0 && (
-            <Section title="Price changes">
+            <Section title={d("priceChangesTitle")}>
               <ul className="space-y-2">
                 {s.priceChanges.map((p) => (
                   <li key={p.occurrenceId} className="text-sm">
                     <div className="flex items-center justify-between gap-2">
-                      <span>{formatDay(p.paidOn ?? p.dueDate)}</span>
+                      <span>{fmt(p.paidOn ?? p.dueDate)}</span>
                       <PriceChangeBadge change={p} money={money} currency={p.currency} />
                     </div>
                     <div className="text-xs text-muted-foreground tabular-nums">
@@ -348,51 +353,43 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
       <ConfirmDialog
         open={undoing !== null}
         onOpenChange={(open) => !open && setUndoing(null)}
-        title="Undo this payment?"
+        title={d("undo.title")}
         description={
-          undoing?.transaction?.createdByPayment
-            ? "The renewal goes back to scheduled and the transaction recorded for it is voided."
-            : undoing?.transaction
-              ? "The renewal goes back to scheduled. The linked transaction stays in your ledger, just no longer attached to this renewal."
-              : "The renewal goes back to scheduled."
+          undoing?.transaction?.createdByPayment ? d("undo.createdByPayment") : undoing?.transaction ? d("undo.linked") : d("undo.plain")
         }
-        confirmLabel="Undo payment"
+        confirmLabel={d("undo.confirm")}
         busy={busy === "undo"}
         onConfirm={async () => {
           if (!undoing) return;
           setBusy("undo");
-          if (await undoPayment(undoing.id, router)) setUndoing(null);
+          if (await undoPayment(undoing.id, router, t)) setUndoing(null);
           setBusy(null);
         }}
       />
       <ConfirmDialog
         open={cancelOpen}
         onOpenChange={setCancelOpen}
-        title={`Cancel ${s.name}?`}
-        description="Renewals and reminders stop. You'll still get a notice before access ends, and the payment history stays."
-        confirmLabel="Cancel subscription"
+        title={d("cancelTitle", { name: s.name })}
+        description={d("cancelDescription")}
+        confirmLabel={d("cancelConfirm")}
         busy={busy === "cancel"}
         onConfirm={() => void cancel()}
       >
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Access ends" htmlFor={`${id}-effective`}>
+          <Field label={d("accessEnds")} htmlFor={`${id}-effective`}>
             <Input id={`${id}-effective`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
           </Field>
-          <Field label="Reason" htmlFor={`${id}-reason`}>
-            <Input id={`${id}-reason`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Optional" />
+          <Field label={d("reason")} htmlFor={`${id}-reason`}>
+            <Input id={`${id}-reason`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("subscriptionsUi.form.optional")} />
           </Field>
         </div>
       </ConfirmDialog>
       <ConfirmDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title={`Delete ${s.name}?`}
-        description={
-          s.stats.paidCount
-            ? "It has payment history, so it will be cancelled and kept rather than deleted. Transactions are never removed."
-            : "It has no payments, so it is removed completely."
-        }
-        confirmLabel={s.stats.paidCount ? "Cancel and keep" : "Delete"}
+        title={d("deleteTitle", { name: s.name })}
+        description={s.stats.paidCount ? d("deleteWithHistory") : d("deleteEmpty")}
+        confirmLabel={s.stats.paidCount ? d("cancelAndKeep") : d("deleteConfirm")}
         busy={busy === "delete"}
         onConfirm={() => void remove()}
       />

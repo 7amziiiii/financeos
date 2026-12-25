@@ -73,11 +73,11 @@ export function AdminTable({
     <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-sm">
         <thead className="bg-muted/40 text-xs text-muted-foreground">
-          <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+          <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
             {headers.map((header) => {
               const h = typeof header === "string" ? { label: header } : header;
               return (
-                <th key={h.label} className={cn(h.align === "right" && "text-right!")}>
+                <th key={h.label} className={cn(h.align === "right" && "text-end!")}>
                   {h.label}
                 </th>
               );

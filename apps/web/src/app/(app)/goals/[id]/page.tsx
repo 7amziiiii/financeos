@@ -14,16 +14,17 @@ export async function generateMetadata(): Promise<Metadata> {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function GoalPage({ params }: { params: Promise<{ id: string }> }) {
+  const locale = await getRequestLocale();
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const goal = await apiOrNull<GoalDetail>(`/goals/${id}`);
   if (!goal) notFound();
   const parent =
     goal.kind === "dream_asset"
-      ? { label: "Dream assets", href: "/goals/dream-assets" }
+      ? { label: translate(locale, "planning.pages.dreamAssets"), href: "/goals/dream-assets" }
       : goal.isSavingsPlan
-        ? { label: "Savings plans", href: "/goals/savings-plans" }
-        : { label: "Goals", href: "/goals" };
+        ? { label: translate(locale, "planning.pages.savingsPlans"), href: "/goals/savings-plans" }
+        : { label: translate(locale, "planning.pages.goals"), href: "/goals" };
   return (
     <PageShell title={goal.name} crumbs={[parent]} backHref={parent.href} width="wide">
       <GoalDetailView goal={goal} />

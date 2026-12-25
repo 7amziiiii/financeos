@@ -29,26 +29,46 @@ import {
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Employee, EmployeeDetail, EmployeeList, EmploymentType, PayrollItem, PayrollRun, PayrollRunDetail } from "@/lib/api/types/business";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { useApi } from "@/lib/use-api";
 
-const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
-  full_time: "Full-time",
-  part_time: "Part-time",
-  contractor: "Contractor",
-  intern: "Intern",
-};
+type Translate = ReturnType<typeof useLocale>["t"];
+
+function employmentLabels(t: Translate): Record<EmploymentType, string> {
+  return {
+    full_time: t("businessUi.payroll.employmentFullTime"),
+    part_time: t("businessUi.payroll.employmentPartTime"),
+    contractor: t("businessUi.payroll.employmentContractor"),
+    intern: t("businessUi.payroll.employmentIntern"),
+  };
+}
+
+/** "1st of the month" in English; the Arabic wording is the same for every day. */
+const PAY_DAY_KEYS = {
+  one: "businessUi.payroll.payDayOrdinal.one",
+  two: "businessUi.payroll.payDayOrdinal.two",
+  few: "businessUi.payroll.payDayOrdinal.few",
+  other: "businessUi.payroll.payDayOrdinal.other",
+} as const;
+
+function ordinal(t: Translate, locale: string, day: number) {
+  const category = locale === "en" ? new Intl.PluralRules("en", { type: "ordinal" }).select(day) : "other";
+  const key = PAY_DAY_KEYS[category as keyof typeof PAY_DAY_KEYS] ?? PAY_DAY_KEYS.other;
+  return t(key, { day });
+}
 
 /** Payroll in a personal workspace: say where it lives instead of failing. */
 export function PayrollUnavailable() {
+  const { t } = useLocale();
   return (
     <EmptyState
       icon={Users}
-      title="Payroll lives in business workspaces"
-      description="Switch to your business workspace from the menu at the top of the sidebar to add employees, run monthly payroll and see salary costs by project."
+      title={t("businessUi.payroll.unavailableTitle")}
+      description={t("businessUi.payroll.unavailableDescription")}
       action={
         <Button size="sm" variant="outline" render={<Link href="/settings/workspace" />}>
-          Workspace settings
+          {t("businessUi.payroll.workspaceSettings")}
         </Button>
       }
     />
@@ -56,20 +76,21 @@ export function PayrollUnavailable() {
 }
 
 export function PayrollView({ tab, employees, runs, run }: { tab: string; employees: EmployeeList; runs: PayrollRun[]; run: PayrollRunDetail | null }) {
+  const { t } = useLocale();
   return (
     <div className="space-y-4">
       <ParamTabs
         param="tab"
-        label="Payroll"
+        label={t("businessUi.payroll.tabsLabel")}
         value={tab}
         clear={["run"]}
         options={[
           {
             value: "employees",
-            label: "Employees",
+            label: t("businessUi.payroll.tabEmployees"),
             count: employees.totals.activeCount,
           },
-          { value: "runs", label: "Payroll runs", count: runs.length },
+          { value: "runs", label: t("businessUi.payroll.tabRuns"), count: runs.length },
         ]}
       />
       {tab === "runs" ? <RunsTab runs={runs} run={run} hasEmployees={employees.totals.activeCount > 0} /> : <EmployeesTab employees={employees} />}
@@ -81,12 +102,13 @@ export function PayrollView({ tab, employees, runs, run }: { tab: string; employ
 
 /** One project's people: who it pays, and a way into the monthly run (which covers every project). */
 export function ProjectPayroll({ employees, projectId }: { employees: EmployeeList; projectId: string }) {
+  const { t } = useLocale();
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-        <span>Salaries post as Payroll expenses on this project when you post the month's payroll run. Don't also enter them by hand.</span>
+        <span>{t("businessUi.payroll.projectNote")}</span>
         <Button size="xs" variant="outline" render={<Link href="/business/payroll?tab=runs" />}>
-          <Send className="size-3.5" /> Run monthly payroll
+          <Send className="size-3.5" /> {t("businessUi.payroll.runMonthly")}
         </Button>
       </div>
       <EmployeesTab employees={employees} projectId={projectId} />
@@ -96,26 +118,24 @@ export function ProjectPayroll({ employees, projectId }: { employees: EmployeeLi
 
 function EmployeesTab({ employees, projectId }: { employees: EmployeeList; projectId?: string }) {
   const { money, canWrite } = useApp();
+  const { t, locale } = useLocale();
   const [editing, setEditing] = useState<Employee | null>(null);
   const [viewing, setViewing] = useState<Employee | null>(null);
   const [creating, setCreating] = useState(false);
   const { items, totals } = employees;
+  const labels = employmentLabels(t);
 
   if (!items.length) {
     return (
       <>
         <EmptyState
           icon={Users}
-          title={projectId ? "No one is paid from this project yet" : "Add the people you pay"}
-          description={
-            projectId
-              ? "Add an employee here and their salary counts as this project's cost when the month's payroll is posted."
-              : "Salary, pay day, the account they are paid from and the project their cost belongs to. Each month's run then posts one expense per person."
-          }
+          title={projectId ? t("businessUi.payroll.noOneOnProject") : t("businessUi.payroll.addPeopleTitle")}
+          description={projectId ? t("businessUi.payroll.projectEmptyDescription") : t("businessUi.payroll.emptyDescription")}
           action={
             canWrite ? (
               <Button size="sm" onClick={() => setCreating(true)}>
-                <Plus className="size-3.5" /> Add employee
+                <Plus className="size-3.5" /> {t("businessUi.payroll.addEmployee")}
               </Button>
             ) : undefined
           }
@@ -128,14 +148,19 @@ function EmployeesTab({ employees, projectId }: { employees: EmployeeList; proje
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Users} label="Active employees" value={String(totals.activeCount)} hint={`${items.length - totals.activeCount} inactive`} />
+        <StatCard
+          icon={Users}
+          label={t("businessUi.payroll.activeEmployees")}
+          value={String(totals.activeCount)}
+          hint={t("businessUi.payroll.inactiveCount", { count: items.length - totals.activeCount })}
+        />
         {totals.monthlySalaryByCurrency.map((row) => (
           <StatCard
             key={row.currency}
             icon={Wallet}
-            label={`Monthly salaries · ${row.currency}`}
+            label={t("businessUi.payroll.monthlySalaries", { currency: row.currency })}
             value={money(row.monthlySalary, row.currency)}
-            hint={`${row.count} people, gross`}
+            hint={t("businessUi.payroll.peopleGross", { count: row.count })}
           />
         ))}
         {canWrite && (
@@ -144,20 +169,20 @@ function EmployeesTab({ employees, projectId }: { employees: EmployeeList; proje
             onClick={() => setCreating(true)}
             className="flex min-h-20 items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-sm text-muted-foreground hover:bg-accent/40 hover:text-foreground"
           >
-            <Plus className="size-4" /> Add employee
+            <Plus className="size-4" /> {t("businessUi.payroll.addEmployee")}
           </button>
         )}
       </div>
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs text-muted-foreground">
-            <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-              <th>Employee</th>
-              <th className="text-right!">Monthly salary</th>
-              <th className="hidden md:table-cell">Pay day</th>
-              {!projectId && <th className="hidden lg:table-cell">Project</th>}
-              <th className="hidden lg:table-cell">Paid from</th>
-              <th className="hidden w-24 sm:table-cell">Status</th>
+            <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
+              <th>{t("businessUi.payroll.employee")}</th>
+              <th className="text-end!">{t("businessUi.payroll.monthlySalary")}</th>
+              <th className="hidden md:table-cell">{t("businessUi.payroll.payDay")}</th>
+              {!projectId && <th className="hidden lg:table-cell">{t("businessUi.payroll.project")}</th>}
+              <th className="hidden lg:table-cell">{t("businessUi.payroll.paidFrom")}</th>
+              <th className="hidden w-24 sm:table-cell">{t("businessUi.payroll.status")}</th>
               {canWrite && <th className="w-12" />}
             </tr>
           </thead>
@@ -172,26 +197,31 @@ function EmployeesTab({ employees, projectId }: { employees: EmployeeList; proje
                 )}
               >
                 <td className="min-w-0">
-                  <button type="button" className="block max-w-full truncate text-left font-medium hover:underline underline-offset-4">
+                  <button type="button" className="block max-w-full truncate text-start font-medium hover:underline underline-offset-4">
                     {e.name}
                   </button>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {[e.title, EMPLOYMENT_LABELS[e.employmentType]].filter(Boolean).join(" · ")}
+                    {[e.title, labels[e.employmentType]].filter(Boolean).join(" · ")}
                   </span>
                 </td>
-                <td className="text-right tabular-nums">{money(e.salary, e.currency)}</td>
-                <td className="hidden text-xs md:table-cell">{ordinal(e.payDay)}</td>
+                <td className="text-end tabular-nums">{money(e.salary, e.currency)}</td>
+                <td className="hidden text-xs md:table-cell">{ordinal(t, locale, e.payDay)}</td>
                 {!projectId && <td className="hidden text-xs lg:table-cell">{e.projectName ?? "—"}</td>}
-                <td className="hidden text-xs lg:table-cell">{e.accountName ?? <span className="text-amber-600 dark:text-amber-400">Not set</span>}</td>
+                <td className="hidden text-xs lg:table-cell">
+                  {e.accountName ?? <span className="text-amber-600 dark:text-amber-400">{t("businessUi.payroll.notSet")}</span>}
+                </td>
                 <td className="hidden sm:table-cell">
-                  <StatusBadge status={e.status === "active" ? "active" : "cancelled"} label={e.status} />
+                  <StatusBadge
+                    status={e.status === "active" ? "active" : "cancelled"}
+                    label={t(e.status === "active" ? "businessUi.payroll.active" : "businessUi.payroll.inactive")}
+                  />
                 </td>
                 {canWrite && (
-                  <td className="text-right">
+                  <td className="text-end">
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      aria-label={`Edit ${e.name}`}
+                      aria-label={t("businessUi.payroll.editEmployee", { name: e.name })}
                       onClick={(event) => {
                         event.stopPropagation();
                         setEditing(e);
@@ -220,11 +250,6 @@ function EmployeesTab({ employees, projectId }: { employees: EmployeeList; proje
   );
 }
 
-function ordinal(day: number) {
-  const suffix = day % 10 === 1 && day !== 11 ? "st" : day % 10 === 2 && day !== 12 ? "nd" : day % 10 === 3 && day !== 13 ? "rd" : "th";
-  return `${day}${suffix} of the month`;
-}
-
 export function EmployeeFormDialog({
   open,
   onOpenChange,
@@ -240,6 +265,7 @@ export function EmployeeFormDialog({
   const id = useId();
   const refresh = useRefresh();
   const { workspace } = useApp();
+  const { t } = useLocale();
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
   const [employmentType, setEmploymentType] = useState<EmploymentType>("full_time");
@@ -279,9 +305,9 @@ export function EmployeeFormDialog({
     event.preventDefault();
     setError(null);
     const salaryMinor = toMinor(salary, currency);
-    if (!salaryMinor) return setError("Enter the monthly gross salary");
+    if (!salaryMinor) return setError(t("businessUi.payroll.enterSalary"));
     const day = Number(payDay);
-    if (!Number.isInteger(day) || day < 1 || day > 28) return setError("Pay day is a day of the month from 1 to 28");
+    if (!Number.isInteger(day) || day < 1 || day > 28) return setError(t("businessUi.payroll.payDayRange"));
     const body = {
       name: name.trim(),
       title: title.trim() || null,
@@ -302,16 +328,16 @@ export function EmployeeFormDialog({
           method: "PATCH",
           body: { ...body, status },
         });
-        toast.success("Employee updated", {
-          description: "Draft runs keep their amounts; new runs use the new salary.",
+        toast.success(t("businessUi.payroll.employeeUpdated"), {
+          description: t("businessUi.payroll.employeeUpdatedHint"),
         });
       } else {
         await clientApi("/payroll/employees", {
           method: "POST",
           body: { ...body, createSalaryCommitment: commitment },
         });
-        toast.success("Employee added", {
-          description: commitment ? "Their salary is on your commitments calendar." : undefined,
+        toast.success(t("businessUi.payroll.employeeAdded"), {
+          description: commitment ? t("businessUi.payroll.employeeAddedHint") : undefined,
         });
       }
       refresh();
@@ -330,7 +356,7 @@ export function EmployeeFormDialog({
         deleted?: boolean;
         deactivated?: boolean;
       }>(`/payroll/employees/${employee.id}`, { method: "DELETE" });
-      toast.success(result.deleted ? "Employee removed" : "Marked inactive; their payroll history is kept");
+      toast.success(result.deleted ? t("businessUi.payroll.employeeRemoved") : t("businessUi.payroll.employeeMarkedInactive"));
       refresh();
       onOpenChange(false);
     } catch (err) {
@@ -338,60 +364,67 @@ export function EmployeeFormDialog({
     }
   };
 
+  const labels = employmentLabels(t);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{employee ? `Edit ${employee.name}` : "Add employee"}</DialogTitle>
+            <DialogTitle>{employee ? t("businessUi.payroll.editEmployee", { name: employee.name }) : t("businessUi.payroll.addEmployee")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Name" htmlFor={`${id}-name`}>
+              <Field label={t("businessUi.payroll.name")} htmlFor={`${id}-name`}>
                 <Input id={`${id}-name`} required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
               </Field>
-              <Field label="Role" htmlFor={`${id}-title`}>
-                <Input id={`${id}-title`} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Engineer" />
+              <Field label={t("businessUi.payroll.role")} htmlFor={`${id}-title`}>
+                <Input id={`${id}-title`} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("businessUi.payroll.rolePlaceholder")} />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Type" htmlFor={`${id}-type`}>
-                <KindSelect id={`${id}-type`} value={employmentType} onChange={setEmploymentType} labels={EMPLOYMENT_LABELS} />
+              <Field label={t("businessUi.payroll.type")} htmlFor={`${id}-type`}>
+                <KindSelect id={`${id}-type`} value={employmentType} onChange={setEmploymentType} labels={labels} />
               </Field>
               {employee ? (
-                <Field label="Status" htmlFor={`${id}-status`}>
-                  <KindSelect id={`${id}-status`} value={status} onChange={setStatus} labels={{ active: "Active", inactive: "Inactive" }} />
+                <Field label={t("businessUi.payroll.status")} htmlFor={`${id}-status`}>
+                  <KindSelect
+                    id={`${id}-status`}
+                    value={status}
+                    onChange={setStatus}
+                    labels={{ active: t("businessUi.payroll.active"), inactive: t("businessUi.payroll.inactive") }}
+                  />
                 </Field>
               ) : (
-                <Field label="Pay day" htmlFor={`${id}-payday`}>
+                <Field label={t("businessUi.payroll.payDay")} htmlFor={`${id}-payday`}>
                   <Input id={`${id}-payday`} type="number" min={1} max={28} value={payDay} onChange={(e) => setPayDay(e.target.value)} />
                 </Field>
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Monthly gross salary" htmlFor={`${id}-salary`}>
+              <Field label={t("businessUi.payroll.monthlyGrossSalary")} htmlFor={`${id}-salary`}>
                 <MoneyInput id={`${id}-salary`} value={salary} onChange={setSalary} currency={currency} required />
               </Field>
-              <Field label="Currency" htmlFor={`${id}-currency`}>
+              <Field label={t("businessUi.payroll.currency")} htmlFor={`${id}-currency`}>
                 <CurrencySelect id={`${id}-currency`} value={currency} onChange={setCurrency} />
               </Field>
             </div>
             {employee && (
-              <Field label="Pay day" htmlFor={`${id}-payday2`}>
+              <Field label={t("businessUi.payroll.payDay")} htmlFor={`${id}-payday2`}>
                 <Input id={`${id}-payday2`} type="number" min={1} max={28} value={payDay} onChange={(e) => setPayDay(e.target.value)} />
               </Field>
             )}
-            <Field label="Paid from" htmlFor={`${id}-account`} hint="Needed to post payroll.">
-              <AccountSelect id={`${id}-account`} value={accountId} onChange={setAccountId} noneLabel="Choose later" enabled={open} />
+            <Field label={t("businessUi.payroll.paidFrom")} htmlFor={`${id}-account`} hint={t("businessUi.payroll.paidFromHint")}>
+              <AccountSelect id={`${id}-account`} value={accountId} onChange={setAccountId} noneLabel={t("businessUi.payroll.chooseLater")} enabled={open} />
             </Field>
-            <Field label="Cost goes to project" htmlFor={`${id}-project`}>
+            <Field label={t("businessUi.payroll.costGoesToProject")} htmlFor={`${id}-project`}>
               <ProjectSelect id={`${id}-project`} value={projectId} onChange={setProjectId} enabled={open} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Started" htmlFor={`${id}-start`}>
+              <Field label={t("businessUi.payroll.started")} htmlFor={`${id}-start`}>
                 <Input id={`${id}-start`} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
               </Field>
-              <Field label="Leaves" htmlFor={`${id}-end`}>
+              <Field label={t("businessUi.payroll.leaves")} htmlFor={`${id}-end`}>
                 <Input id={`${id}-end`} type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
               </Field>
             </div>
@@ -399,14 +432,14 @@ export function EmployeeFormDialog({
               <div className="rounded-lg border border-border px-3 py-2">
                 <SwitchRow
                   id={`${id}-commitment`}
-                  title="Add salary to commitments"
-                  hint="A monthly payroll commitment on their pay day, with reminders and cash forecasting."
+                  title={t("businessUi.payroll.addSalaryToCommitments")}
+                  hint={t("businessUi.payroll.addSalaryToCommitmentsHint")}
                   checked={commitment}
                   onCheckedChange={setCommitment}
                 />
               </div>
             )}
-            <Field label="Notes" htmlFor={`${id}-notes`}>
+            <Field label={t("businessUi.payroll.notes")} htmlFor={`${id}-notes`}>
               <Textarea id={`${id}-notes`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
             <FormError error={error} />
@@ -414,14 +447,14 @@ export function EmployeeFormDialog({
           <DialogFooter>
             {employee && (
               <Button type="button" variant="ghost" size="sm" className="me-auto" onClick={() => setRemoving(true)}>
-                <Trash2 className="size-3.5" /> Remove
+                <Trash2 className="size-3.5" /> {t("businessUi.payroll.remove")}
               </Button>
             )}
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {employee ? "Save" : "Add employee"}
+              {employee ? t("common.actions.save") : t("businessUi.payroll.addEmployee")}
             </Button>
           </DialogFooter>
         </form>
@@ -430,9 +463,9 @@ export function EmployeeFormDialog({
         <ConfirmDialog
           open={removing}
           onOpenChange={setRemoving}
-          title={`Remove ${employee.name}?`}
-          description="Someone who has been paid through payroll is marked inactive so their history stays; otherwise they are deleted."
-          confirmLabel="Remove"
+          title={t("businessUi.payroll.removeEmployeeTitle", { name: employee.name })}
+          description={t("businessUi.payroll.removeEmployeeDescription")}
+          confirmLabel={t("businessUi.payroll.remove")}
           onConfirm={remove}
         />
       )}
@@ -444,6 +477,8 @@ export function EmployeeFormDialog({
 
 function RunsTab({ runs, run, hasEmployees }: { runs: PayrollRun[]; run: PayrollRunDetail | null; hasEmployees: boolean }) {
   const { money, canWrite } = useApp();
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const router = useRouter();
   const [creating, setCreating] = useState(false);
 
@@ -454,20 +489,18 @@ function RunsTab({ runs, run, hasEmployees }: { runs: PayrollRun[]; run: Payroll
       <>
         <EmptyState
           icon={CalendarDays}
-          title={hasEmployees ? "Run your first payroll" : "Add employees first"}
+          title={hasEmployees ? t("businessUi.payroll.runEmptyTitleHasEmployees") : t("businessUi.payroll.runEmptyTitleNoEmployees")}
           description={
-            hasEmployees
-              ? "A run drafts each active employee's pay for a month. Adjust deductions, then post it: one expense per person, in the Payroll category and their project."
-              : "Payroll runs are drafted from your active employees."
+            hasEmployees ? t("businessUi.payroll.runEmptyDescriptionHasEmployees") : t("businessUi.payroll.runEmptyDescriptionNoEmployees")
           }
           action={
             canWrite && hasEmployees ? (
               <Button size="sm" onClick={() => setCreating(true)}>
-                <Plus className="size-3.5" /> New payroll run
+                <Plus className="size-3.5" /> {t("businessUi.payroll.newPayrollRun")}
               </Button>
             ) : !hasEmployees ? (
               <Button size="sm" variant="outline" render={<Link href="/business/payroll" />}>
-                Go to employees
+                {t("businessUi.payroll.goToEmployees")}
               </Button>
             ) : undefined
           }
@@ -481,11 +514,11 @@ function RunsTab({ runs, run, hasEmployees }: { runs: PayrollRun[]; run: Payroll
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)]">
         <Section
-          title="Runs"
+          title={t("businessUi.payroll.runs")}
           actions={
             canWrite ? (
               <Button size="xs" onClick={() => setCreating(true)}>
-                <Plus className="size-3.5" /> New run
+                <Plus className="size-3.5" /> {t("businessUi.payroll.newRun")}
               </Button>
             ) : undefined
           }
@@ -497,17 +530,17 @@ function RunsTab({ runs, run, hasEmployees }: { runs: PayrollRun[]; run: Payroll
                   type="button"
                   onClick={() => select(r.id)}
                   className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-accent/50",
+                    "flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-start hover:bg-accent/50",
                     run?.id === r.id && "bg-accent/60",
                   )}
                 >
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium">{formatMonth(r.period)}</span>
+                    <span className="block text-sm font-medium">{formatMonth(r.period, dateLocale)}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {r.itemCount} people · pay {formatDay(r.payDate, "short")}
+                      {t("businessUi.payroll.peopleAndPayDate", { count: r.itemCount, date: formatDay(r.payDate, "short", dateLocale) })}
                     </span>
                   </span>
-                  <span className="shrink-0 text-right">
+                  <span className="shrink-0 text-end">
                     <span className="block text-sm tabular-nums">{money(r.totals.net, r.currency)}</span>
                     <StatusBadge status={r.status === "posted" ? "posted" : "draft"} />
                   </span>
@@ -516,7 +549,7 @@ function RunsTab({ runs, run, hasEmployees }: { runs: PayrollRun[]; run: Payroll
             ))}
           </ul>
         </Section>
-        {run ? <RunEditor run={run} /> : <EmptyNote>Choose a run to see and edit it.</EmptyNote>}
+        {run ? <RunEditor run={run} /> : <EmptyNote>{t("businessUi.payroll.chooseRun")}</EmptyNote>}
       </div>
       <RunCreateDialog open={creating} onOpenChange={setCreating} onCreated={select} />
     </div>
@@ -527,6 +560,8 @@ function RunCreateDialog({ open, onOpenChange, onCreated }: { open: boolean; onO
   const id = useId();
   const refresh = useRefresh();
   const { workspace } = useApp();
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const [period, setPeriod] = useState("");
   const [payDate, setPayDate] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -542,7 +577,7 @@ function RunCreateDialog({ open, onOpenChange, onCreated }: { open: boolean; onO
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!/^\d{4}-\d{2}$/.test(period)) return setError("Choose the month");
+    if (!/^\d{4}-\d{2}$/.test(period)) return setError(t("businessUi.payroll.chooseMonth"));
     setSaving(true);
     setError(null);
     try {
@@ -550,8 +585,8 @@ function RunCreateDialog({ open, onOpenChange, onCreated }: { open: boolean; onO
         method: "POST",
         body: { period, payDate },
       });
-      toast.success(`Draft payroll for ${formatMonth(period)}`, {
-        description: `${run.items.length} employees. Review, then post.`,
+      toast.success(t("businessUi.payroll.draftCreated", { month: formatMonth(period, dateLocale) }), {
+        description: t("businessUi.payroll.draftCreatedHint", { count: run.items.length }),
       });
       refresh();
       onOpenChange(false);
@@ -568,17 +603,15 @@ function RunCreateDialog({ open, onOpenChange, onCreated }: { open: boolean; onO
       <DialogPopup className="w-full max-w-sm">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>New payroll run</DialogTitle>
+            <DialogTitle>{t("businessUi.payroll.newPayrollRun")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Drafts pay for everyone active in the month at their current salary. Nothing is posted until you post the run.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("businessUi.payroll.newRunDescription")}</p>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Month" htmlFor={`${id}-period`}>
+              <Field label={t("businessUi.payroll.month")} htmlFor={`${id}-period`}>
                 <Input id={`${id}-period`} type="month" value={period} onChange={(e) => setPeriod(e.target.value)} required />
               </Field>
-              <Field label="Pay date" htmlFor={`${id}-paydate`}>
+              <Field label={t("businessUi.payroll.payDate")} htmlFor={`${id}-paydate`}>
                 <Input id={`${id}-paydate`} type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} required />
               </Field>
             </div>
@@ -586,10 +619,10 @@ function RunCreateDialog({ open, onOpenChange, onCreated }: { open: boolean; onO
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              Draft run
+              {t("businessUi.payroll.draftRun")}
             </Button>
           </DialogFooter>
         </form>
@@ -600,6 +633,8 @@ function RunCreateDialog({ open, onOpenChange, onCreated }: { open: boolean; onO
 
 function RunEditor({ run }: { run: PayrollRunDetail }) {
   const { money, canWrite } = useApp();
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const router = useRouter();
   const refresh = useRefresh();
   const [confirm, setConfirm] = useState<"post" | "unpost" | "delete" | null>(null);
@@ -610,14 +645,14 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
     try {
       if (action === "delete") {
         await clientApi(`/payroll/runs/${run.id}`, { method: "DELETE" });
-        toast.success("Draft run deleted");
+        toast.success(t("businessUi.payroll.draftDeleted"));
         router.push("/business/payroll?tab=runs");
       } else {
         await clientApi(`/payroll/runs/${run.id}/${action}`, {
           method: "POST",
         });
-        toast.success(action === "post" ? "Payroll posted" : "Payroll un-posted", {
-          description: action === "post" ? "One expense per employee, in the Payroll category." : "Its expenses were voided; the run is a draft again.",
+        toast.success(t(action === "post" ? "businessUi.payroll.payrollPosted" : "businessUi.payroll.payrollUnposted"), {
+          description: t(action === "post" ? "businessUi.payroll.postedDescription" : "businessUi.payroll.unpostedDescription"),
         });
       }
       refresh("/transactions");
@@ -628,20 +663,25 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
 
   return (
     <Section
-      title={`${formatMonth(run.period)} payroll`}
-      hint={`Pay date ${formatDay(run.payDate)} · ${run.itemCount} people`}
+      title={t("businessUi.payroll.runTitle", { month: formatMonth(run.period, dateLocale) })}
+      hint={t("businessUi.payroll.runHint", { date: formatDay(run.payDate, "medium", dateLocale), count: run.itemCount })}
       actions={<StatusBadge status={draft ? "draft" : "posted"} />}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <p className="text-xs text-muted-foreground">
-            Net pay
-            {run.totals.byCurrency.length > 1 ? `, in ${run.currency} at the pay date` : ""}
+            {t("businessUi.payroll.netPay")}
+            {run.totals.byCurrency.length > 1 ? t("businessUi.payroll.netPayInCurrency", { currency: run.currency }) : ""}
           </p>
           <p className="text-2xl font-semibold tabular-nums">{money(run.totals.net, run.currency)}</p>
           {run.totals.byCurrency.map((c) => (
             <p key={c.currency} className="text-xs text-muted-foreground tabular-nums">
-              {c.currency}: gross {money(c.gross, c.currency)} − deductions {money(c.deductions, c.currency)} = {money(c.net, c.currency)}
+              {t("businessUi.payroll.currencyBreakdown", {
+                currency: c.currency,
+                gross: money(c.gross, c.currency),
+                deductions: money(c.deductions, c.currency),
+                net: money(c.net, c.currency),
+              })}
             </p>
           ))}
         </div>
@@ -650,10 +690,10 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
             {draft ? (
               <>
                 <Button size="sm" onClick={() => setConfirm("post")} disabled={missingAccount.length > 0}>
-                  <Send className="size-3.5" /> Post payroll
+                  <Send className="size-3.5" /> {t("businessUi.payroll.postPayroll")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setConfirm("delete")}>
-                  <Trash2 className="size-3.5" /> Delete draft
+                  <Trash2 className="size-3.5" /> {t("businessUi.payroll.deleteDraft")}
                 </Button>
               </>
             ) : (
@@ -670,10 +710,10 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
                     />
                   }
                 >
-                  View expenses
+                  {t("businessUi.payroll.viewExpenses")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setConfirm("unpost")}>
-                  <Undo2 className="size-3.5" /> Un-post
+                  <Undo2 className="size-3.5" /> {t("businessUi.payroll.unpost")}
                 </Button>
               </>
             )}
@@ -682,18 +722,19 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
       </div>
       {draft && missingAccount.length > 0 && (
         <p className="flex items-center gap-1.5 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-          <CircleAlert className="size-3.5 shrink-0" /> Choose the account to pay {missingAccount.map((i) => i.employeeName).join(", ")} from before posting.
+          <CircleAlert className="size-3.5 shrink-0" />{" "}
+          {t("businessUi.payroll.chooseAccountBeforePosting", { names: missingAccount.map((i) => i.employeeName).join(", ") })}
         </p>
       )}
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs text-muted-foreground">
-            <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-              <th>Employee</th>
-              <th className="w-36 text-right!">Gross</th>
-              <th className="w-36 text-right!">Deductions</th>
-              <th className="w-28 text-right!">Net</th>
-              <th className="hidden min-w-40 lg:table-cell">Project · Account</th>
+            <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
+              <th>{t("businessUi.payroll.employee")}</th>
+              <th className="w-36 text-end!">{t("businessUi.payroll.gross")}</th>
+              <th className="w-36 text-end!">{t("businessUi.payroll.deductions")}</th>
+              <th className="w-28 text-end!">{t("businessUi.payroll.net")}</th>
+              <th className="hidden min-w-40 lg:table-cell">{t("businessUi.payroll.projectAndAccount")}</th>
               {draft && canWrite && <th className="w-16" />}
             </tr>
           </thead>
@@ -704,32 +745,34 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Posting records net pay as an expense per person. Deductions such as withheld tax are paid on separately — record them when you pay them.
-      </p>
+      <p className="text-xs text-muted-foreground">{t("businessUi.payroll.postingNote")}</p>
       <ConfirmDialog
         open={confirm === "post"}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title={`Post ${formatMonth(run.period)} payroll?`}
-        description={`${run.items.filter((i) => i.net > 0).length} expenses totalling ${money(run.totals.net, run.currency)} are recorded on ${formatDay(run.payDate)}, each in its employee's project. You can un-post it later.`}
-        confirmLabel="Post payroll"
+        title={t("businessUi.payroll.postTitle", { month: formatMonth(run.period, dateLocale) })}
+        description={t("businessUi.payroll.postDescription", {
+          count: run.items.filter((i) => i.net > 0).length,
+          total: money(run.totals.net, run.currency),
+          date: formatDay(run.payDate, "medium", dateLocale),
+        })}
+        confirmLabel={t("businessUi.payroll.postPayroll")}
         destructive={false}
         onConfirm={() => act("post")}
       />
       <ConfirmDialog
         open={confirm === "unpost"}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title="Un-post this payroll?"
-        description="Its expenses are voided, account balances change back, and the run returns to draft so you can edit it."
-        confirmLabel="Un-post"
+        title={t("businessUi.payroll.unpostTitle")}
+        description={t("businessUi.payroll.unpostDescription")}
+        confirmLabel={t("businessUi.payroll.unpost")}
         onConfirm={() => act("unpost")}
       />
       <ConfirmDialog
         open={confirm === "delete"}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title="Delete this draft?"
-        description="Nothing was posted from it. You can draft the month again later."
-        confirmLabel="Delete draft"
+        title={t("businessUi.payroll.deleteDraftTitle")}
+        description={t("businessUi.payroll.deleteDraftDescription")}
+        confirmLabel={t("businessUi.payroll.deleteDraft")}
         onConfirm={() => act("delete")}
       />
     </Section>
@@ -738,6 +781,7 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
 
 function ItemRow({ runId, item, editable }: { runId: string; item: PayrollItem; editable: boolean }) {
   const { money } = useApp();
+  const { t } = useLocale();
   const refresh = useRefresh();
   const [gross, setGross] = useState(minorToInput(item.gross, item.currency));
   const [deductions, setDeductions] = useState(minorToInput(item.deductions, item.currency));
@@ -759,7 +803,7 @@ function ItemRow({ runId, item, editable }: { runId: string; item: PayrollItem; 
   const net = !invalid ? (grossMinor as number) - (deductionsMinor as number) : null;
 
   const save = async () => {
-    if (invalid) return toast.error("Gross must be positive and deductions no more than gross");
+    if (invalid) return toast.error(t("businessUi.payroll.grossMustBePositive"));
     setSaving(true);
     try {
       await clientApi(`/payroll/runs/${runId}/items/${item.id}`, {
@@ -771,7 +815,7 @@ function ItemRow({ runId, item, editable }: { runId: string; item: PayrollItem; 
           accountId,
         },
       });
-      toast.success(`${item.employeeName} updated`);
+      toast.success(t("businessUi.payroll.itemUpdated", { name: item.employeeName }));
       refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -791,68 +835,69 @@ function ItemRow({ runId, item, editable }: { runId: string; item: PayrollItem; 
         {editable && (
           <div className="mt-1.5 grid gap-1.5 lg:hidden">
             <ProjectSelect value={projectId} onChange={setProjectId} />
-            <AccountSelect value={accountId} onChange={setAccountId} noneLabel="No account" />
+            <AccountSelect value={accountId} onChange={setAccountId} noneLabel={t("businessUi.payroll.noAccount")} />
           </div>
         )}
         {item.transactionId && (
           <Link href={`/transactions?period=all_time&ids=${item.transactionId}`} className="text-xs text-muted-foreground hover:text-foreground">
-            <Check className="me-0.5 inline size-3" /> Expense {item.transactionStatus === "void" ? "voided" : "posted"}
+            <Check className="me-0.5 inline size-3" />{" "}
+            {item.transactionStatus === "void" ? t("businessUi.payroll.expenseVoided") : t("businessUi.payroll.expensePosted")}
           </Link>
         )}
       </td>
-      <td className="text-right">
+      <td className="text-end">
         {editable ? (
           <Input
             size="sm"
             inputMode="decimal"
-            className="text-right tabular-nums"
+            className="text-end tabular-nums"
             value={gross}
             onChange={(e) => setGross(e.target.value)}
-            aria-label="Gross"
+            aria-label={t("businessUi.payroll.gross")}
           />
         ) : (
           <span className="tabular-nums">{money(item.gross, item.currency)}</span>
         )}
       </td>
-      <td className="text-right">
+      <td className="text-end">
         {editable ? (
           <Input
             size="sm"
             inputMode="decimal"
-            className="text-right tabular-nums"
+            className="text-end tabular-nums"
             value={deductions}
             onChange={(e) => setDeductions(e.target.value)}
-            aria-label="Deductions"
+            aria-label={t("businessUi.payroll.deductions")}
           />
         ) : (
           <span className="tabular-nums">{money(item.deductions, item.currency)}</span>
         )}
       </td>
-      <td className={cn("text-right font-medium tabular-nums", invalid && "text-red-600 dark:text-red-400")}>
+      <td className={cn("text-end font-medium tabular-nums", invalid && "text-red-600 dark:text-red-400")}>
         {net === null ? "—" : money(net, item.currency)}
       </td>
       <td className="hidden lg:table-cell">
         {editable ? (
           <div className="grid gap-1.5">
             <ProjectSelect value={projectId} onChange={setProjectId} />
-            <AccountSelect value={accountId} onChange={setAccountId} noneLabel="No account" />
+            <AccountSelect value={accountId} onChange={setAccountId} noneLabel={t("businessUi.payroll.noAccount")} />
           </div>
         ) : (
           <span className="text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
-              <Briefcase className="size-3" /> {item.projectName ?? "No project"}
+              <Briefcase className="size-3" /> {item.projectName ?? t("businessUi.payroll.noProject")}
             </span>
             <span className="flex items-center gap-1">
-              <Wallet className="size-3" /> {item.accountName ?? "No account"}
+              <Wallet className="size-3" /> {item.accountName ?? t("businessUi.payroll.noAccount")}
             </span>
           </span>
         )}
       </td>
       {editable && (
-        <td className="text-right">
+        <td className="text-end">
           {dirty && (
             <Button size="xs" loading={saving} disabled={invalid} onClick={() => void save()}>
-              Save
+              {t("common.actions.save")}
             </Button>
           )}
         </td>
@@ -875,6 +920,8 @@ export function EmployeeSalaryDialog({
   onEdit: (employee: Employee) => void;
 }) {
   const { money, canWrite } = useApp();
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const refresh = useRefresh();
   const detail = useApi<EmployeeDetail>(employee ? `/payroll/employees/${employee.id}` : null);
   const [paying, setPaying] = useState<EmployeeDetail["months"][number] | null>(null);
@@ -894,24 +941,22 @@ export function EmployeeSalaryDialog({
           <DialogTitle>{employee?.name}</DialogTitle>
           {employee && (
             <p className="text-sm text-muted-foreground">
-              {money(employee.salary, employee.currency)} a month · paid on the {ordinal(employee.payDay)}
+              {t("businessUi.payroll.salaryLine", { amount: money(employee.salary, employee.currency), day: ordinal(t, locale, employee.payDay) })}
               {employee.projectName ? ` · ${employee.projectName}` : ""}
             </p>
           )}
         </DialogHeader>
         <DialogPanel className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium">Salary by month</p>
+            <p className="text-sm font-medium">{t("businessUi.payroll.salaryByMonth")}</p>
             {months.length > 0 && (
-              <span className="text-xs text-muted-foreground">
-                {paidCount} of {months.length} paid
-              </span>
+              <span className="text-xs text-muted-foreground">{t("businessUi.payroll.paidOfTotal", { paid: paidCount, total: months.length })}</span>
             )}
           </div>
           {detail.loading && !detail.data ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">{t("businessUi.payroll.loading")}</p>
           ) : months.length === 0 ? (
-            <EmptyNote>No months yet. Set when they started in their details.</EmptyNote>
+            <EmptyNote>{t("businessUi.payroll.noMonths")}</EmptyNote>
           ) : (
             <ul className="divide-y divide-border rounded-xl border border-border">
               {months.map((m) => (
@@ -925,29 +970,34 @@ export function EmployeeSalaryDialog({
                     {m.status === "paid" ? <Check className="size-4" /> : <CalendarDays className="size-4" />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">{formatMonth(m.period)}</p>
+                    <p className="text-sm font-medium">{formatMonth(m.period, dateLocale)}</p>
                     <p className="text-xs text-muted-foreground">
                       {m.status === "paid" ? (
                         <>
-                          Paid {m.paidOn ? formatDay(m.paidOn) : ""} ·{" "}
+                          {t("businessUi.payroll.paidOn", { date: m.paidOn ? formatDay(m.paidOn, "medium", dateLocale) : "" })} ·{" "}
                           <Link href={`/transactions?period=all_time&ids=${m.transactionId}`} className="underline underline-offset-2 hover:text-foreground">
-                            View payment & proof
+                            {t("businessUi.payroll.viewPaymentProof")}
                           </Link>
                         </>
                       ) : (
-                        "Not paid yet"
+                        t("businessUi.payroll.notPaidYet")
                       )}
                     </p>
                   </div>
                   <span className={cn("shrink-0 text-sm tabular-nums", m.status === "paid" && "font-medium")}>{money(m.amount, m.currency)}</span>
                   {canWrite &&
                     (m.status === "paid" ? (
-                      <Button size="xs" variant="ghost" onClick={() => setUndoing(m)} aria-label={`Undo ${formatMonth(m.period)} payment`}>
-                        <Undo2 className="size-3.5" /> Undo
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => setUndoing(m)}
+                        aria-label={t("businessUi.payroll.undoMonth", { month: formatMonth(m.period, dateLocale) })}
+                      >
+                        <Undo2 className="size-3.5" /> {t("businessUi.payroll.undo")}
                       </Button>
                     ) : (
                       <Button size="xs" onClick={() => setPaying(m)}>
-                        Pay
+                        {t("businessUi.payroll.pay")}
                       </Button>
                     ))}
                 </li>
@@ -958,11 +1008,11 @@ export function EmployeeSalaryDialog({
         <DialogFooter>
           {canWrite && employee && (
             <Button type="button" variant="outline" size="sm" onClick={() => onEdit(employee)}>
-              <Pencil className="size-3.5" /> Edit details
+              <Pencil className="size-3.5" /> {t("businessUi.payroll.editDetails")}
             </Button>
           )}
           <Button type="button" size="sm" onClick={() => onOpenChange(false)}>
-            Done
+            {t("businessUi.payroll.done")}
           </Button>
         </DialogFooter>
       </DialogPopup>
@@ -980,14 +1030,18 @@ export function EmployeeSalaryDialog({
       <ConfirmDialog
         open={undoing !== null}
         onOpenChange={(open) => !open && setUndoing(null)}
-        title={undoing ? `Undo ${formatMonth(undoing.period)} salary?` : "Undo salary?"}
-        description="The salary expense is cancelled (kept in history as void) and the month shows as not paid again."
-        confirmLabel="Undo payment"
+        title={
+          undoing
+            ? t("businessUi.payroll.undoSalaryTitle", { month: formatMonth(undoing.period, dateLocale) })
+            : t("businessUi.payroll.undoSalaryGenericTitle")
+        }
+        description={t("businessUi.payroll.undoSalaryDescription")}
+        confirmLabel={t("businessUi.payroll.undoPayment")}
         onConfirm={async () => {
           if (!employee || !undoing) return;
           try {
             await clientApi(`/payroll/employees/${employee.id}/unpay`, { method: "POST", body: { period: undoing.period } });
-            toast.success(`${formatMonth(undoing.period)} salary undone`);
+            toast.success(t("businessUi.payroll.salaryUndone", { month: formatMonth(undoing.period, dateLocale) }));
             setUndoing(null);
             changed();
           } catch (err) {
@@ -1013,6 +1067,8 @@ function PaySalaryDialog({
 }) {
   const id = useId();
   const { workspace } = useApp();
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const [amount, setAmount] = useState("");
   const [paidOn, setPaidOn] = useState("");
   const [accountId, setAccountId] = useState<string | null>(null);
@@ -1042,18 +1098,18 @@ function PaySalaryDialog({
     if (!month) return;
     setError(null);
     const minor = toMinor(amount, month.currency);
-    if (!minor) return setError("Enter the amount paid");
-    if (!paidOn) return setError("Choose the day it was paid");
-    if (!accountId) return setError("Choose the account it was paid from");
-    if (!proof.length) return setError("Attach the payment screenshot. If it is still uploading, wait for it to finish.");
+    if (!minor) return setError(t("businessUi.payroll.enterAmountPaid"));
+    if (!paidOn) return setError(t("businessUi.payroll.chooseDayPaid"));
+    if (!accountId) return setError(t("businessUi.payroll.chooseAccountPaid"));
+    if (!proof.length) return setError(t("businessUi.payroll.attachScreenshot"));
     setSaving(true);
     try {
       await clientApi(`/payroll/employees/${employee.id}/pay`, {
         method: "POST",
         body: { period: month.period, paidOn, amount: minor, accountId, note: note.trim() || null, attachmentFileIds: proof.map((f) => f.id) },
       });
-      toast.success(`${employee.name}'s ${formatMonth(month.period)} salary recorded`, {
-        description: employee.projectName ? `Added to ${employee.projectName}'s cost.` : undefined,
+      toast.success(t("businessUi.payroll.salaryRecorded", { name: employee.name, month: formatMonth(month.period, dateLocale) }), {
+        description: employee.projectName ? t("businessUi.payroll.addedToProjectCost", { project: employee.projectName }) : undefined,
       });
       setProof([]);
       onPaid();
@@ -1069,38 +1125,38 @@ function PaySalaryDialog({
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>Pay {month ? formatMonth(month.period) : ""} salary</DialogTitle>
+            <DialogTitle>{t("businessUi.payroll.paySalaryTitle", { month: month ? formatMonth(month.period, dateLocale) : "" })}</DialogTitle>
             <p className="text-sm text-muted-foreground">{employee.name}</p>
           </DialogHeader>
           <DialogPanel className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Amount paid" htmlFor={`${id}-amount`}>
+              <Field label={t("businessUi.payroll.amountPaid")} htmlFor={`${id}-amount`}>
                 <MoneyInput id={`${id}-amount`} value={amount} onChange={setAmount} currency={month?.currency ?? employee.currency} />
               </Field>
-              <Field label="Paid on" htmlFor={`${id}-paid-on`}>
+              <Field label={t("businessUi.payroll.paidOnLabel")} htmlFor={`${id}-paid-on`}>
                 <Input id={`${id}-paid-on`} type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
               </Field>
             </div>
-            <Field label="Paid from" htmlFor={`${id}-account`}>
+            <Field label={t("businessUi.payroll.paidFrom")} htmlFor={`${id}-account`}>
               <AccountSelect id={`${id}-account`} value={accountId} onChange={setAccountId} enabled={open} />
             </Field>
             <AttachmentField
               value={proof}
               onChange={setProof}
-              label="Payment screenshot (required)"
-              hint="The bank, bKash or Nagad screenshot, or a salary slip. You can also paste it."
+              label={t("businessUi.payroll.paymentScreenshot")}
+              hint={t("businessUi.payroll.paymentScreenshotHint")}
             />
-            <Field label="Note" htmlFor={`${id}-note`}>
-              <Input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional, e.g. includes bonus" />
+            <Field label={t("businessUi.payroll.noteLabel")} htmlFor={`${id}-note`}>
+              <Input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("businessUi.payroll.notePlaceholder")} />
             </Field>
             <FormError error={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => close(false)}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              Mark as paid
+              {t("businessUi.payroll.markAsPaid")}
             </Button>
           </DialogFooter>
         </form>

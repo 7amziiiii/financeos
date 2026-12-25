@@ -17,6 +17,7 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Investment, InvestmentDetail, InvestmentKind, InvestmentList } from "@/lib/api/types/wealth";
 import { cn } from "@/lib/cn";
 import { percentText } from "@/lib/format";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import {
   AccountSelect,
@@ -24,7 +25,6 @@ import {
   CurrencySelect,
   Field,
   FormError,
-  INVESTMENT_KIND_LABELS,
   KindSelect,
   LinkedTransactions,
   MoneyInput,
@@ -32,6 +32,7 @@ import {
   ParamTabs,
   toMinor,
   useRefresh,
+  useWealthKindLabels,
 } from "./shared";
 import { ValuationDialog, ValuationHistory } from "./valuations";
 
@@ -48,6 +49,8 @@ function GainText({ value, currency, className }: { value: number | null; curren
 // ------------------------------------------------------------------- list
 
 export function InvestmentsView({ list, status }: { list: InvestmentList; status: string }) {
+  const { t, locale } = useLocale();
+  const kinds = useWealthKindLabels().investments;
   const { money, canWrite } = useApp();
   const [creating, setCreating] = useState(false);
   const [flow, setFlow] = useState<{
@@ -81,12 +84,12 @@ export function InvestmentsView({ list, status }: { list: InvestmentList; status
   const tabs = (
     <ParamTabs
       param="status"
-      label="Status"
+      label={t("holdingsUi.investments.status")}
       value={status}
       options={[
-        { value: "active", label: "Active" },
-        { value: "closed", label: "Closed" },
-        { value: "all", label: "All" },
+        { value: "active", label: t("holdingsUi.investments.tabActive") },
+        { value: "closed", label: t("holdingsUi.investments.tabClosed") },
+        { value: "all", label: t("holdingsUi.investments.tabAll") },
       ]}
     />
   );
@@ -97,12 +100,12 @@ export function InvestmentsView({ list, status }: { list: InvestmentList; status
         {tabs}
         <EmptyState
           icon={ChartLine}
-          title="Keep investments apart from spending"
-          description="Sanchayapatra, DPS, FDRs, stocks, gold or crypto. Money you put in is a contribution, never an expense; returns show once you record a value."
+          title={t("holdingsUi.investments.emptyTitle")}
+          description={t("holdingsUi.investments.emptyDescription")}
           action={
             canWrite ? (
               <Button size="sm" onClick={openCreate}>
-                <Plus className="size-3.5" /> Add investment
+                <Plus className="size-3.5" /> {t("holdingsUi.investments.add")}
               </Button>
             ) : undefined
           }
@@ -119,56 +122,61 @@ export function InvestmentsView({ list, status }: { list: InvestmentList; status
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard
           icon={Wallet}
-          label="Portfolio value"
+          label={t("holdingsUi.investments.portfolioValue")}
           value={money(totals.value)}
-          hint={unvalued ? `${unvalued} counted at cost (no valuation)` : `${totals.count} holdings`}
+          hint={unvalued ? t("holdingsUi.investments.countedAtCost", { count: unvalued }) : t("holdingsUi.investments.holdingsCount", { count: totals.count })}
           tone={unvalued ? "warn" : "good"}
           href="/wealth/net-worth"
         />
-        <StatCard icon={Coins} label="Put in" value={money(totals.contributed)} hint={`${money(totals.withdrawn)} taken out`} />
+        <StatCard
+          icon={Coins}
+          label={t("holdingsUi.investments.putIn")}
+          value={money(totals.contributed)}
+          hint={t("holdingsUi.investments.takenOut", { amount: money(totals.withdrawn) })}
+        />
         <StatCard
           icon={TrendingUp}
-          label="Gains"
+          label={t("holdingsUi.investments.gains")}
           value={<GainText value={totals.unrealizedGain + totals.realizedGain} />}
-          hint={`${money(totals.realizedGain, undefined, { signed: true })} realised`}
+          hint={t("holdingsUi.investments.realised", { amount: money(totals.realizedGain, undefined, { signed: true }) })}
         />
         <StatCard
           icon={Percent}
-          label="Return (ROI)"
+          label={t("holdingsUi.investments.roi")}
           value={totals.roi === null ? "—" : percentText(totals.roi)}
-          hint={totals.valuedCount ? `Over ${totals.valuedCount} valued holdings` : "Record a value to see returns"}
+          hint={totals.valuedCount ? t("holdingsUi.investments.roiValued", { count: totals.valuedCount }) : t("holdingsUi.investments.roiNone")}
         />
       </div>
 
       {list.byKind.length > 0 && (
-        <Section title="By kind" hint="Base currency; returns over valued holdings only">
+        <Section title={t("holdingsUi.investments.byKind")} hint={t("holdingsUi.investments.byKindHint")}>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-xs text-muted-foreground">
-                <tr className="[&>th]:px-2 [&>th]:py-1.5 [&>th]:text-left [&>th]:font-medium">
-                  <th>Kind</th>
-                  <th className="text-right!">Value</th>
-                  <th className="hidden text-right! sm:table-cell">Cost basis</th>
-                  <th className="hidden text-right! md:table-cell">Unrealised</th>
-                  <th className="hidden text-right! md:table-cell">Realised</th>
-                  <th className="text-right!">ROI</th>
+                <tr className="[&>th]:px-2 [&>th]:py-1.5 [&>th]:text-start [&>th]:font-medium">
+                  <th>{t("holdingsUi.investments.colKind")}</th>
+                  <th className="text-end!">{t("holdingsUi.investments.colValue")}</th>
+                  <th className="hidden text-end! sm:table-cell">{t("holdingsUi.investments.colCostBasis")}</th>
+                  <th className="hidden text-end! md:table-cell">{t("holdingsUi.investments.colUnrealised")}</th>
+                  <th className="hidden text-end! md:table-cell">{t("holdingsUi.investments.colRealised")}</th>
+                  <th className="text-end!">{t("holdingsUi.investments.colRoi")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {list.byKind.map((k) => (
                   <tr key={k.kind} className="[&>td]:px-2 [&>td]:py-1.5">
                     <td>
-                      {INVESTMENT_KIND_LABELS[k.kind]} <span className="text-xs text-muted-foreground">· {k.count}</span>
+                      {kinds[k.kind]} <span className="text-xs text-muted-foreground">· {k.count}</span>
                     </td>
-                    <td className="text-right tabular-nums">{money(k.value)}</td>
-                    <td className="hidden text-right tabular-nums sm:table-cell">{money(k.costBasis)}</td>
-                    <td className="hidden text-right md:table-cell">
+                    <td className="text-end tabular-nums">{money(k.value)}</td>
+                    <td className="hidden text-end tabular-nums sm:table-cell">{money(k.costBasis)}</td>
+                    <td className="hidden text-end md:table-cell">
                       <GainText value={k.valuedCount ? k.unrealizedGain : null} />
                     </td>
-                    <td className="hidden text-right md:table-cell">
+                    <td className="hidden text-end md:table-cell">
                       <GainText value={k.realizedGain} />
                     </td>
-                    <td className="text-right tabular-nums">{percentText(k.roi)}</td>
+                    <td className="text-end tabular-nums">{percentText(k.roi)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -185,26 +193,24 @@ export function InvestmentsView({ list, status }: { list: InvestmentList; status
           className="flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
         >
           <CircleAlert className="size-3.5 shrink-0" />
-          {list.unconvertible.map((u) => `${u.name} (${u.currency})`).join(", ")} — no exchange rate, left out of the totals. Add a rate.
+          {t("holdingsUi.investments.unconverted", {
+            names: list.unconvertible.map((u) => `${u.name} (${u.currency})`).join(locale === "ar-PS" ? "، " : ", "),
+          })}
         </Link>
       )}
 
       {list.items.length === 0 ? (
-        <EmptyState
-          icon={ChartLine}
-          title="No closed investments"
-          description="Close an investment once everything has been withdrawn; its history and realised gain stay here."
-        />
+        <EmptyState icon={ChartLine} title={t("holdingsUi.investments.closedEmptyTitle")} description={t("holdingsUi.investments.closedEmptyDescription")} />
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
-              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-                <th>Investment</th>
-                <th className="text-right!">Value</th>
-                <th className="hidden text-right! md:table-cell">Cost basis</th>
-                <th className="hidden text-right! sm:table-cell">Gain</th>
-                <th className="hidden text-right! md:table-cell">ROI</th>
+              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
+                <th>{t("holdingsUi.investments.colInvestment")}</th>
+                <th className="text-end!">{t("holdingsUi.investments.colValue")}</th>
+                <th className="hidden text-end! md:table-cell">{t("holdingsUi.investments.colCostBasis")}</th>
+                <th className="hidden text-end! sm:table-cell">{t("holdingsUi.investments.colGain")}</th>
+                <th className="hidden text-end! md:table-cell">{t("holdingsUi.investments.colRoi")}</th>
                 {canWrite && <th className="hidden w-52 lg:table-cell" />}
               </tr>
             </thead>
@@ -213,52 +219,55 @@ export function InvestmentsView({ list, status }: { list: InvestmentList; status
                 <tr key={inv.id} className="[&>td]:px-3 [&>td]:py-2.5">
                   <td className="min-w-0">
                     <Link href={`/wealth/investments/${inv.id}`} className="flex items-center gap-2 hover:underline underline-offset-4">
-                      <span className="truncate font-medium">{inv.name}</span>
-                      {inv.status === "closed" && <StatusBadge status="cancelled" label="closed" />}
+                      <span dir="auto" className="truncate font-medium">
+                        {inv.name}
+                      </span>
+                      {inv.status === "closed" && <StatusBadge status="cancelled" label={t("holdingsUi.investments.closedBadge")} />}
                     </Link>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {[INVESTMENT_KIND_LABELS[inv.kind], inv.institution, inv.currency].filter(Boolean).join(" · ")}
+                      {[kinds[inv.kind], inv.institution, inv.currency].filter(Boolean).join(" · ")}
                     </span>
                   </td>
-                  <td className="text-right">
+                  <td className="text-end">
                     <span className="block tabular-nums">{money(inv.value, inv.currency)}</span>
                     <span className="block text-xs text-muted-foreground">
                       {inv.valueSource === "cost_basis" ? (
                         <Badge variant="warning" size="sm">
-                          at cost · no valuation
+                          {t("holdingsUi.investments.atCost")}
                         </Badge>
                       ) : inv.valuationOutdated ? (
-                        "money moved since last value"
+                        t("holdingsUi.investments.movedSinceValue")
                       ) : inv.valuedAt ? (
-                        `valued ${formatDay(inv.valuedAt, "short")}`
+                        t("holdingsUi.investments.valuedOn", { date: formatDay(inv.valuedAt, "short", locale === "en" ? undefined : locale) })
                       ) : null}
                     </span>
                   </td>
-                  <td className="hidden text-right tabular-nums md:table-cell">{money(inv.metrics.costBasis, inv.currency)}</td>
-                  <td className="hidden text-right sm:table-cell">
+                  <td className="hidden text-end tabular-nums md:table-cell">{money(inv.metrics.costBasis, inv.currency)}</td>
+                  <td className="hidden text-end sm:table-cell">
                     <GainText value={inv.metrics.unrealizedGain} currency={inv.currency} className="block" />
                     {inv.metrics.realizedGain !== 0 && (
                       <span className="block text-xs text-muted-foreground">
-                        {money(inv.metrics.realizedGain, inv.currency, {
-                          signed: true,
-                        })}{" "}
-                        realised
+                        {t("holdingsUi.investments.realised", {
+                          amount: money(inv.metrics.realizedGain, inv.currency, {
+                            signed: true,
+                          }),
+                        })}
                       </span>
                     )}
                   </td>
-                  <td className="hidden text-right tabular-nums md:table-cell">{percentText(inv.metrics.roi)}</td>
+                  <td className="hidden text-end tabular-nums md:table-cell">{percentText(inv.metrics.roi)}</td>
                   {canWrite && (
-                    <td className="hidden text-right lg:table-cell">
+                    <td className="hidden text-end lg:table-cell">
                       {inv.status === "active" && (
                         <span className="inline-flex gap-1">
                           <Button size="xs" variant="outline" onClick={() => setFlow({ investment: inv, direction: "out" })}>
-                            Add money
+                            {t("holdingsUi.investments.addMoney")}
                           </Button>
                           <Button size="xs" variant="ghost" onClick={() => setFlow({ investment: inv, direction: "in" })}>
-                            Withdraw
+                            {t("holdingsUi.investments.withdraw")}
                           </Button>
                           <Button size="xs" variant="ghost" onClick={() => setValuing(inv)}>
-                            Value
+                            {t("holdingsUi.investments.value")}
                           </Button>
                         </span>
                       )}
@@ -276,13 +285,14 @@ export function InvestmentsView({ list, status }: { list: InvestmentList; status
 }
 
 export function AddInvestmentButton() {
+  const { t } = useLocale();
   const { canWrite } = useApp();
   const [open, setOpen] = useState(false);
   if (!canWrite) return null;
   return (
     <>
       <Button size="xs" onClick={() => setOpen(true)}>
-        <Plus className="size-3.5" /> Add investment
+        <Plus className="size-3.5" /> {t("holdingsUi.investments.add")}
       </Button>
       <InvestmentFormDialog open={open} onOpenChange={setOpen} />
     </>
@@ -300,6 +310,8 @@ export function InvestmentFormDialog({
   onOpenChange: (open: boolean) => void;
   investment?: Investment | null;
 }) {
+  const { t } = useLocale();
+  const kinds = useWealthKindLabels().investments;
   const id = useId();
   const router = useRouter();
   const refresh = useRefresh();
@@ -336,10 +348,10 @@ export function InvestmentFormDialog({
     event.preventDefault();
     setError(null);
     const opening = openingCost ? toMinor(openingCost, currency) : 0;
-    if (opening === null) return setError("Enter the amount already invested as a number");
+    if (opening === null) return setError(t("holdingsUi.investments.openingError"));
     const value = currentValue ? toMinor(currentValue, currency) : null;
-    if (currentValue && value === null) return setError("Enter the current value as a number");
-    if (interestRate && !/^\d+(\.\d+)?$/.test(interestRate.trim())) return setError("Enter the interest rate as a percentage, e.g. 11.28");
+    if (currentValue && value === null) return setError(t("holdingsUi.investments.valueError"));
+    if (interestRate && !/^\d+(\.\d+)?$/.test(interestRate.trim())) return setError(t("holdingsUi.investments.rateError"));
     const body = {
       name: name.trim(),
       kind,
@@ -358,15 +370,15 @@ export function InvestmentFormDialog({
           method: "PATCH",
           body,
         });
-        toast.success("Investment updated");
+        toast.success(t("holdingsUi.investments.updated"));
         refresh();
       } else {
         const created = await clientApi<InvestmentDetail>("/investments", {
           method: "POST",
           body: { ...body, currentValue: value },
         });
-        toast.success("Investment added", {
-          description: "Record money you put in with “Add money”.",
+        toast.success(t("holdingsUi.investments.added"), {
+          description: t("holdingsUi.investments.addedDescription"),
         });
         refresh();
         router.push(`/wealth/investments/${created.id}`);
@@ -384,69 +396,65 @@ export function InvestmentFormDialog({
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{investment ? `Edit ${investment.name}` : "Add investment"}</DialogTitle>
+            <DialogTitle>{investment ? t("holdingsUi.investments.editName", { name: investment.name }) : t("holdingsUi.investments.add")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
-            <Field label="Name" htmlFor={`${id}-name`}>
+            <Field label={t("holdingsUi.investments.name")} htmlFor={`${id}-name`}>
               <Input
                 id={`${id}-name`}
                 required
                 maxLength={120}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="5-year Sanchayapatra, BRAC DPS, DSE portfolio…"
+                placeholder={t("holdingsUi.investments.namePlaceholder")}
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Kind" htmlFor={`${id}-kind`}>
-                <KindSelect id={`${id}-kind`} value={kind} onChange={setKind} labels={INVESTMENT_KIND_LABELS} />
+              <Field label={t("holdingsUi.investments.kind")} htmlFor={`${id}-kind`}>
+                <KindSelect id={`${id}-kind`} value={kind} onChange={setKind} labels={kinds} />
               </Field>
-              <Field label="Currency" htmlFor={`${id}-currency`}>
+              <Field label={t("holdingsUi.investments.currency")} htmlFor={`${id}-currency`}>
                 <CurrencySelect id={`${id}-currency`} value={currency} onChange={setCurrency} />
               </Field>
             </div>
-            <Field label="Institution" htmlFor={`${id}-institution`}>
+            <Field label={t("holdingsUi.investments.institution")} htmlFor={`${id}-institution`}>
               <Input
                 id={`${id}-institution`}
                 value={institution}
                 onChange={(e) => setInstitution(e.target.value)}
-                placeholder="Bangladesh Bank, BRAC Bank, broker…"
+                placeholder={t("holdingsUi.investments.institutionPlaceholder")}
               />
             </Field>
             <div className="grid grid-cols-3 gap-3">
-              <Field label="Opened" htmlFor={`${id}-opened`}>
+              <Field label={t("holdingsUi.investments.opened")} htmlFor={`${id}-opened`}>
                 <Input id={`${id}-opened`} type="date" value={openedOn} onChange={(e) => setOpenedOn(e.target.value)} />
               </Field>
-              <Field label="Matures" htmlFor={`${id}-maturity`}>
+              <Field label={t("holdingsUi.investments.matures")} htmlFor={`${id}-maturity`}>
                 <Input id={`${id}-maturity`} type="date" value={maturityDate} onChange={(e) => setMaturityDate(e.target.value)} />
               </Field>
-              <Field label="Rate %" htmlFor={`${id}-rate`}>
-                <Input id={`${id}-rate`} inputMode="decimal" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} placeholder="11.28" />
+              <Field label={t("holdingsUi.investments.rate")} htmlFor={`${id}-rate`}>
+                <Input id={`${id}-rate`} inputMode="decimal" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} placeholder="11.28" dir="ltr" />
               </Field>
             </div>
-            <Field
-              label="Already invested before tracking"
-              htmlFor={`${id}-opening`}
-              hint="Its cost basis. New money goes in through “Add money”, which moves it out of an account."
-            >
+            <Field label={t("holdingsUi.investments.openingCost")} htmlFor={`${id}-opening`} hint={t("holdingsUi.investments.openingHint")}>
               <MoneyInput id={`${id}-opening`} value={openingCost} onChange={setOpeningCost} currency={currency} placeholder="0" />
             </Field>
             {!investment && (
-              <Field label="Worth now" htmlFor={`${id}-value`} hint="Optional. Without a value it counts at cost, and net worth says so.">
-                <MoneyInput id={`${id}-value`} value={currentValue} onChange={setCurrentValue} currency={currency} placeholder="Optional" />
+              <Field label={t("holdingsUi.investments.worthNow")} htmlFor={`${id}-value`} hint={t("holdingsUi.investments.worthNowHint")}>
+                <MoneyInput id={`${id}-value`} value={currentValue} onChange={setCurrentValue} currency={currency} placeholder={t("holdingsUi.investments.optional")} />
               </Field>
             )}
-            <Field label="Notes" htmlFor={`${id}-notes`}>
+            <Field label={t("holdingsUi.investments.notes")} htmlFor={`${id}-notes`}>
               <Textarea id={`${id}-notes`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
             <FormError error={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("holdingsUi.investments.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {investment ? "Save" : "Add investment"}
+              {investment ? t("holdingsUi.investments.save") : t("holdingsUi.investments.add")}
             </Button>
           </DialogFooter>
         </form>
@@ -467,6 +475,7 @@ export function FlowDialog({
   investment: Investment;
   direction: "out" | "in";
 }) {
+  const { t } = useLocale();
   const id = useId();
   const refresh = useRefresh();
   const { workspace, money } = useApp();
@@ -503,10 +512,10 @@ export function FlowDialog({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!minor) return setError("Enter the amount");
-    if (!accountId) return setError(direction === "out" ? "Choose the account the money came from" : "Choose the account the money went into");
-    if (costBasis && basis === null) return setError("Enter the cost basis as a number");
-    if (!attachments.length) return setError("Attach the statement or receipt. If a file is still uploading, wait for it to finish.");
+    if (!minor) return setError(t("holdingsUi.investments.amountRequired"));
+    if (!accountId) return setError(direction === "out" ? t("holdingsUi.investments.fromAccountError") : t("holdingsUi.investments.intoAccountError"));
+    if (costBasis && basis === null) return setError(t("holdingsUi.investments.basisError"));
+    if (!attachments.length) return setError(t("holdingsUi.investments.attachmentError"));
     setSaving(true);
     setError(null);
     try {
@@ -522,7 +531,7 @@ export function FlowDialog({
           attachmentFileIds: attachments.length ? attachments.map((file) => file.id) : undefined,
         },
       });
-      toast.success(direction === "out" ? "Contribution recorded" : "Withdrawal recorded");
+      toast.success(direction === "out" ? t("holdingsUi.investments.contributionRecorded") : t("holdingsUi.investments.withdrawalRecorded"));
       refresh();
       setAttachments([]);
       onOpenChange(false);
@@ -543,54 +552,57 @@ export function FlowDialog({
           <DialogPanel className="space-y-3">
             <div className="flex gap-1.5">
               <Button type="button" size="xs" variant={direction === "out" ? "default" : "outline"} onClick={() => setDirection("out")}>
-                <ArrowUpRight className="size-3.5" /> Add money
+                <ArrowUpRight className="size-3.5" /> {t("holdingsUi.investments.addMoney")}
               </Button>
               <Button type="button" size="xs" variant={direction === "in" ? "default" : "outline"} onClick={() => setDirection("in")}>
-                <ArrowDownLeft className="size-3.5" /> Withdraw / sell
+                <ArrowDownLeft className="size-3.5" /> {t("holdingsUi.investments.withdrawSell")}
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              {direction === "out"
-                ? "Moves money from an account into this investment. It is not spending."
-                : "Moves money back to an account. The part above what you put in is a realised gain."}
+              {direction === "out" ? t("holdingsUi.investments.flowOutHint") : t("holdingsUi.investments.flowInHint")}
             </p>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Amount" htmlFor={`${id}-amount`}>
+              <Field label={t("holdingsUi.investments.amount")} htmlFor={`${id}-amount`}>
                 <MoneyInput id={`${id}-amount`} value={amount} onChange={setAmount} currency={investment.currency} required />
               </Field>
-              <Field label="Date" htmlFor={`${id}-date`}>
+              <Field label={t("holdingsUi.investments.date")} htmlFor={`${id}-date`}>
                 <Input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
               </Field>
             </div>
-            <Field label={direction === "out" ? "From account" : "Into account"} htmlFor={`${id}-account`}>
+            <Field label={direction === "out" ? t("holdingsUi.investments.fromAccount") : t("holdingsUi.investments.intoAccount")} htmlFor={`${id}-account`}>
               <AccountSelect id={`${id}-account`} value={accountId} onChange={setAccountId} enabled={open} />
             </Field>
             {direction === "in" && (
               <Field
-                label="Cost of what you took out"
+                label={t("holdingsUi.investments.costOfTaken")}
                 htmlFor={`${id}-basis`}
-                hint={`Optional. ${money(investment.metrics.costBasis, investment.currency)} is still invested. Leave empty to treat it all as your own money coming back.`}
+                hint={t("holdingsUi.investments.costHint", { amount: money(investment.metrics.costBasis, investment.currency) })}
               >
-                <MoneyInput id={`${id}-basis`} value={costBasis} onChange={setCostBasis} currency={investment.currency} placeholder="Optional" />
+                <MoneyInput id={`${id}-basis`} value={costBasis} onChange={setCostBasis} currency={investment.currency} placeholder={t("holdingsUi.investments.optional")} />
               </Field>
             )}
             {direction === "in" && minor && basis !== null && (
               <p className="rounded-lg bg-muted px-3 py-2 text-sm">
-                Realised {minor - basis >= 0 ? "gain" : "loss"}: <span className="tabular-nums">{money(Math.abs(minor - basis), investment.currency)}</span>
+                {minor - basis >= 0 ? t("holdingsUi.investments.realisedGainLine", { amount: money(Math.abs(minor - basis), investment.currency) }) : t("holdingsUi.investments.realisedLossLine", { amount: money(Math.abs(minor - basis), investment.currency) })}
               </p>
             )}
-            <Field label="Note" htmlFor={`${id}-note`}>
+            <Field label={t("holdingsUi.investments.note")} htmlFor={`${id}-note`}>
               <Input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
-            <AttachmentField value={attachments} onChange={setAttachments} label="Statement or receipt (required)" hint="Saved with the transaction." />
+            <AttachmentField
+              value={attachments}
+              onChange={setAttachments}
+              label={t("holdingsUi.investments.attachmentLabel")}
+              hint={t("holdingsUi.investments.attachmentHint")}
+            />
             <FormError error={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => close(false)}>
-              Cancel
+              {t("holdingsUi.investments.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {direction === "out" ? "Record contribution" : "Record withdrawal"}
+              {direction === "out" ? t("holdingsUi.investments.recordContribution") : t("holdingsUi.investments.recordWithdrawal")}
             </Button>
           </DialogFooter>
         </form>
@@ -602,6 +614,8 @@ export function FlowDialog({
 // ------------------------------------------------------------------ detail
 
 export function InvestmentDetailView({ investment }: { investment: InvestmentDetail }) {
+  const { t, locale } = useLocale();
+  const kinds = useWealthKindLabels().investments;
   const { money, canWrite } = useApp();
   const router = useRouter();
   const refresh = useRefresh();
@@ -619,7 +633,7 @@ export function InvestmentDetailView({ investment }: { investment: InvestmentDet
         method: "DELETE",
         query: { voidLinked: linked > 0 },
       });
-      toast.success("Investment deleted");
+      toast.success(t("holdingsUi.investments.deleted"));
       refresh();
       router.push("/wealth/investments");
     } catch (error) {
@@ -633,7 +647,7 @@ export function InvestmentDetailView({ investment }: { investment: InvestmentDet
         method: "PATCH",
         body: { status },
       });
-      toast.success(status === "closed" ? "Investment closed" : "Investment reopened");
+      toast.success(status === "closed" ? t("holdingsUi.investments.closed") : t("holdingsUi.investments.reopened"));
       refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -646,21 +660,23 @@ export function InvestmentDetailView({ investment }: { investment: InvestmentDet
         <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4">
           <div>
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              {[INVESTMENT_KIND_LABELS[investment.kind], investment.institution, investment.currency].filter(Boolean).join(" · ")}
-              {!active && <StatusBadge status="cancelled" label="closed" />}
+              {[kinds[investment.kind], investment.institution, investment.currency].filter(Boolean).join(" · ")}
+              {!active && <StatusBadge status="cancelled" label={t("holdingsUi.investments.closedBadge")} />}
             </p>
             <p className="mt-1 text-3xl font-semibold tabular-nums">{money(investment.value, investment.currency)}</p>
             {investment.valueSource === "cost_basis" ? (
-              <p className="text-xs text-amber-600 dark:text-amber-400">No valuation yet — counted at its cost basis. Record a value to see returns.</p>
+              <p className="text-xs text-amber-600 dark:text-amber-400">{t("holdingsUi.investments.noValuation")}</p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Valued {investment.valuedAt ? formatDay(investment.valuedAt) : "—"}
-                {investment.valuationOutdated ? " · money moved since then" : ""}
+                {investment.valuedAt
+                  ? t("holdingsUi.investments.valuedDate", { date: formatDay(investment.valuedAt, undefined, locale === "en" ? undefined : locale) })
+                  : "—"}
+                {investment.valuationOutdated ? t("holdingsUi.investments.movedSinceThen") : ""}
               </p>
             )}
             {investment.base === null && (
               <Link href="/settings/currency" className="text-xs text-amber-600 hover:underline dark:text-amber-400">
-                No {investment.currency} exchange rate — left out of net worth.
+                {t("holdingsUi.investments.noRate", { currency: investment.currency })}
               </Link>
             )}
           </div>
@@ -669,29 +685,29 @@ export function InvestmentDetailView({ investment }: { investment: InvestmentDet
               {active && (
                 <>
                   <Button size="sm" onClick={() => setFlow("out")}>
-                    <ArrowUpRight className="size-3.5" /> Add money
+                    <ArrowUpRight className="size-3.5" /> {t("holdingsUi.investments.addMoney")}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => setFlow("in")}>
-                    <ArrowDownLeft className="size-3.5" /> Withdraw
+                    <ArrowDownLeft className="size-3.5" /> {t("holdingsUi.investments.withdraw")}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => setValuing(true)}>
-                    <TrendingUp className="size-3.5" /> Update value
+                    <TrendingUp className="size-3.5" /> {t("holdingsUi.investments.updateValue")}
                   </Button>
                 </>
               )}
               <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
-                <Pencil className="size-3.5" /> Edit
+                <Pencil className="size-3.5" /> {t("holdingsUi.investments.edit")}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => void setStatus(active ? "closed" : "active")}>
-                {active ? "Close" : "Reopen"}
+                {active ? t("holdingsUi.investments.close") : t("holdingsUi.investments.reopen")}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setDeleting(true)}>
-                <Trash2 className="size-3.5" /> Delete
+                <Trash2 className="size-3.5" /> {t("holdingsUi.investments.delete")}
               </Button>
             </div>
           )}
         </div>
-        <Section title="Value over time">
+        <Section title={t("holdingsUi.investments.valueOverTime")}>
           <ValuationHistory endpoint={`/investments/${investment.id}`} valuations={investment.valuations} currency={investment.currency} canEdit={canWrite} />
         </Section>
       </div>
@@ -699,54 +715,54 @@ export function InvestmentDetailView({ investment }: { investment: InvestmentDet
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard
           icon={Coins}
-          label="Put in"
+          label={t("holdingsUi.investments.putIn")}
           value={money(m.contributed, investment.currency)}
-          hint={investment.openingCostBasis ? `incl. ${money(investment.openingCostBasis, investment.currency)} before tracking` : undefined}
+          hint={investment.openingCostBasis ? t("holdingsUi.investments.inclBefore", { amount: money(investment.openingCostBasis, investment.currency) }) : undefined}
         />
         <StatCard
           icon={ArrowDownLeft}
-          label="Taken out"
+          label={t("holdingsUi.investments.takenOutLabel")}
           value={money(m.withdrawn, investment.currency)}
-          hint={`${money(m.costBasis, investment.currency)} still invested`}
+          hint={t("holdingsUi.investments.stillInvested", { amount: money(m.costBasis, investment.currency) })}
         />
         <StatCard
           icon={TrendingUp}
-          label="Unrealised gain"
+          label={t("holdingsUi.investments.unrealisedGain")}
           value={<GainText value={m.unrealizedGain} currency={investment.currency} />}
-          hint={`${money(m.realizedGain, investment.currency, { signed: true })} realised`}
+          hint={t("holdingsUi.investments.realised", { amount: money(m.realizedGain, investment.currency, { signed: true }) })}
         />
-        <StatCard icon={Percent} label="Return (ROI)" value={percentText(m.roi)} hint="Value + withdrawn − put in, over put in" />
+        <StatCard icon={Percent} label={t("holdingsUi.investments.roi")} value={percentText(m.roi)} hint={t("holdingsUi.investments.roiHint")} />
       </div>
 
-      <Section title="Details">
+      <Section title={t("holdingsUi.investments.details")}>
         <Facts
           items={[
             {
-              label: "Opened",
-              value: investment.openedOn ? formatDay(investment.openedOn) : "—",
+              label: t("holdingsUi.investments.opened"),
+              value: investment.openedOn ? formatDay(investment.openedOn, undefined, locale === "en" ? undefined : locale) : "—",
             },
             {
-              label: "Matures",
-              value: investment.maturityDate ? formatDay(investment.maturityDate) : "—",
+              label: t("holdingsUi.investments.matures"),
+              value: investment.maturityDate ? formatDay(investment.maturityDate, undefined, locale === "en" ? undefined : locale) : "—",
             },
             {
-              label: "Interest rate",
+              label: t("holdingsUi.investments.interestRate"),
               value: investment.interestRate ? `${Number(investment.interestRate)}%` : "—",
             },
             {
-              label: "Cost basis",
+              label: t("holdingsUi.investments.costBasis"),
               value: money(m.costBasis, investment.currency),
             },
             investment.unconvertedFlows > 0 && {
-              label: "Not converted",
-              value: `${investment.unconvertedFlows} transactions without an exchange rate`,
+              label: t("holdingsUi.investments.notConverted"),
+              value: t("holdingsUi.investments.unconvertedFlows", { count: investment.unconvertedFlows }),
             },
-            investment.notes ? { label: "Notes", value: investment.notes } : false,
+            investment.notes ? { label: t("holdingsUi.investments.notes"), value: investment.notes } : false,
           ]}
         />
       </Section>
 
-      <Section title="Contributions and withdrawals" hint="Investment transactions — kept out of income and spending">
+      <Section title={t("holdingsUi.investments.contributions")} hint={t("holdingsUi.investments.contributionsHint")}>
         {linked ? (
           <LinkedTransactions items={investment.flows} empty="" />
         ) : (
@@ -754,12 +770,12 @@ export function InvestmentDetailView({ investment }: { investment: InvestmentDet
             action={
               canWrite && active ? (
                 <Button size="xs" variant="outline" onClick={() => setFlow("out")}>
-                  <Plus className="size-3.5" /> Add money
+                  <Plus className="size-3.5" /> {t("holdingsUi.investments.addMoney")}
                 </Button>
               ) : undefined
             }
           >
-            No money has moved in or out yet.
+            {t("holdingsUi.investments.noMoves")}
           </EmptyNote>
         )}
       </Section>
@@ -777,13 +793,13 @@ export function InvestmentDetailView({ investment }: { investment: InvestmentDet
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`Delete ${investment.name}?`}
+        title={t("holdingsUi.investments.deleteTitle", { name: investment.name })}
         description={
           linked
-            ? `Its ${linked} contribution${linked === 1 ? "" : "s"} and withdrawals are voided too, so account balances change back. To keep the history, close it instead.`
-            : "It and its valuations are removed."
+            ? t(linked === 1 ? "holdingsUi.investments.deleteLinkedOne" : "holdingsUi.investments.deleteLinkedMany", { count: linked })
+            : t("holdingsUi.investments.deleteNoLinked")
         }
-        confirmLabel={linked ? "Delete and void" : "Delete"}
+        confirmLabel={linked ? t("holdingsUi.investments.deleteAndVoid") : t("holdingsUi.investments.delete")}
         onConfirm={remove}
       />
     </div>

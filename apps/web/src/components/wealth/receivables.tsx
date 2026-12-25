@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { AgingBucket, Receivable, ReceivableDetail, ReceivableKind, ReceivableList, ReceivableStatus } from "@/lib/api/types/wealth";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import {
   AccountSelect,
@@ -29,53 +30,83 @@ import {
   NewParamOpener,
   ParamTabs,
   ProjectSelect,
-  RECEIVABLE_KIND_LABELS,
   SwitchRow,
   toMinor,
   useFocusHighlight,
   useRefresh,
 } from "./shared";
 
-const STATUS_TABS: Array<{ value: "all" | ReceivableStatus; label: string }> = [
-  { value: "all", label: "All" },
-  { value: "overdue", label: "Overdue" },
-  { value: "pending", label: "Pending" },
-  { value: "partially_paid", label: "Partly paid" },
-  { value: "paid", label: "Paid" },
-  { value: "cancelled", label: "Cancelled" },
-];
+type Translate = ReturnType<typeof useLocale>["t"];
 
-const BUCKETS: Array<{ key: AgingBucket; label: string; tone: Tone }> = [
-  { key: "current", label: "Not yet due", tone: "good" },
-  { key: "0-30", label: "1–30 days late", tone: "warn" },
-  { key: "31-60", label: "31–60 days", tone: "warn" },
-  { key: "61-90", label: "61–90 days", tone: "danger" },
-  { key: "90+", label: "Over 90 days", tone: "danger" },
-];
+const STATUS_TAB_VALUES: Array<"all" | ReceivableStatus> = ["all", "overdue", "pending", "partially_paid", "paid", "cancelled"];
+const TAB_KEYS = {
+  all: "all",
+  overdue: "overdue",
+  pending: "pending",
+  partially_paid: "partiallyPaid",
+  paid: "paid",
+  cancelled: "cancelled",
+} as const;
+
+/** Kind labels for the receivable kinds, localized. */
+function useReceivableKindLabels(): Record<ReceivableKind, string> {
+  const { t } = useLocale();
+  return {
+    invoice: t("liabilitiesUi.receivables.kind.invoice"),
+    loan: t("liabilitiesUi.receivables.kind.loan"),
+    other: t("liabilitiesUi.receivables.kind.other"),
+  };
+}
 
 function DueLine({ item }: { item: Receivable }) {
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   if (item.status === "paid")
     return (
       <span className="text-xs text-muted-foreground">
-        Paid
-        {item.lastPaymentDate ? ` ${formatDay(item.lastPaymentDate, "short")}` : ""}
+        {t("liabilitiesUi.receivables.markPaid")}
+        {item.lastPaymentDate ? ` ${formatDay(item.lastPaymentDate, "short", dateLocale)}` : ""}
       </span>
     );
-  if (item.status === "cancelled") return <span className="text-xs text-muted-foreground">Cancelled</span>;
-  if (item.status === "overdue") return <span className="text-xs font-medium text-red-600 dark:text-red-400">{item.daysOverdue} days overdue</span>;
-  return <span className="text-xs text-muted-foreground">{item.dueDate ? `Due ${formatDay(item.dueDate, "short")}` : "No due date"}</span>;
+  if (item.status === "cancelled") return <span className="text-xs text-muted-foreground">{t("liabilitiesUi.due.cancelled")}</span>;
+  if (item.status === "overdue")
+    return (
+      <span className="text-xs font-medium text-red-600 dark:text-red-400">
+        {item.daysOverdue === 1 ? t("liabilitiesUi.due.overdueOne") : t("liabilitiesUi.due.overdueMany", { count: item.daysOverdue })}
+      </span>
+    );
+  return (
+    <span className="text-xs text-muted-foreground">
+      {item.dueDate ? t("liabilitiesUi.due.dueOn", { date: formatDay(item.dueDate, "short", dateLocale) }) : t("liabilitiesUi.due.noDueDate")}
+    </span>
+  );
 }
 
 // ------------------------------------------------------------------- list
 
 export function ReceivablesView({ list, status, focus, projectFilter }: { list: ReceivableList; status: string; focus?: string; projectFilter?: boolean }) {
   const { money, canWrite, isBusiness } = useApp();
+  const { t } = useLocale();
+  const kindLabels = useReceivableKindLabels();
   const [creating, setCreating] = useState<ReceivableKind | null>(null);
   const [paying, setPaying] = useState<Receivable | null>(null);
   const openCreate = useCallback(() => setCreating("invoice"), []);
   const highlighted = useFocusHighlight(focus);
   const { totals } = list;
   const items = status === "all" ? list.items : list.items.filter((item) => item.status === status);
+
+  const statusTabs: Array<{ value: "all" | ReceivableStatus; label: string }> = STATUS_TAB_VALUES.map((value) => ({
+    value,
+    label: t(`liabilitiesUi.receivables.tabs.${TAB_KEYS[value === "all" ? "all" : value]}`),
+  }));
+
+  const buckets: Array<{ key: AgingBucket; label: string; tone: Tone }> = [
+    { key: "current", label: t("liabilitiesUi.receivables.buckets.current"), tone: "good" },
+    { key: "0-30", label: t("liabilitiesUi.receivables.buckets.late30"), tone: "warn" },
+    { key: "31-60", label: t("liabilitiesUi.receivables.buckets.late60"), tone: "warn" },
+    { key: "61-90", label: t("liabilitiesUi.receivables.buckets.late90"), tone: "danger" },
+    { key: "90+", label: t("liabilitiesUi.receivables.buckets.over90"), tone: "danger" },
+  ];
 
   const dialogs = (
     <>
@@ -90,10 +121,10 @@ export function ReceivablesView({ list, status, focus, projectFilter }: { list: 
   const createButtons = canWrite ? (
     <div className="flex flex-wrap justify-center gap-2">
       <Button size="sm" onClick={() => setCreating("invoice")}>
-        <FileText className="size-3.5" /> Add invoice
+        <FileText className="size-3.5" /> {t("liabilitiesUi.receivables.addInvoice")}
       </Button>
       <Button size="sm" variant="outline" onClick={() => setCreating("loan")}>
-        <HandCoins className="size-3.5" /> Record money lent
+        <HandCoins className="size-3.5" /> {t("liabilitiesUi.receivables.recordLent")}
       </Button>
     </div>
   ) : undefined;
@@ -103,8 +134,8 @@ export function ReceivablesView({ list, status, focus, projectFilter }: { list: 
       <>
         <EmptyState
           icon={HandCoins}
-          title="Keep track of money owed to you"
-          description="Invoices a client has not paid yet, or money you lent to a friend. Record payments as they arrive; overdue ones reach your AI Inbox at 1, 7 and 30 days."
+          title={t("liabilitiesUi.receivables.emptyTitle")}
+          description={t("liabilitiesUi.receivables.emptyDescription")}
           action={createButtons}
         />
         {dialogs}
@@ -112,45 +143,45 @@ export function ReceivablesView({ list, status, focus, projectFilter }: { list: 
     );
   }
 
-  const agingMax = Math.max(1, ...BUCKETS.map((b) => totals.aging[b.key]));
+  const agingMax = Math.max(1, ...buckets.map((b) => totals.aging[b.key]));
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard
           icon={Wallet}
-          label="Owed to you"
+          label={t("liabilitiesUi.receivables.owedToYou")}
           value={money(totals.outstanding)}
-          hint={`${totals.byStatus.pending.count + totals.byStatus.partially_paid.count + totals.byStatus.overdue.count} open`}
+          hint={t("liabilitiesUi.receivables.openCount", { count: totals.byStatus.pending.count + totals.byStatus.partially_paid.count + totals.byStatus.overdue.count })}
           tone="good"
         />
         <StatCard
           icon={AlarmClock}
-          label="Overdue"
+          label={t("liabilitiesUi.receivables.overdue")}
           value={money(totals.overdueAmount)}
-          hint={totals.overdueCount ? `${totals.overdueCount} past due` : "Nothing overdue"}
+          hint={totals.overdueCount ? t("liabilitiesUi.receivables.pastDue", { count: totals.overdueCount }) : t("liabilitiesUi.receivables.nothingOverdue")}
           tone={totals.overdueCount ? "danger" : "default"}
           href={totals.overdueCount ? "/wealth/receivables?status=overdue" : undefined}
         />
         <StatCard
           icon={CircleAlert}
-          label="Partly paid"
+          label={t("liabilitiesUi.receivables.partlyPaid")}
           value={money(totals.byStatus.partially_paid.outstanding)}
-          hint={`${totals.byStatus.partially_paid.count} still open`}
+          hint={t("liabilitiesUi.receivables.stillOpen", { count: totals.byStatus.partially_paid.count })}
           href="/wealth/receivables?status=partially_paid"
         />
         <StatCard
           icon={CircleCheck}
-          label="Paid in full"
+          label={t("liabilitiesUi.receivables.paidInFull")}
           value={String(totals.byStatus.paid.count)}
           hint={money(totals.byStatus.paid.amount)}
           href="/wealth/receivables?status=paid"
         />
       </div>
 
-      <Section title="Ageing" hint="What is still owed, by how late it is">
+      <Section title={t("liabilitiesUi.receivables.ageing")} hint={t("liabilitiesUi.receivables.ageingHint")}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {BUCKETS.map((bucket) => (
+          {buckets.map((bucket) => (
             <div key={bucket.key} className="min-w-0 space-y-1">
               <p className="truncate text-xs text-muted-foreground">{bucket.label}</p>
               <p
@@ -170,22 +201,22 @@ export function ReceivablesView({ list, status, focus, projectFilter }: { list: 
       <div className="flex flex-wrap items-center gap-2">
         <ParamTabs
           param="status"
-          label="Status"
+          label={t("liabilitiesUi.receivables.tabs.all")}
           value={status}
-          options={STATUS_TABS.map((t) => ({
-            ...t,
-            count: t.value === "all" ? list.items.length : totals.byStatus[t.value].count,
+          options={statusTabs.map((tab) => ({
+            ...tab,
+            count: tab.value === "all" ? list.items.length : totals.byStatus[tab.value].count,
           }))}
         />
         {projectFilter && (
           <Link href="/wealth/receivables" className="rounded-full bg-muted px-2.5 py-1 text-xs hover:bg-accent">
-            One project only ✕
+            {t("liabilitiesUi.nav.projectOnly")}
           </Link>
         )}
         {canWrite && (
           <div className="ms-auto flex gap-1.5">
             <Button size="sm" variant="outline" onClick={() => setCreating("loan")}>
-              <HandCoins className="size-3.5" /> Lend money
+              <HandCoins className="size-3.5" /> {t("liabilitiesUi.receivables.lendMoney")}
             </Button>
           </div>
         )}
@@ -197,23 +228,29 @@ export function ReceivablesView({ list, status, focus, projectFilter }: { list: 
           className="flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
         >
           <CircleAlert className="size-3.5 shrink-0" />
-          {list.unconvertible.map((u) => `${u.title} (${u.currency})`).join(", ")} — no exchange rate, left out of the totals. Add a rate.
+          {t("liabilitiesUi.receivables.unconvertible", { list: list.unconvertible.map((u) => `${u.title} (${u.currency})`).join(", ") })}
         </Link>
       )}
 
       {items.length === 0 ? (
-        <EmptyNote>Nothing {STATUS_TABS.find((t) => t.value === status)?.label.toLowerCase() ?? ""} right now.</EmptyNote>
+        <EmptyNote>
+          {status === "all"
+            ? t("liabilitiesUi.receivables.nothingRightNow")
+            : t("liabilitiesUi.receivables.nothingInStatus", {
+                status: statusTabs.find((tab) => tab.value === status)?.label.toLowerCase() ?? "",
+              })}
+        </EmptyNote>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
-              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-                <th>Owed by</th>
-                <th className="hidden md:table-cell">Due</th>
-                {isBusiness && <th className="hidden lg:table-cell">Project</th>}
-                <th className="hidden text-right! md:table-cell">Amount</th>
-                <th className="text-right!">Remaining</th>
-                <th className="hidden w-28 sm:table-cell">Status</th>
+              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
+                <th>{t("liabilitiesUi.receivables.owedBy")}</th>
+                <th className="hidden md:table-cell">{t("liabilitiesUi.receivables.due")}</th>
+                {isBusiness && <th className="hidden lg:table-cell">{t("liabilitiesUi.receivables.projectFact")}</th>}
+                <th className="hidden text-end! md:table-cell">{t("liabilitiesUi.receivables.amount")}</th>
+                <th className="text-end!">{t("liabilitiesUi.receivables.remaining")}</th>
+                <th className="hidden w-28 sm:table-cell">{t("liabilitiesUi.payables.status")}</th>
                 {canWrite && <th className="w-16" />}
               </tr>
             </thead>
@@ -229,7 +266,7 @@ export function ReceivablesView({ list, status, focus, projectFilter }: { list: 
                       {item.counterpartyName}
                     </Link>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {[item.title, item.reference, item.kind !== "invoice" ? RECEIVABLE_KIND_LABELS[item.kind] : null].filter(Boolean).join(" · ")}
+                      {[item.title, item.reference, item.kind !== "invoice" ? kindLabels[item.kind] : null].filter(Boolean).join(" · ")}
                     </span>
                     <span className="md:hidden">
                       <DueLine item={item} />
@@ -239,21 +276,23 @@ export function ReceivablesView({ list, status, focus, projectFilter }: { list: 
                     <DueLine item={item} />
                   </td>
                   {isBusiness && <td className="hidden text-xs text-muted-foreground lg:table-cell">{item.projectName ?? "—"}</td>}
-                  <td className="hidden text-right tabular-nums md:table-cell">{money(item.amount, item.currency)}</td>
-                  <td className="text-right">
+                  <td className="hidden text-end tabular-nums md:table-cell">{money(item.amount, item.currency)}</td>
+                  <td className="text-end">
                     <span className="block font-medium tabular-nums">{money(item.remaining, item.currency)}</span>
                     {item.paid > 0 && item.remaining > 0 && (
-                      <span className="block text-xs text-muted-foreground tabular-nums">{money(item.paid, item.currency)} paid</span>
+                      <span className="block text-xs text-muted-foreground tabular-nums">
+                        {t("liabilitiesUi.receivables.paidAmount", { amount: money(item.paid, item.currency) })}
+                      </span>
                     )}
                   </td>
                   <td className="hidden sm:table-cell">
                     <StatusBadge status={item.status} />
                   </td>
                   {canWrite && (
-                    <td className="text-right">
+                    <td className="text-end">
                       {item.remaining > 0 && item.status !== "cancelled" && (
                         <Button size="xs" variant="outline" onClick={() => setPaying(item)}>
-                          Paid
+                          {t("liabilitiesUi.receivables.markPaid")}
                         </Button>
                       )}
                     </td>
@@ -271,12 +310,13 @@ export function ReceivablesView({ list, status, focus, projectFilter }: { list: 
 
 export function AddReceivableButton() {
   const { canWrite } = useApp();
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   if (!canWrite) return null;
   return (
     <>
       <Button size="xs" onClick={() => setOpen(true)}>
-        <Plus className="size-3.5" /> Add invoice
+        <Plus className="size-3.5" /> {t("liabilitiesUi.receivables.addInvoice")}
       </Button>
       <ReceivableFormDialog open={open} onOpenChange={setOpen} defaultKind="invoice" />
     </>
@@ -300,6 +340,8 @@ export function ReceivableFormDialog({
   const router = useRouter();
   const refresh = useRefresh();
   const { workspace, isBusiness } = useApp();
+  const { t } = useLocale();
+  const kindLabels = useReceivableKindLabels();
   const [kind, setKind] = useState<ReceivableKind>(defaultKind);
   const [counterparty, setCounterparty] = useState("");
   const [title, setTitle] = useState("");
@@ -340,11 +382,12 @@ export function ReceivableFormDialog({
     event.preventDefault();
     setError(null);
     const minor = toMinor(amount, currency);
-    if (!minor) return setError("Enter the amount owed");
-    if (!receivable && !invoice && fromAccount && !accountId) return setError("Choose the account the money left");
+    if (!minor) return setError(t("liabilitiesUi.receivables.errAmount"));
+    if (!receivable && !invoice && fromAccount && !accountId) return setError(t("liabilitiesUi.receivables.errAccount"));
     const body = {
       kind,
       counterpartyName: counterparty.trim(),
+      // Stored title: generated from the reference or counterparty when left empty.
       title: title.trim() || (invoice ? `Invoice ${reference.trim()}`.trim() : `Loan to ${counterparty.trim()}`),
       reference: reference.trim() || null,
       amount: minor,
@@ -362,7 +405,7 @@ export function ReceivableFormDialog({
           method: "PATCH",
           body,
         });
-        toast.success("Saved");
+        toast.success(t("liabilitiesUi.receivables.saved"));
         refresh();
       } else {
         const created = await clientApi<ReceivableDetail>("/receivables", {
@@ -372,7 +415,7 @@ export function ReceivableFormDialog({
             lentFromAccountId: !invoice && fromAccount ? accountId : null,
           },
         });
-        toast.success(invoice ? "Invoice added" : "Loan recorded");
+        toast.success(invoice ? t("liabilitiesUi.receivables.invoiceAdded") : t("liabilitiesUi.receivables.loanRecorded"));
         refresh();
         router.push(`/wealth/receivables/${created.id}`);
       }
@@ -389,65 +432,76 @@ export function ReceivableFormDialog({
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{receivable ? "Edit receivable" : invoice ? "Add invoice" : "Record money lent"}</DialogTitle>
+            <DialogTitle>
+              {receivable
+                ? t("liabilitiesUi.receivables.editTitle")
+                : invoice
+                  ? t("liabilitiesUi.receivables.addInvoiceTitle")
+                  : t("liabilitiesUi.receivables.recordLoanTitle")}
+            </DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
             {!receivable && (
               <div className="flex gap-1.5">
                 {(["invoice", "loan", "other"] as const).map((k) => (
                   <Button key={k} type="button" size="xs" variant={kind === k ? "default" : "outline"} onClick={() => setKind(k)}>
-                    {RECEIVABLE_KIND_LABELS[k]}
+                    {kindLabels[k]}
                   </Button>
                 ))}
               </div>
             )}
-            <Field label={invoice ? "Customer" : "Who owes you"} htmlFor={`${id}-who`}>
+            <Field label={invoice ? t("liabilitiesUi.receivables.customer") : t("liabilitiesUi.receivables.whoOwesYou")} htmlFor={`${id}-who`}>
               <Input
                 id={`${id}-who`}
                 required
                 maxLength={120}
                 value={counterparty}
                 onChange={(e) => setCounterparty(e.target.value)}
-                placeholder={invoice ? "Acme Ltd" : "Rafiq"}
+                placeholder={invoice ? t("liabilitiesUi.receivables.customerPlaceholder") : t("liabilitiesUi.receivables.whoOwesPlaceholder")}
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="For" htmlFor={`${id}-title`}>
+              <Field label={t("liabilitiesUi.receivables.forLabel")} htmlFor={`${id}-title`}>
                 <Input
                   id={`${id}-title`}
                   maxLength={160}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder={invoice ? "Website build" : "Short-term loan"}
+                  placeholder={invoice ? t("liabilitiesUi.receivables.forPlaceholderInvoice") : t("liabilitiesUi.receivables.forPlaceholderLoan")}
                 />
               </Field>
-              <Field label={invoice ? "Invoice no." : "Reference"} htmlFor={`${id}-ref`}>
-                <Input id={`${id}-ref`} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={invoice ? "INV-001" : "Optional"} />
+              <Field label={invoice ? t("liabilitiesUi.receivables.invoiceNo") : t("liabilitiesUi.receivables.reference")} htmlFor={`${id}-ref`}>
+                <Input
+                  id={`${id}-ref`}
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                  placeholder={invoice ? t("liabilitiesUi.receivables.referencePlaceholderInvoice") : t("liabilitiesUi.receivables.referencePlaceholderOptional")}
+                />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Amount" htmlFor={`${id}-amount`}>
+              <Field label={t("liabilitiesUi.receivables.amount")} htmlFor={`${id}-amount`}>
                 <MoneyInput id={`${id}-amount`} value={amount} onChange={setAmount} currency={currency} required />
               </Field>
-              <Field label="Currency" htmlFor={`${id}-currency`}>
+              <Field label={t("liabilitiesUi.receivables.currency")} htmlFor={`${id}-currency`}>
                 <CurrencySelect id={`${id}-currency`} value={currency} onChange={setCurrency} />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label={invoice ? "Issued" : "Lent on"} htmlFor={`${id}-issued`}>
+              <Field label={invoice ? t("liabilitiesUi.receivables.issued") : t("liabilitiesUi.receivables.lentOn")} htmlFor={`${id}-issued`}>
                 <Input id={`${id}-issued`} type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} required />
               </Field>
-              <Field label="Due" htmlFor={`${id}-due`}>
+              <Field label={t("liabilitiesUi.receivables.due")} htmlFor={`${id}-due`}>
                 <Input id={`${id}-due`} type="date" value={dueDate} min={issueDate} onChange={(e) => setDueDate(e.target.value)} />
               </Field>
             </div>
             {invoice && (
-              <Field label="Income category" htmlFor={`${id}-category`} hint="Payments are recorded as income here, when they arrive.">
+              <Field label={t("liabilitiesUi.receivables.incomeCategory")} htmlFor={`${id}-category`} hint={t("liabilitiesUi.receivables.incomeCategoryHint")}>
                 <CategorySelect id={`${id}-category`} kind="income" value={categoryId} onChange={setCategoryId} enabled={open} />
               </Field>
             )}
             {isBusiness && (
-              <Field label="Project" htmlFor={`${id}-project`}>
+              <Field label={t("liabilitiesUi.receivables.project")} htmlFor={`${id}-project`}>
                 <ProjectSelect id={`${id}-project`} value={projectId} onChange={setProjectId} enabled={open} />
               </Field>
             )}
@@ -455,25 +509,29 @@ export function ReceivableFormDialog({
               <div className="space-y-2 rounded-lg border border-border px-3 py-2">
                 <SwitchRow
                   id={`${id}-lent`}
-                  title="The money left one of my accounts"
-                  hint="Recorded as a loan out — not an expense."
+                  title={t("liabilitiesUi.receivables.fromAccountTitle")}
+                  hint={t("liabilitiesUi.receivables.fromAccountHint")}
                   checked={fromAccount}
                   onCheckedChange={setFromAccount}
                 />
                 {fromAccount && <AccountSelect id={`${id}-account`} value={accountId} onChange={setAccountId} enabled={open} />}
               </div>
             )}
-            <Field label="Notes" htmlFor={`${id}-notes`}>
+            <Field label={t("liabilitiesUi.receivables.notes")} htmlFor={`${id}-notes`}>
               <Textarea id={`${id}-notes`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
             <FormError error={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {receivable ? "Save" : invoice ? "Add invoice" : "Record loan"}
+              {receivable
+                ? t("common.actions.save")
+                : invoice
+                  ? t("liabilitiesUi.receivables.addInvoice")
+                  : t("liabilitiesUi.receivables.recordLoan")}
             </Button>
           </DialogFooter>
         </form>
@@ -486,6 +544,7 @@ export function ReceivablePaymentDialog({ open, onOpenChange, receivable }: { op
   const id = useId();
   const refresh = useRefresh();
   const { workspace, money } = useApp();
+  const { t } = useLocale();
   const [amount, setAmount] = useState("");
   const [accountId, setAccountId] = useState<string | null>(null);
   const [date, setDate] = useState(today(workspace.timezone));
@@ -515,9 +574,9 @@ export function ReceivablePaymentDialog({ open, onOpenChange, receivable }: { op
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const minor = toMinor(amount, receivable.currency);
-    if (!minor) return setError("Enter the amount received");
-    if (!accountId) return setError("Choose the account it arrived in");
-    if (!attachments.length) return setError("Attach the proof of payment. If a file is still uploading, wait for it to finish.");
+    if (!minor) return setError(t("liabilitiesUi.receivables.errReceived"));
+    if (!accountId) return setError(t("liabilitiesUi.receivables.errArrived"));
+    if (!attachments.length) return setError(t("liabilitiesUi.receivables.errProof"));
     setSaving(true);
     setError(null);
     try {
@@ -532,7 +591,7 @@ export function ReceivablePaymentDialog({ open, onOpenChange, receivable }: { op
           attachmentFileIds: attachments.length ? attachments.map((file) => file.id) : undefined,
         },
       });
-      toast.success(minor >= receivable.remaining ? "Paid in full" : "Part payment recorded");
+      toast.success(minor >= receivable.remaining ? t("liabilitiesUi.receivables.paidInFullToast") : t("liabilitiesUi.receivables.partPaymentToast"));
       refresh();
       setAttachments([]);
       onOpenChange(false);
@@ -548,44 +607,44 @@ export function ReceivablePaymentDialog({ open, onOpenChange, receivable }: { op
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>Money received · {receivable.counterpartyName}</DialogTitle>
+            <DialogTitle>{t("liabilitiesUi.receivables.paymentTitle", { name: receivable.counterpartyName })}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              {money(receivable.remaining, receivable.currency)} still owed for {receivable.title}.{" "}
-              {receivable.kind === "invoice" ? "The payment is recorded as income." : "The repayment is not income — it returns money you lent."}
+              {t("liabilitiesUi.receivables.stillOwedFor", { amount: money(receivable.remaining, receivable.currency), title: receivable.title })}{" "}
+              {receivable.kind === "invoice" ? t("liabilitiesUi.receivables.paymentIsIncome") : t("liabilitiesUi.receivables.repaymentNotIncome")}
             </p>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Amount" htmlFor={`${id}-amount`}>
+              <Field label={t("liabilitiesUi.receivables.amountReceived")} htmlFor={`${id}-amount`}>
                 <MoneyInput id={`${id}-amount`} value={amount} onChange={setAmount} currency={receivable.currency} required />
               </Field>
-              <Field label="Received on" htmlFor={`${id}-date`}>
+              <Field label={t("liabilitiesUi.receivables.receivedOn")} htmlFor={`${id}-date`}>
                 <Input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
               </Field>
             </div>
-            <Field label="Into account" htmlFor={`${id}-account`}>
+            <Field label={t("liabilitiesUi.receivables.intoAccount")} htmlFor={`${id}-account`}>
               <AccountSelect id={`${id}-account`} value={accountId} onChange={setAccountId} enabled={open} />
             </Field>
-            <Field label="Reference" htmlFor={`${id}-ref`}>
-              <Input id={`${id}-ref`} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="TrxID, cheque no." />
+            <Field label={t("liabilitiesUi.receivables.referenceField")} htmlFor={`${id}-ref`}>
+              <Input id={`${id}-ref`} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t("liabilitiesUi.receivables.referencePlaceholder")} />
             </Field>
-            <Field label="Note" htmlFor={`${id}-note`}>
+            <Field label={t("liabilitiesUi.receivables.noteField")} htmlFor={`${id}-note`}>
               <Input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
             <AttachmentField
               value={attachments}
               onChange={setAttachments}
-              label="Proof of payment (required)"
-              hint="A bank slip, bKash screenshot or receipt."
+              label={t("liabilitiesUi.receivables.proofRequired")}
+              hint={t("liabilitiesUi.receivables.proofHint")}
             />
             <FormError error={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => close(false)}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              Record payment
+              {t("liabilitiesUi.receivables.recordPaymentButton")}
             </Button>
           </DialogFooter>
         </form>
@@ -598,6 +657,8 @@ export function ReceivablePaymentDialog({ open, onOpenChange, receivable }: { op
 
 export function ReceivableDetailView({ receivable }: { receivable: ReceivableDetail }) {
   const { money, canWrite } = useApp();
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const router = useRouter();
   const refresh = useRefresh();
   const [editing, setEditing] = useState(false);
@@ -614,7 +675,7 @@ export function ReceivableDetailView({ receivable }: { receivable: ReceivableDet
         method: "DELETE",
         query: { voidLinked: linked > 0 },
       });
-      toast.success("Deleted");
+      toast.success(t("liabilitiesUi.receivables.deleted"));
       refresh();
       router.push("/wealth/receivables");
     } catch (error) {
@@ -628,12 +689,14 @@ export function ReceivableDetailView({ receivable }: { receivable: ReceivableDet
         method: "PATCH",
         body: { status: cancelled ? "cancelled" : "pending" },
       });
-      toast.success(cancelled ? "Cancelled" : "Reopened");
+      toast.success(cancelled ? t("liabilitiesUi.receivables.cancelled") : t("liabilitiesUi.receivables.reopened"));
       refresh();
     } catch (error) {
       toast.error(errorMessage(error));
     }
   };
+
+  const kindLabels = useReceivableKindLabels();
 
   return (
     <div className="space-y-4">
@@ -641,12 +704,15 @@ export function ReceivableDetailView({ receivable }: { receivable: ReceivableDet
         <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4">
           <div>
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              {[RECEIVABLE_KIND_LABELS[receivable.kind], receivable.reference, receivable.currency].filter(Boolean).join(" · ")}
+              {[kindLabels[receivable.kind], receivable.reference, receivable.currency].filter(Boolean).join(" · ")}
               <StatusBadge status={receivable.status} />
             </p>
             <p className="mt-1 text-3xl font-semibold tabular-nums">{money(receivable.remaining, receivable.currency)}</p>
             <p className="text-xs text-muted-foreground tabular-nums">
-              still owed of {money(receivable.amount, receivable.currency)} · {money(receivable.paid, receivable.currency)} received
+              {t("liabilitiesUi.receivables.stillOwedOf", {
+                amount: money(receivable.amount, receivable.currency),
+                paid: money(receivable.paid, receivable.currency),
+              })}
             </p>
             <ProgressBar value={share} tone={receivable.status === "overdue" ? "danger" : "good"} className="mt-2" />
             <div className="mt-2">
@@ -654,7 +720,7 @@ export function ReceivableDetailView({ receivable }: { receivable: ReceivableDet
             </div>
             {receivable.baseRemaining === null && (
               <Link href="/settings/currency" className="block text-xs text-amber-600 hover:underline dark:text-amber-400">
-                No {receivable.currency} exchange rate — left out of net worth. Add one.
+                {t("liabilitiesUi.receivables.noExchangeRate", { currency: receivable.currency })}
               </Link>
             )}
           </div>
@@ -662,60 +728,63 @@ export function ReceivableDetailView({ receivable }: { receivable: ReceivableDet
             <div className="flex flex-wrap gap-2">
               {open && (
                 <Button size="sm" onClick={() => setPaying(true)}>
-                  <HandCoins className="size-3.5" /> Record payment
+                  <HandCoins className="size-3.5" /> {t("liabilitiesUi.receivables.recordPayment")}
                 </Button>
               )}
               <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                <Pencil className="size-3.5" /> Edit
+                <Pencil className="size-3.5" /> {t("liabilitiesUi.receivables.edit")}
               </Button>
               {receivable.status === "cancelled" ? (
                 <Button size="sm" variant="ghost" onClick={() => void setCancelled(false)}>
-                  Reopen
+                  {t("liabilitiesUi.receivables.reopen")}
                 </Button>
               ) : (
                 open && (
                   <Button size="sm" variant="ghost" onClick={() => setCancelling(true)}>
-                    Cancel
+                    {t("liabilitiesUi.receivables.cancel")}
                   </Button>
                 )
               )}
               <Button size="sm" variant="ghost" onClick={() => setDeleting(true)}>
-                <Trash2 className="size-3.5" /> Delete
+                <Trash2 className="size-3.5" /> {t("liabilitiesUi.receivables.deleteButton")}
               </Button>
             </div>
           )}
         </div>
-        <Section title="Details">
+        <Section title={t("liabilitiesUi.detail.details")}>
           <Facts
             items={[
               {
-                label: receivable.kind === "invoice" ? "Customer" : "Owed by",
+                label: receivable.kind === "invoice" ? t("liabilitiesUi.receivables.customerFact") : t("liabilitiesUi.receivables.owedByFact"),
                 value: receivable.counterpartyName,
               },
-              { label: "For", value: receivable.title },
+              { label: t("liabilitiesUi.receivables.forFact"), value: receivable.title },
               {
-                label: receivable.kind === "invoice" ? "Issued" : "Lent on",
-                value: formatDay(receivable.issueDate),
+                label: receivable.kind === "invoice" ? t("liabilitiesUi.receivables.issuedFact") : t("liabilitiesUi.receivables.lentOnFact"),
+                value: formatDay(receivable.issueDate, "medium", dateLocale),
               },
               {
-                label: "Due",
-                value: receivable.dueDate ? formatDay(receivable.dueDate) : "—",
+                label: t("liabilitiesUi.receivables.due"),
+                value: receivable.dueDate ? formatDay(receivable.dueDate, "medium", dateLocale) : "—",
               },
-              receivable.categoryName ? { label: "Category", value: receivable.categoryName } : false,
-              receivable.projectName ? { label: "Project", value: receivable.projectName } : false,
+              receivable.categoryName ? { label: t("liabilitiesUi.receivables.categoryFact"), value: receivable.categoryName } : false,
+              receivable.projectName ? { label: t("liabilitiesUi.receivables.projectFact"), value: receivable.projectName } : false,
               receivable.lastPaymentDate
                 ? {
-                    label: "Last payment",
-                    value: formatDay(receivable.lastPaymentDate),
+                    label: t("liabilitiesUi.receivables.lastPayment"),
+                    value: formatDay(receivable.lastPaymentDate, "medium", dateLocale),
                   }
                 : false,
-              receivable.notes ? { label: "Notes", value: receivable.notes } : false,
+              receivable.notes ? { label: t("liabilitiesUi.receivables.notesFact"), value: receivable.notes } : false,
             ]}
           />
         </Section>
       </div>
 
-      <Section title="Payments" hint={receivable.kind === "invoice" ? "Income linked to this invoice" : "The loan and repayments linked to it"}>
+      <Section
+        title={t("liabilitiesUi.receivables.paymentsHeading")}
+        hint={receivable.kind === "invoice" ? t("liabilitiesUi.receivables.paymentsIncomeHint") : t("liabilitiesUi.receivables.paymentsLoanHint")}
+      >
         {linked ? (
           <LinkedTransactions items={receivable.transactions} empty="" />
         ) : (
@@ -723,12 +792,12 @@ export function ReceivableDetailView({ receivable }: { receivable: ReceivableDet
             action={
               canWrite && open ? (
                 <Button size="xs" variant="outline" onClick={() => setPaying(true)}>
-                  <HandCoins className="size-3.5" /> Record a payment
+                  <HandCoins className="size-3.5" /> {t("liabilitiesUi.detail.recordAPayment")}
                 </Button>
               ) : undefined
             }
           >
-            Nothing received yet.
+            {t("liabilitiesUi.receivables.nothingReceived")}
           </EmptyNote>
         )}
       </Section>
@@ -738,21 +807,23 @@ export function ReceivableDetailView({ receivable }: { receivable: ReceivableDet
       <ConfirmDialog
         open={cancelling}
         onOpenChange={setCancelling}
-        title="Cancel what is owed?"
-        description="Use this when it will not be paid (written off or withdrawn). It leaves net worth and the overdue reminders stop; payments already received stay."
-        confirmLabel="Cancel it"
+        title={t("liabilitiesUi.receivables.cancelTitle")}
+        description={t("liabilitiesUi.receivables.cancelDescription")}
+        confirmLabel={t("liabilitiesUi.receivables.cancelConfirm")}
         onConfirm={() => setCancelled(true)}
       />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title="Delete this receivable?"
+        title={t("liabilitiesUi.receivables.deleteTitle")}
         description={
           linked
-            ? `Its ${linked} linked transaction${linked === 1 ? " is" : "s are"} voided too, so balances and income change back. To keep the history, cancel it instead.`
-            : "It is removed, with its reminders."
+            ? linked === 1
+              ? t("liabilitiesUi.receivables.deleteLinkedOne")
+              : t("liabilitiesUi.receivables.deleteLinkedMany", { count: linked })
+            : t("liabilitiesUi.receivables.deleteUnlinked")
         }
-        confirmLabel={linked ? "Delete and void" : "Delete"}
+        confirmLabel={linked ? t("liabilitiesUi.receivables.deleteAndVoid") : t("liabilitiesUi.receivables.deleteButton")}
         onConfirm={remove}
       />
     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { translate } from "../i18n";
+import { clientLocale } from "../client-locale";
 import { clientApi } from "./client";
 
 /** A stored file as the API returns it after an upload. */
@@ -17,10 +19,11 @@ const typeOf = (file: File) => file.type || (/\.(heic|heif)$/i.test(file.name) ?
 /** Why a file can't be attached, or null when it can. Checked before uploading to save a round trip. */
 export function attachmentProblem(file: File, options: { imagesOnly?: boolean } = {}): string | null {
   const type = typeOf(file);
-  if (options.imagesOnly && !type.startsWith("image/")) return `${file.name}: choose a picture (JPG, PNG, WebP or HEIC)`;
-  if (!ACCEPTED.test(type)) return `${file.name}: only images (JPG, PNG, WebP, HEIC) and PDFs can be attached`;
-  if (file.size > MAX_UPLOAD_BYTES) return `${file.name} is larger than 12 MB`;
-  if (!file.size) return `${file.name} is empty`;
+  const problem = (key: "picture" | "type" | "size" | "empty") => translate(clientLocale(), `shell.files.${key}`, { name: file.name });
+  if (options.imagesOnly && !type.startsWith("image/")) return problem("picture");
+  if (!ACCEPTED.test(type)) return problem("type");
+  if (file.size > MAX_UPLOAD_BYTES) return problem("size");
+  if (!file.size) return problem("empty");
   return null;
 }
 

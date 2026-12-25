@@ -321,7 +321,7 @@ export function ConnectionDetailView({
               icon={ListChecks}
               label={t("integrations.connectionDetail.transactionsImported")}
               value={detail.stats.transactions.total.toLocaleString(locale)}
-              hint={`${detail.stats.transactions.posted.toLocaleString(locale)} posted`}
+              hint={t("integrations.detailExtra.posted", { count: detail.stats.transactions.posted.toLocaleString(locale) })}
               href={`/integrations/${detail.id}?tab=records`}
             />
             <StatCard
@@ -690,7 +690,7 @@ function TestWebhookDialog({
                 <p className="text-xs text-muted-foreground">
                   {t("integrations.connectionDetail.processing")}{" "}{result.processing.status}
                   {result.processing.run &&
-                    `: ${result.processing.run.created} created, ${result.processing.run.skipped} skipped, ${result.processing.run.errors} errors`}
+                    `: ${t("integrations.detailExtra.runResult", { created: result.processing.run.created, skipped: result.processing.run.skipped, errors: result.processing.run.errors })}`}
                   .
                 </p>
               )}

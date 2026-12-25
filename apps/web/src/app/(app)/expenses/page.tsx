@@ -17,8 +17,8 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       <TransactionsView
         {...data}
         lockedTab
-        emptyTitle="No spending in this period"
-        emptyDescription="Scan a bKash or card screenshot, type “৫০০ টাকার বাজার”, or add an expense by hand."
+        emptyTitle={translate(locale, "routes.expenseEmptyTitle")}
+        emptyDescription={translate(locale, "routes.expenseEmptyDescription")}
       />
     </PageShell>
   );

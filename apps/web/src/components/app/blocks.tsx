@@ -59,6 +59,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { cn } from "@/lib/cn";
+import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 
 export type Tone = "default" | "good" | "warn" | "danger" | "info";
@@ -123,7 +124,7 @@ export function Section({
   title,
   hint,
   href,
-  linkLabel = "View all",
+  linkLabel,
   actions,
   children,
   className,
@@ -148,7 +149,7 @@ export function Section({
           {actions}
           {href && (
             <Link href={href} className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground">
-              {linkLabel === "View all" ? t("shell.overview.viewAll") : linkLabel}
+              {linkLabel ?? t("shell.overview.viewAll")}
               <ChevronRight className="size-3.5" />
             </Link>
           )}
@@ -385,25 +386,50 @@ const STATUS_VARIANT: Record<string, "success" | "warning" | "error" | "info" | 
   scheduled: "outline",
 };
 
+const STATUS_KEYS: Record<string, MessageKey> = {
+  posted: "appUi.blocks.status.posted",
+  draft: "appUi.blocks.status.draft",
+  pending: "appUi.blocks.status.pending",
+  void: "appUi.blocks.status.void",
+  active: "appUi.blocks.status.active",
+  paid: "appUi.blocks.status.paid",
+  overdue: "appUi.blocks.status.overdue",
+  partially_paid: "appUi.blocks.status.partiallyPaid",
+  cancelled: "appUi.blocks.status.cancelled",
+  failed: "appUi.blocks.status.failed",
+  succeeded: "appUi.blocks.status.succeeded",
+  partial: "appUi.blocks.status.partial",
+  running: "appUi.blocks.status.running",
+  connected: "appUi.blocks.status.connected",
+  error: "appUi.blocks.status.error",
+  needs_attention: "appUi.blocks.status.needsAttention",
+  disconnected: "appUi.blocks.status.disconnected",
+  syncing: "appUi.blocks.status.syncing",
+  trial: "appUi.blocks.status.trial",
+  renewal_due: "appUi.blocks.status.renewalDue",
+  expired: "appUi.blocks.status.expired",
+  paused: "appUi.blocks.status.paused",
+  scheduled: "appUi.blocks.status.scheduled",
+};
+
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
-  const { locale } = useLocale();
-  const statusLabels: Record<string, string> = {
-    posted: "منشور", draft: "مسودة", pending: "قيد الانتظار", void: "ملغى", active: "نشط", paid: "مدفوع", overdue: "متأخر", partially_paid: "مدفوع جزئياً", cancelled: "ملغي", failed: "فشل", succeeded: "ناجح", partial: "جزئي", running: "قيد التشغيل", connected: "متصل", error: "خطأ", needs_attention: "بحاجة إلى انتباه", disconnected: "غير متصل", syncing: "جارٍ المزامنة", trial: "تجريبي", renewal_due: "موعد التجديد", expired: "منتهي", paused: "متوقف مؤقتاً", scheduled: "مجدول",
-  };
+  const { t } = useLocale();
+  const key = STATUS_KEYS[status];
   return (
     <Badge variant={STATUS_VARIANT[status] ?? "outline"} className="capitalize">
-      {label ?? (locale === "ar-PS" ? statusLabels[status] ?? status.replace(/_/g, " ") : status.replace(/_/g, " "))}
+      {label ?? (key ? t(key) : status.replace(/_/g, " "))}
     </Badge>
   );
 }
 
 /** How sure the model or the rules were about a value. */
 export function ConfidenceMeter({ value, className }: { value: number | null | undefined; className?: string }) {
+  const { t } = useLocale();
   if (value === null || value === undefined) return null;
   const pct = Math.round(value * 100);
   const tone = value >= 0.9 ? "bg-emerald-500" : value >= 0.75 ? "bg-amber-500" : "bg-red-500";
   return (
-    <span className={cn("inline-flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums", className)} title={`${pct}% confidence`}>
+    <span className={cn("inline-flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums", className)} title={t("appUi.blocks.confidence", { percent: pct })}>
       <span className="h-1 w-8 overflow-hidden rounded-full bg-muted">
         <span className={cn("block h-full rounded-full", tone)} style={{ width: `${pct}%` }} />
       </span>

@@ -23,22 +23,72 @@ import { Button } from "@/components/ui/button";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { BillingInterval, BillingOverview, BillingPaymentView, CheckoutInput, PublicPlan } from "@/lib/api/types/billing";
 import { cn } from "@/lib/cn";
+import type { Locale } from "@/lib/i18n";
 import { formatBytes } from "@/lib/format";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 
 type CheckoutProvider = "stripe" | "sslcommerz";
+type T = ReturnType<typeof useLocale>["t"];
 
-const PROVIDER_LABELS: Record<string, string> = { stripe: "Card (Stripe)", sslcommerz: "bKash, Nagad or card (SSLCommerz)", manual: "Manual payment" };
-const STATUS_LABELS: Record<string, { label: string; variant: "success" | "info" | "warning" | "error" | "secondary" }> = {
-  active: { label: "Active", variant: "success" },
-  trialing: { label: "Trial", variant: "info" },
-  past_due: { label: "Payment failed", variant: "error" },
-  canceled: { label: "Canceled", variant: "warning" },
-  expired: { label: "Ended", variant: "secondary" },
+/** Intl locale for dates and counts: English keeps the existing en-GB dates. */
+export const intlLocale = (locale: Locale) => (locale === "en" ? "en-GB" : "ar-PS");
+
+const STATUS_VARIANT: Record<string, "success" | "info" | "warning" | "error" | "secondary"> = {
+  active: "success",
+  trialing: "info",
+  past_due: "error",
+  canceled: "warning",
+  expired: "secondary",
 };
 
-export const dateText = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
+export function statusLabel(status: string, t: T): string {
+  switch (status) {
+    case "active":
+      return t("billingUi.status.active");
+    case "trialing":
+      return t("billingUi.status.trial");
+    case "past_due":
+      return t("billingUi.status.pastDue");
+    case "canceled":
+      return t("billingUi.status.canceled");
+    case "expired":
+      return t("billingUi.status.expired");
+    default:
+      return status;
+  }
+}
+
+export function providerLabel(provider: string, t: T): string | null {
+  switch (provider) {
+    case "stripe":
+      return t("billingUi.provider.stripe");
+    case "sslcommerz":
+      return t("billingUi.provider.sslcommerz");
+    case "manual":
+      return t("billingUi.provider.manual");
+    default:
+      return null;
+  }
+}
+
+function paymentStatusLabel(status: string, t: T): string {
+  switch (status) {
+    case "paid":
+      return t("billingUi.paymentStatus.paid");
+    case "pending":
+      return t("billingUi.paymentStatus.pending");
+    case "failed":
+      return t("billingUi.paymentStatus.failed");
+    case "refunded":
+      return t("billingUi.paymentStatus.refunded");
+    default:
+      return status;
+  }
+}
+
+export const dateText = (iso: string | null | undefined, locale: Locale) =>
+  iso ? new Date(iso).toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric" }) : "—";
 
 function Meter({
   icon: Icon,
@@ -57,6 +107,7 @@ function Meter({
   href?: string;
   hint?: ReactNode;
 }) {
+  const { t } = useLocale();
   const pct = limit ? (used / limit) * 100 : 0;
   const tone: Tone = limit === null ? "default" : pct >= 100 ? "danger" : pct >= 80 ? "warn" : "good";
   const body = (
@@ -68,7 +119,7 @@ function Meter({
         </span>
         <span className="font-medium tabular-nums">
           {format(used)}
-          <span className="font-normal text-muted-foreground"> / {limit === null ? "unlimited" : format(limit)}</span>
+          <span className="font-normal text-muted-foreground"> / {limit === null ? t("billingUi.view.unlimited") : format(limit)}</span>
         </span>
       </div>
       {limit !== null && <ProgressBar value={pct} tone={tone} className="mt-2" />}
@@ -85,10 +136,11 @@ function Meter({
   );
 }
 
-function paymentItem(payment: BillingPaymentView, plans: PublicPlan[]) {
-  if (payment.purpose === "credits") return `${(payment.credits ?? 0).toLocaleString()} AI credits`;
-  const name = plans.find((p) => p.id === payment.plan)?.name ?? payment.plan ?? "Plan";
-  return `${name}${payment.interval ? ` · ${payment.interval === "year" ? "yearly" : "monthly"}` : ""}`;
+function paymentItem(payment: BillingPaymentView, plans: PublicPlan[], t: T) {
+  if (payment.purpose === "credits") return t("billingUi.view.creditsItem", { count: (payment.credits ?? 0).toLocaleString() });
+  const name = plans.find((p) => p.id === payment.plan)?.name ?? payment.plan ?? t("billingUi.view.planFallback");
+  if (!payment.interval) return name;
+  return t("billingUi.view.planPeriod", { plan: name, period: payment.interval === "year" ? t("billingUi.period.yearly") : t("billingUi.period.monthly") });
 }
 
 /**
@@ -100,6 +152,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
   const router = useRouter();
   const pathname = usePathname();
   const { money } = useApp();
+  const { t, locale } = useLocale();
   const ready: CheckoutProvider[] = (["stripe", "sslcommerz"] as const).filter((p) => overview.providers[p]);
   const [provider, setProvider] = useState<CheckoutProvider | null>(ready[0] ?? null);
   const [interval, setBillingInterval] = useState<BillingInterval>(overview.interval ?? "month");
@@ -110,20 +163,20 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
   const [currency, setCurrency] = useState(() => preferred(ready[0] ?? null));
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const numbers = intlLocale(locale);
 
   // Coming back from a checkout page.
   useEffect(() => {
     if (!checkout) return;
-    if (checkout === "success") toast.success("Payment received. Thank you!", { description: "It can take a few seconds to show here." });
-    else if (checkout === "failed")
-      toast.error("The payment didn't go through", { description: "Nothing was charged. Try again or choose another way to pay." });
-    else if (checkout === "canceled") toast.info("Checkout canceled");
+    if (checkout === "success") toast.success(t("billingUi.view.checkoutSuccess"), { description: t("billingUi.view.checkoutSuccessHint") });
+    else if (checkout === "failed") toast.error(t("billingUi.view.checkoutFailed"), { description: t("billingUi.view.checkoutFailedHint") });
+    else if (checkout === "canceled") toast.info(t("billingUi.view.checkoutCanceled"));
     router.replace(pathname);
     if (checkout === "success") {
       const timer = setTimeout(() => router.refresh(), 3000);
       return () => clearTimeout(timer);
     }
-  }, [checkout, pathname, router]);
+  }, [checkout, pathname, router, t]);
 
   const start = async (key: string, input: CheckoutInput) => {
     setBusy(key);
@@ -145,7 +198,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
         return;
       }
       await clientApi(`/billing/${key}`, { method: "POST" });
-      toast.success(key === "cancel" ? "Your plan won't renew" : "Your plan will renew as usual");
+      toast.success(key === "cancel" ? t("billingUi.view.cancelDone") : t("billingUi.view.resumeDone"));
       setConfirmCancel(false);
       router.refresh();
     } catch (error) {
@@ -162,15 +215,15 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
   if (!overview.enabled) {
     return (
       <>
-        <SettingsCard title="Everything is unlocked" description="This installation isn't billed.">
+        <SettingsCard title={t("billingUi.view.unlimitedTitle")} description={t("billingUi.view.unlimitedSubtitle")}>
           <div className="flex items-start gap-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
               <Check className="size-4" aria-hidden />
             </span>
             <p className="text-sm text-muted-foreground">
-              There are no plans or limits here: every workspace, person, file and AI feature is available. The AI budget of each workspace is set in{" "}
+              {t("billingUi.view.unlimitedBody")}{" "}
               <Link href="/settings/ai" className="underline underline-offset-2 hover:text-foreground">
-                Settings → AI
+                {t("billingUi.view.unlimitedLink")}
               </Link>
               .
             </p>
@@ -178,13 +231,13 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
           <div className="grid gap-2 sm:grid-cols-2">
             <Meter
               icon={Building2}
-              label="Workspaces you own"
+              label={t("billingUi.view.meterWorkspaces")}
               used={overview.usage.workspacesOwned}
               limit={null}
-              format={(n) => n.toLocaleString()}
+              format={(n) => n.toLocaleString(numbers)}
               href="/settings/workspace"
             />
-            <Meter icon={HardDrive} label="Files" used={overview.usage.storageBytes} limit={null} format={formatBytes} />
+            <Meter icon={HardDrive} label={t("billingUi.view.meterFiles")} used={overview.usage.storageBytes} limit={null} format={formatBytes} />
           </div>
         </SettingsCard>
         {overview.payments.length > 0 && <Payments payments={overview.payments} plans={overview.plans} money={money} />}
@@ -193,33 +246,34 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
   }
 
   const onPaidPlan = overview.plan !== "free" && overview.plan !== "unlimited";
-  const status = STATUS_LABELS[overview.status] ?? STATUS_LABELS.active;
+  const status = overview.status;
   const credits = overview.usage.credits;
   const canCheckout = ready.length > 0 && provider !== null;
   const prepaid = overview.provider === "sslcommerz" || overview.provider === "manual";
   // A live card subscription is changed or cancelled in Stripe's billing portal, not by a second checkout.
   const cardSubscription = overview.hasStripeSubscription && onPaidPlan && overview.status !== "canceled" && overview.status !== "trialing";
+  const trialDays = overview.trial.daysLeft ?? 0;
 
   return (
     <>
       <SettingsCard
-        title="Your plan"
-        description="A plan covers every workspace you own. People you invite use your plan inside your workspaces."
+        title={t("billingUi.view.planTitle")}
+        description={t("billingUi.view.planDescription")}
         footer={
           onPaidPlan && overview.status !== "trialing" ? (
             <>
               {overview.hasStripeSubscription && (
                 <Button size="sm" variant="outline" loading={busy === "portal"} onClick={() => void action("portal")}>
-                  <ExternalLink aria-hidden /> Manage billing
+                  <ExternalLink aria-hidden /> {t("billingUi.view.manageBilling")}
                 </Button>
               )}
               {overview.cancelAtPeriodEnd ? (
                 <Button size="sm" loading={busy === "resume"} onClick={() => void action("resume")}>
-                  Keep my plan
+                  {t("billingUi.view.keepPlan")}
                 </Button>
               ) : (
                 <Button size="sm" variant="ghost" onClick={() => setConfirmCancel(true)}>
-                  {prepaid ? "Don't renew" : "Cancel plan"}
+                  {prepaid ? t("billingUi.view.dontRenew") : t("billingUi.view.cancelPlan")}
                 </Button>
               )}
             </>
@@ -233,76 +287,77 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2 text-base font-semibold">
               {overview.planName}
-              <Badge variant={status?.variant ?? "secondary"}>{status?.label ?? overview.status}</Badge>
+              <Badge variant={STATUS_VARIANT[status] ?? "secondary"}>{statusLabel(status, t)}</Badge>
             </p>
             <p className="text-xs text-muted-foreground">
               {overview.trial.active
-                ? `Free trial until ${dateText(overview.trial.endsAt)}`
+                ? t("billingUi.view.trialUntil", { date: dateText(overview.trial.endsAt, locale) })
                 : onPaidPlan
                   ? [
-                      overview.interval ? (overview.interval === "year" ? "Yearly" : "Monthly") : null,
-                      overview.provider ? PROVIDER_LABELS[overview.provider] : null,
+                      overview.interval ? (overview.interval === "year" ? t("billingUi.period.yearly") : t("billingUi.period.monthly")) : null,
+                      overview.provider ? providerLabel(overview.provider, t) : null,
                       overview.currentPeriodEnd
                         ? overview.cancelAtPeriodEnd || overview.status === "canceled" || prepaid
-                          ? `paid through ${dateText(overview.currentPeriodEnd)}`
-                          : `renews ${dateText(overview.currentPeriodEnd)}`
+                          ? t("billingUi.view.paidThrough", { date: dateText(overview.currentPeriodEnd, locale) })
+                          : t("billingUi.view.renewsOn", { date: dateText(overview.currentPeriodEnd, locale) })
                         : null,
                     ]
                       .filter(Boolean)
                       .join(" · ")
-                  : "The free plan. Upgrade any time; your data stays as it is."}
+                  : t("billingUi.view.freePlan")}
             </p>
           </div>
         </div>
 
         {overview.trial.active && (
-          <Callout tone="info" title={`${overview.trial.daysLeft ?? 0} day${overview.trial.daysLeft === 1 ? "" : "s"} left on your ${overview.planName} trial`}>
-            After the trial you move to Free unless you choose a plan below. Nothing is deleted.
+          <Callout
+            tone="info"
+            title={t(trialDays === 1 ? "billingUi.view.trialDaysOne" : "billingUi.view.trialDaysMany", { count: trialDays, plan: overview.planName })}
+          >
+            {t("billingUi.view.trialEnds")}
           </Callout>
         )}
         {overview.status === "past_due" && (
           <Callout
             tone="danger"
-            title="Your last payment didn't go through"
+            title={t("billingUi.view.paymentFailed")}
             action={
               overview.hasStripeSubscription ? (
                 <Button size="xs" variant="outline" loading={busy === "portal"} onClick={() => void action("portal")}>
-                  Update card
+                  {t("billingUi.view.updateCard")}
                 </Button>
               ) : undefined
             }
           >
-            Your plan keeps working until {dateText(overview.graceEndsAt)}. Update your payment method so it doesn't lapse.
+            {t("billingUi.view.paymentFailedBody", { date: dateText(overview.graceEndsAt, locale) })}
           </Callout>
         )}
         {overview.cancelAtPeriodEnd && onPaidPlan && (
-          <Callout tone="warn" title={`Your plan ends on ${dateText(overview.currentPeriodEnd)}`}>
-            It won't renew. After that you move to Free; nothing is deleted.
+          <Callout tone="warn" title={t("billingUi.view.endsOn", { date: dateText(overview.currentPeriodEnd, locale) })}>
+            {t("billingUi.view.notRenewing")}
           </Callout>
         )}
         {onPaidPlan && prepaid && !overview.cancelAtPeriodEnd && overview.currentPeriodEnd && (
-          <p className="text-xs text-muted-foreground">
-            Prepaid plans don't renew by themselves: pay again before {dateText(overview.currentPeriodEnd)} and the new period is added to the end.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("billingUi.view.prepaidNote", { date: dateText(overview.currentPeriodEnd, locale) })}</p>
         )}
 
         <div className="grid gap-2 sm:grid-cols-2">
           <Meter
             icon={Building2}
-            label="Workspaces you own"
+            label={t("billingUi.view.meterWorkspaces")}
             used={overview.usage.workspacesOwned}
             limit={overview.limits.workspaces}
-            format={(n) => n.toLocaleString()}
+            format={(n) => n.toLocaleString(numbers)}
             href="/settings/workspace"
             hint={
               overview.limits.membersPerWorkspace !== null
-                ? `Up to ${overview.limits.membersPerWorkspace} people in each, invitations included`
-                : "Unlimited people in each"
+                ? t("billingUi.view.peopleEach", { count: overview.limits.membersPerWorkspace })
+                : t("billingUi.view.unlimitedPeople")
             }
           />
           <Meter
             icon={HardDrive}
-            label="Files across your workspaces"
+            label={t("billingUi.view.meterFilesAll")}
             used={overview.usage.storageBytes}
             limit={overview.limits.storageBytes}
             format={formatBytes}
@@ -310,36 +365,36 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
           {credits && (
             <Meter
               icon={Sparkles}
-              label="AI credits this period"
+              label={t("billingUi.view.meterCredits")}
               used={credits.usedThisPeriod}
               limit={credits.allowance}
-              format={(n) => n.toLocaleString()}
+              format={(n) => n.toLocaleString(numbers)}
               href="/settings/ai"
-              hint={`Renews ${dateText(credits.periodEnd)}`}
+              hint={t("billingUi.view.renews", { date: dateText(credits.periodEnd, locale) })}
             />
           )}
           {credits && (
             <Meter
               icon={Wallet}
-              label="Bought credits"
+              label={t("billingUi.view.meterBought")}
               used={Math.max(0, credits.balance)}
               limit={null}
-              format={(n) => n.toLocaleString()}
-              hint="Used after the monthly credits run out. They never expire."
+              format={(n) => n.toLocaleString(numbers)}
+              hint={t("billingUi.view.boughtHint")}
             />
           )}
         </div>
       </SettingsCard>
 
-      <SettingsCard title="Plans" description="1 AI credit is about US$0.01 of AI use: reading a receipt usually takes 1–3 credits.">
+      <SettingsCard title={t("billingUi.view.plansTitle")} description={t("billingUi.view.plansDescription")}>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented
-            label="Billing period"
+            label={t("billingUi.view.billingPeriod")}
             value={interval}
             onChange={setBillingInterval}
             items={[
-              { value: "month", label: "Monthly" },
-              { value: "year", label: "Yearly" },
+              { value: "month", label: t("billingUi.period.monthly") },
+              { value: "year", label: t("billingUi.period.yearly") },
             ]}
           />
           {pricedCurrencies.length > 1 && (
@@ -348,7 +403,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
               className="w-28"
               value={currency}
               onChange={setCurrency}
-              placeholder="Currency"
+              placeholder={t("billingUi.view.currency")}
               options={pricedCurrencies.map((c) => ({ value: c, label: c }))}
             />
           )}
@@ -362,8 +417,8 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
                 setProvider(next);
                 setCurrency(preferred(next));
               }}
-              placeholder="Pay with"
-              options={ready.map((p) => ({ value: p, label: PROVIDER_LABELS[p] }))}
+              placeholder={t("billingUi.view.payWith")}
+              options={ready.map((p) => ({ value: p, label: providerLabel(p, t) ?? p }))}
             />
           )}
         </div>
@@ -376,7 +431,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
                 <div>
                   <p className="flex items-center gap-2 text-sm font-semibold">
                     {plan.name}
-                    {current && <Badge variant="outline">Current</Badge>}
+                    {current && <Badge variant="outline">{t("billingUi.view.current")}</Badge>}
                   </p>
                   <p className="text-xs text-muted-foreground">{plan.tagline}</p>
                 </div>
@@ -387,7 +442,11 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
                       ? money(price.amount, currency, { trimZeroFraction: true })
                       : "—"}
                   <span className="text-xs font-normal text-muted-foreground">
-                    {plan.id === "free" ? " forever" : interval === "year" ? " / year" : " / month"}
+                    {plan.id === "free"
+                      ? t("billingUi.period.forever")
+                      : interval === "year"
+                        ? t("billingUi.period.perYear")
+                        : t("billingUi.period.perMonth")}
                   </span>
                 </p>
                 <ul className="flex-1 space-y-1.5 text-xs">
@@ -401,11 +460,11 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
                 {plan.id !== "free" &&
                   (current && !prepaid ? (
                     <Button size="sm" variant="outline" disabled>
-                      Your plan
+                      {t("billingUi.view.yourPlan")}
                     </Button>
                   ) : cardSubscription ? (
                     <Button size="sm" variant="outline" loading={busy === "portal"} onClick={() => void action("portal")}>
-                      Change in Manage billing
+                      {t("billingUi.view.changeInPortal")}
                     </Button>
                   ) : (
                     <Button
@@ -418,12 +477,12 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
                       }
                     >
                       {!price
-                        ? `Not offered in ${currency}`
+                        ? t("billingUi.view.notOffered", { currency })
                         : current
-                          ? "Pay for another period"
+                          ? t("billingUi.view.payForAnother")
                           : overview.plan === "business" && plan.id === "pro"
-                            ? "Switch to Pro"
-                            : `Upgrade to ${plan.name}`}
+                            ? t("billingUi.view.switchToPro")
+                            : t("billingUi.view.upgradeTo", { name: plan.name })}
                     </Button>
                   ))}
               </div>
@@ -432,22 +491,20 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
         </div>
         {!canCheckout && (
           <p className="text-xs text-muted-foreground">
-            {overview.manualInstructions
-              ? "Online payment isn't available yet; pay as described below and an admin will activate your plan."
-              : "Online payment isn't available on this installation yet."}
+            {overview.manualInstructions ? t("billingUi.view.onlineUnavailableManual") : t("billingUi.view.onlineUnavailable")}
           </p>
         )}
       </SettingsCard>
 
       {overview.creditPacks.length > 0 && (
-        <SettingsCard title="AI credits" description="Buy credits once; they never expire and are used after the monthly credits run out.">
+        <SettingsCard title={t("billingUi.view.creditsTitle")} description={t("billingUi.view.creditsDescription")}>
           <div className="grid gap-2 sm:grid-cols-2">
             {overview.creditPacks.map((pack) => {
               const price = pack.prices.find((p) => p.currency === currency) ?? pack.prices[0];
               return (
                 <div key={pack.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
                   <div>
-                    <p className="text-sm font-medium tabular-nums">{pack.credits.toLocaleString()} credits</p>
+                    <p className="text-sm font-medium tabular-nums">{t("billingUi.view.creditsCount", { count: pack.credits.toLocaleString(numbers) })}</p>
                     <p className="text-xs text-muted-foreground tabular-nums">
                       {price ? money(price.amount, price.currency, { trimZeroFraction: true }) : "—"}
                     </p>
@@ -461,7 +518,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
                       provider && price && void start(`pack-${pack.id}`, { purpose: "credits", packId: pack.id, provider, currency: price.currency })
                     }
                   >
-                    Buy
+                    {t("billingUi.view.buy")}
                   </Button>
                 </div>
               );
@@ -471,9 +528,9 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
       )}
 
       {overview.manualInstructions && (
-        <SettingsCard title="Pay by transfer" description="Bank transfer, bKash or Nagad: an admin records the payment and activates your plan or credits.">
+        <SettingsCard title={t("billingUi.view.transferTitle")} description={t("billingUi.view.transferDescription")}>
           <p className="whitespace-pre-line rounded-lg bg-muted/50 px-3 py-2.5 text-sm">{overview.manualInstructions}</p>
-          <p className="text-xs text-muted-foreground">Use the email you sign in with as the reference so the payment can be matched to your account.</p>
+          <p className="text-xs text-muted-foreground">{t("billingUi.view.transferReference")}</p>
         </SettingsCard>
       )}
 
@@ -482,16 +539,15 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
       <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>{prepaid ? "Stop renewal reminders?" : "Cancel your plan?"}</AlertDialogTitle>
+            <AlertDialogTitle>{prepaid ? t("billingUi.view.stopRenewalTitle") : t("billingUi.view.cancelTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {overview.planName} stays active until {dateText(overview.currentPeriodEnd)}. After that you move to Free: your records stay, but Free's limits
-              apply to workspaces, people, storage and AI credits.
+              {t("billingUi.view.cancelBody", { plan: overview.planName, date: dateText(overview.currentPeriodEnd, locale) })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="ghost" />}>Keep plan</AlertDialogClose>
+            <AlertDialogClose render={<Button variant="ghost" />}>{t("billingUi.view.keepPlanButton")}</AlertDialogClose>
             <Button variant="destructive" loading={busy === "cancel"} onClick={() => void action("cancel")}>
-              {prepaid ? "Don't renew" : "Cancel at period end"}
+              {prepaid ? t("billingUi.view.dontRenew") : t("billingUi.view.cancelAtEnd")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -501,36 +557,41 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
 }
 
 function Payments({ payments, plans, money }: { payments: BillingPaymentView[]; plans: PublicPlan[]; money: ReturnType<typeof useApp>["money"] }) {
+  const { t, locale } = useLocale();
   return (
-    <SettingsCard title="Payments" description="Everything you've paid for, with receipts.">
+    <SettingsCard title={t("billingUi.view.paymentsTitle")} description={t("billingUi.view.paymentsDescription")}>
       {payments.length ? (
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
-              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-                <th>Date</th>
-                <th>Item</th>
-                <th>Paid with</th>
-                <th className="text-right!">Amount</th>
-                <th>Status</th>
+              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
+                <th>{t("billingUi.view.colDate")}</th>
+                <th>{t("billingUi.view.colItem")}</th>
+                <th>{t("billingUi.view.colPaidWith")}</th>
+                <th className="text-end!">{t("billingUi.view.colAmount")}</th>
+                <th>{t("billingUi.view.colStatus")}</th>
                 <th />
               </tr>
             </thead>
             <tbody className="divide-y divide-border [&>tr>td]:px-3 [&>tr>td]:py-2">
               {payments.map((payment) => (
                 <tr key={payment.id}>
-                  <td className="whitespace-nowrap">{dateText(payment.paidAt ?? payment.createdAt)}</td>
-                  <td>{paymentItem(payment, plans)}</td>
+                  <td className="whitespace-nowrap">{dateText(payment.paidAt ?? payment.createdAt, locale)}</td>
+                  <td>{paymentItem(payment, plans, t)}</td>
                   <td className="text-muted-foreground">
-                    {payment.provider === "manual" ? "Transfer" : payment.provider === "stripe" ? "Card" : "SSLCommerz"}
+                    {payment.provider === "manual"
+                      ? t("billingUi.provider.transfer")
+                      : payment.provider === "stripe"
+                        ? t("billingUi.provider.card")
+                        : t("billingUi.provider.sslcommerzShort")}
                   </td>
-                  <td className="text-right tabular-nums">{money(payment.amount, payment.currency)}</td>
+                  <td className="text-end tabular-nums">{money(payment.amount, payment.currency)}</td>
                   <td>
-                    <Badge variant={payment.status === "paid" ? "success" : payment.status === "pending" ? "info" : "secondary"} className="capitalize">
-                      {payment.status}
+                    <Badge variant={payment.status === "paid" ? "success" : payment.status === "pending" ? "info" : "secondary"}>
+                      {paymentStatusLabel(payment.status, t)}
                     </Badge>
                   </td>
-                  <td className="text-right">
+                  <td className="text-end">
                     {payment.receiptUrl ? (
                       <a
                         href={payment.receiptUrl}
@@ -538,10 +599,12 @@ function Payments({ payments, plans, money }: { payments: BillingPaymentView[]; 
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 text-xs underline underline-offset-2"
                       >
-                        <Receipt className="size-3" aria-hidden /> Receipt
+                        <Receipt className="size-3" aria-hidden /> {t("billingUi.view.receipt")}
                       </a>
                     ) : payment.status === "paid" ? (
-                      <span className="font-mono text-[11px] text-muted-foreground">{payment.providerRef.slice(0, 18)}</span>
+                      <span dir="ltr" className="font-mono text-[11px] text-muted-foreground">
+                        {payment.providerRef.slice(0, 18)}
+                      </span>
                     ) : null}
                   </td>
                 </tr>
@@ -552,7 +615,7 @@ function Payments({ payments, plans, money }: { payments: BillingPaymentView[]; 
       ) : (
         <EmptyNote>
           <span className="inline-flex items-center gap-1.5">
-            <CreditCard className="size-3.5" aria-hidden /> Payments appear here with their receipts once you upgrade or buy credits.
+            <CreditCard className="size-3.5" aria-hidden /> {t("billingUi.view.paymentsEmpty")}
           </span>
         </EmptyNote>
       )}

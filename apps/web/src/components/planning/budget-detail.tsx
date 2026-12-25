@@ -16,20 +16,23 @@ import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
 import { useLocale } from "@/lib/locale-context";
 import { BudgetFormDialog } from "./budget-form";
+import type { MessageKey } from "@/lib/i18n";
 import { BudgetFigures, scopeLabel } from "./budgets-view";
 import { ConfirmDialog } from "./occurrence-history";
 import { SegmentedTabs, toneForBudget, useQueryNav } from "./shared";
 
-function periodLabel(from: string, to: string, period: string) {
-  if (period === "monthly") return new Intl.DateTimeFormat("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${from}T00:00:00Z`));
-  if (period === "quarterly") return `Q${Math.floor((Number(from.slice(5, 7)) - 1) / 3) + 1} ${from.slice(2, 4)}`;
-  if (period === "yearly") return from.slice(0, 7) === `${from.slice(0, 4)}-01` ? from.slice(0, 4) : `FY ${from.slice(2, 4)}/${to.slice(2, 4)}`;
-  return `${formatDay(from, "short")}–${to === "2999-12-31" ? "now" : formatDay(to, "short")}`;
+function periodLabel(from: string, to: string, period: string, dateLocale: string | undefined, t: (key: MessageKey, vars?: Record<string, string | number>) => string) {
+  if (period === "monthly") return new Intl.DateTimeFormat(dateLocale ?? "en-GB", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${from}T00:00:00Z`));
+  if (period === "quarterly") return t("planningUi.budgetDetailScreen.quarter", { quarter: Math.floor((Number(from.slice(5, 7)) - 1) / 3) + 1, year: from.slice(2, 4) });
+  if (period === "yearly")
+    return from.slice(0, 7) === `${from.slice(0, 4)}-01` ? from.slice(0, 4) : t("planningUi.budgetDetailScreen.fiscalYear", { from: from.slice(2, 4), to: to.slice(2, 4) });
+  return `${formatDay(from, "short", dateLocale)}–${to === "2999-12-31" ? t("planning.budget.now") : formatDay(to, "short", dateLocale)}`;
 }
 
 export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail; periods: number }) {
   const { money, canWrite, locale } = useApp();
   const { t } = useLocale();
+  const dateLocale = locale === "en" ? undefined : locale;
   const router = useRouter();
   const { update } = useQueryNav();
   const [editing, setEditing] = useState(false);
@@ -51,7 +54,7 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
     }
   };
 
-  const chart = b.history.map((h) => ({ label: periodLabel(h.from, h.to, b.period), budget: h.budget, actual: h.actual }));
+  const chart = b.history.map((h) => ({ label: periodLabel(h.from, h.to, b.period, dateLocale, t), budget: h.budget, actual: h.actual }));
   const tone = toneForBudget(b.metrics.status);
 
   return (
@@ -65,7 +68,7 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
               </p>
               <p className={cn("mt-1 text-3xl font-semibold tabular-nums", tone === "danger" && "text-red-600 dark:text-red-400")}>{b.metrics.utilization}%</p>
               <p className="text-sm text-muted-foreground">
-                {t("planning.budget.amountUsage", { amount: money(b.amount), from: formatDay(b.range.from, "short"), to: b.range.to === "2999-12-31" ? t("planning.budget.now") : formatDay(b.range.to, "short") })}
+                {t("planning.budget.amountUsage", { amount: money(b.amount), from: formatDay(b.range.from, "short", dateLocale), to: b.range.to === "2999-12-31" ? t("planning.budget.now") : formatDay(b.range.to, "short", dateLocale) })}
               </p>
             </div>
             <StatusBadge
@@ -97,8 +100,8 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
               { label: t("planning.budget.period"), value: t(`planning.budget.${b.period === "total" ? "total" : b.period}` as const) },
               { label: t("planning.budget.budgetLabel"), value: <span className="tabular-nums">{money(b.amount)}</span> },
               { label: t("planning.budget.warnLabel"), value: `${b.alertThreshold}% · 100%` },
-              { label: t("planning.budget.startsLabel"), value: formatDay(b.startDate) },
-              { label: t("planning.budget.endsLabel"), value: b.endDate ? formatDay(b.endDate) : t("planning.budget.openEnded") },
+              { label: t("planning.budget.startsLabel"), value: formatDay(b.startDate, "medium", dateLocale) },
+              { label: t("planning.budget.endsLabel"), value: b.endDate ? formatDay(b.endDate, "medium", dateLocale) : t("planning.budget.openEnded") },
               { label: t("planning.budget.status"), value: b.active ? t("planning.budget.active") : t("planning.budget.inactive") },
               b.categoryIds.length > 1 ? { label: t("planning.budget.categoriesCounted"), value: t("planning.budget.subcategories", { name: b.categoryName ?? t("planning.budget.category"), count: b.categoryIds.length - 1 }) } : false,
             ]}
@@ -126,7 +129,7 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
           icon={CalendarRange}
           label={t("planning.budget.daysLeft")}
           value={b.metrics.daysLeft}
-          hint={b.range.to === "2999-12-31" ? t("planning.budget.openEnded") : t("planning.budget.until", { date: formatDay(b.range.to, "short") })}
+          hint={b.range.to === "2999-12-31" ? t("planning.budget.openEnded") : t("planning.budget.until", { date: formatDay(b.range.to, "short", dateLocale) })}
         />
       </div>
 
@@ -161,11 +164,11 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
-              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
                 <th>{t("planning.budget.period")}</th>
-                <th className="text-right!">{t("planning.budget.spent")}</th>
-                <th className="hidden text-right! sm:table-cell">{t("planning.budget.budgetLabel")}</th>
-                <th className="text-right!">{t("planning.budget.used")}</th>
+                <th className="text-end!">{t("planning.budget.spent")}</th>
+                <th className="hidden text-end! sm:table-cell">{t("planning.budget.budgetLabel")}</th>
+                <th className="text-end!">{t("planning.budget.used")}</th>
                 <th className="w-8" />
               </tr>
             </thead>
@@ -173,27 +176,27 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
               {[...b.history].reverse().map((h) => (
                 <tr key={h.from}>
                   <td className="px-3 py-2">
-                    {periodLabel(h.from, h.to, b.period)}
+                    {periodLabel(h.from, h.to, b.period, dateLocale, t)}
                     <span className="ms-1 hidden text-xs text-muted-foreground sm:inline">
-                      {formatDay(h.from, "short")} – {h.to === "2999-12-31" ? t("planning.budget.now") : formatDay(h.to, "short")}
+                      {formatDay(h.from, "short", dateLocale)} – {h.to === "2999-12-31" ? t("planning.budget.now") : formatDay(h.to, "short", dateLocale)}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  <td className="px-3 py-2 text-end tabular-nums">
                     <Link href={h.drilldown.href} className="hover:underline">
                       {money(h.actual)}
                     </Link>
                   </td>
-                  <td className="hidden px-3 py-2 text-right text-muted-foreground tabular-nums sm:table-cell">{money(h.budget)}</td>
+                  <td className="hidden px-3 py-2 text-end text-muted-foreground tabular-nums sm:table-cell">{money(h.budget)}</td>
                   <td
                     className={cn(
-                      "px-3 py-2 text-right tabular-nums",
+                      "px-3 py-2 text-end tabular-nums",
                       h.status === "over" && "text-red-600 dark:text-red-400",
                       h.status === "warning" && "text-amber-600 dark:text-amber-400",
                     )}
                   >
                     {h.utilization}%
                   </td>
-                  <td className="px-2 py-2 text-right">
+                  <td className="px-2 py-2 text-end">
                     <Gauge className={cn("size-3.5", h.status === "over" ? "text-red-500" : h.status === "warning" ? "text-amber-500" : "text-emerald-500")} />
                   </td>
                 </tr>

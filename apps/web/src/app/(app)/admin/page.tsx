@@ -10,9 +10,10 @@ export async function generateMetadata() {
 }
 
 export default async function Page() {
+  const locale = await getRequestLocale();
   const [data, system] = await Promise.all([api<AdminOverview>("/admin/overview"), api<AdminSystem>("/admin/system").catch(() => null)]);
   return (
-    <AdminPage title="Platform" description="This FinanceOS instance as a whole. No workspace's financial records are shown here.">
+    <AdminPage title={translate(locale, "adminUi.pages.platformTitle")} description={translate(locale, "adminUi.pages.platformDescription")}>
       {system && <SystemStatus data={system} />}
       <AdminOverviewView data={data} />
     </AdminPage>

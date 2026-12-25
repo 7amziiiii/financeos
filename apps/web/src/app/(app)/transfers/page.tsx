@@ -17,8 +17,8 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       <TransactionsView
         {...data}
         lockedTab
-        emptyTitle="No transfers in this period"
-        emptyDescription="Moving money between your own accounts — bank to bKash, a cash-out — is a transfer, never an expense."
+        emptyTitle={translate(locale, "routes.transferEmptyTitle")}
+        emptyDescription={translate(locale, "routes.transferEmptyDescription")}
       />
     </PageShell>
   );

@@ -1,15 +1,18 @@
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 /**
  * Loading states shaped like the pages they stand in for, so the layout
  * doesn't jump when the data arrives: a header strip, then the page's own
  * shape (a table, a detail view, a grid of cards, a settings form, a chat).
  */
-function Frame({ children, width = "default" }: { children: ReactNode; width?: "default" | "wide" }) {
+async function Frame({ children, width = "default" }: { children: ReactNode; width?: "default" | "wide" }) {
+  const label = translate(await getRequestLocale(), "shell.skeleton.loading");
   return (
-    <div className="flex min-h-0 flex-1 flex-col" role="status" aria-busy="true" aria-label="Loading">
+    <div className="flex min-h-0 flex-1 flex-col" role="status" aria-busy="true" aria-label={label}>
       <div className="hidden h-10 shrink-0 items-center gap-2 border-border border-b bg-card px-3 md:flex">
         <Skeleton className="h-3 w-24" />
         <Skeleton className="h-3 w-16" />
@@ -32,7 +35,7 @@ function StatRow({ count = 4 }: { count?: number }) {
 }
 
 /** Transactions, accounts, commitments: a toolbar and rows. */
-export function ListPageSkeleton({ stats = true }: { stats?: boolean }) {
+export async function ListPageSkeleton({ stats = true }: { stats?: boolean }) {
   return (
     <Frame width="wide">
       <div className="flex items-end justify-between gap-3">
@@ -62,7 +65,7 @@ export function ListPageSkeleton({ stats = true }: { stats?: boolean }) {
 }
 
 /** One record: its headline figure, a few stats and its sections. */
-export function DetailPageSkeleton() {
+export async function DetailPageSkeleton() {
   return (
     <Frame>
       <div className="space-y-2">
@@ -81,7 +84,7 @@ export function DetailPageSkeleton() {
 }
 
 /** Goals, subscriptions, wealth: summary tiles and a grid of cards. */
-export function CardsPageSkeleton() {
+export async function CardsPageSkeleton() {
   return (
     <Frame width="wide">
       <div className="flex items-end justify-between gap-3">
@@ -99,9 +102,10 @@ export function CardsPageSkeleton() {
 }
 
 /** Settings and integration screens: the menu beside stacked sections. */
-export function SettingsPageSkeleton() {
+export async function SettingsPageSkeleton() {
+  const label = translate(await getRequestLocale(), "shell.skeleton.loading");
   return (
-    <div className="flex min-h-0 flex-1 flex-col" role="status" aria-busy="true" aria-label="Loading">
+    <div className="flex min-h-0 flex-1 flex-col" role="status" aria-busy="true" aria-label={label}>
       <div className="hidden h-10 shrink-0 items-center gap-2 border-border border-b bg-card px-3 md:flex">
         <Skeleton className="h-3 w-24" />
       </div>
@@ -123,7 +127,7 @@ export function SettingsPageSkeleton() {
 }
 
 /** The copilot: the conversation list beside the chat. */
-export function ChatPageSkeleton() {
+export async function ChatPageSkeleton() {
   return (
     <Frame width="wide">
       <div className="flex min-h-[calc(100dvh-10rem)] gap-6">

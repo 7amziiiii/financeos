@@ -12,26 +12,26 @@ import { Textarea } from "@/components/ui/textarea";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { timeAgo } from "@/lib/format";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { ActionCards, RememberedNotes } from "./action-cards";
 import type { CopilotThreadDetail, CopilotThreadList } from "./types";
 
-const FALLBACK_REASONS: Record<string, string> = {
-  not_configured: "AI isn't configured on this server",
-  disabled: "AI is turned off for this workspace",
-  budget: "this month's AI budget is used up",
-  credits: "the AI credits are used up",
-  rate_limited: "too many AI requests just now",
-  refusal: "the model declined this question",
-  max_tokens: "the model's answer was cut off",
+const FALLBACK_REASON_KEYS: Record<string, MessageKey> = {
+  not_configured: "planningUi.copilotScreen.reasonNotConfigured",
+  disabled: "planningUi.copilotScreen.reasonDisabled",
+  budget: "planningUi.copilotScreen.reasonBudget",
+  credits: "planningUi.copilotScreen.reasonCredits",
+  rate_limited: "planningUi.copilotScreen.reasonRateLimited",
+  refusal: "planningUi.copilotScreen.reasonRefusal",
+  max_tokens: "planningUi.copilotScreen.reasonMaxTokens",
 };
-
-type Pending = { id: string; content: string };
 
 /** Things to tell the copilot, offered next to the questions to people who can edit. */
-const TELL: Record<"en", string[]> = {
-  en: ["I paid 1,200 for groceries today", "Remember: my salary arrives on the 5th"],
-};
+const TELL_KEYS: MessageKey[] = ["planningUi.copilotScreen.tellExample1", "planningUi.copilotScreen.tellExample2"];
+
+type Pending = { id: string; content: string };
 
 /**
  * Questions about the workspace's own records, and changes to them. Every
@@ -43,6 +43,7 @@ const TELL: Record<"en", string[]> = {
 export function CopilotView({ list, current, initialQuestion }: { list: CopilotThreadList; current: CopilotThreadDetail | null; initialQuestion?: string }) {
   const router = useRouter();
   const { canWrite } = useApp();
+  const { t } = useLocale();
   const [threads, setThreads] = useState<CopilotThreadView[]>(list.items);
   const [threadId, setThreadId] = useState<string | null>(current?.thread.id ?? null);
   const [messages, setMessages] = useState<CopilotMessageView[]>(current?.messages ?? []);
@@ -117,7 +118,7 @@ export function CopilotView({ list, current, initialQuestion }: { list: CopilotT
     try {
       await clientApi(`/copilot/threads/${id}`, { method: "DELETE" });
       setThreads((previous) => previous.filter((t) => t.id !== id));
-      toast.success("Conversation deleted");
+      toast.success(t("planningUi.copilotScreen.conversationDeleted"));
       if (id === threadId) router.push("/ai/copilot");
     } catch (error) {
       toast.error(errorMessage(error));
@@ -136,7 +137,7 @@ export function CopilotView({ list, current, initialQuestion }: { list: CopilotT
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
         <SheetPopup side="left" className="w-80 max-w-[85vw]">
           <SheetHeader>
-            <SheetTitle>Conversations</SheetTitle>
+            <SheetTitle>{t("planningUi.copilotScreen.conversations")}</SheetTitle>
           </SheetHeader>
           <SheetPanel className="flex flex-col gap-2">{threadList}</SheetPanel>
         </SheetPopup>
@@ -146,17 +147,22 @@ export function CopilotView({ list, current, initialQuestion }: { list: CopilotT
         <div className="mb-3 flex items-center justify-between gap-2 lg:hidden">
           <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}>
             <History aria-hidden />
-            History
+            {t("planningUi.copilotScreen.history")}
           </Button>
           <Button variant="ghost" size="sm" onClick={startNew} disabled={empty}>
             <MessageSquarePlus aria-hidden />
-            New
+            {t("planningUi.copilotScreen.new")}
           </Button>
         </div>
 
         <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col">
           {empty ? (
-            <Intro ai={list.ai} suggestions={canWrite ? [...list.suggestions.slice(0, 4), ...TELL.en] : list.suggestions} onAsk={ask} canWrite={canWrite} />
+            <Intro
+              ai={list.ai}
+              suggestions={canWrite ? [...list.suggestions.slice(0, 4), ...TELL_KEYS.map((key) => t(key))] : list.suggestions}
+              onAsk={ask}
+              canWrite={canWrite}
+            />
           ) : (
             <ol className="flex flex-col gap-6 pb-6">
               {messages.map((message) =>
@@ -184,7 +190,7 @@ export function CopilotView({ list, current, initialQuestion }: { list: CopilotT
                         <span className="size-1.5 animate-pulse rounded-full bg-muted-foreground/60 [animation-delay:150ms]" />
                         <span className="size-1.5 animate-pulse rounded-full bg-muted-foreground/60 [animation-delay:300ms]" />
                       </span>
-                      Looking through your records…
+                      {t("planningUi.copilotScreen.lookingThrough")}
                     </p>
                   </li>
                 </>
@@ -213,11 +219,13 @@ function ThreadList({
   onDelete: (id: string) => void;
   onNew: () => void;
 }) {
+  const { locale } = useApp();
+  const { t } = useLocale();
   return (
     <>
       <Button variant="outline" className="w-full justify-start" onClick={onNew}>
         <MessageSquarePlus aria-hidden />
-        New conversation
+        {t("planningUi.copilotScreen.newConversation")}
       </Button>
       {threads.length ? (
         <ul className="flex flex-col gap-0.5">
@@ -227,19 +235,19 @@ function ThreadList({
                 type="button"
                 onClick={() => onOpen(thread.id)}
                 className={cn(
-                  "flex w-full flex-col rounded-lg px-2.5 py-2 pr-9 text-left transition-colors hover:bg-accent/60",
+                  "flex w-full flex-col rounded-lg px-2.5 py-2 pe-9 text-start transition-colors hover:bg-accent/60",
                   thread.id === activeId && "bg-accent",
                 )}
               >
                 <span className="truncate text-sm">{thread.title}</span>
-                <span className="text-xs text-muted-foreground">{timeAgo(thread.updatedAt)}</span>
+                <span className="text-xs text-muted-foreground">{timeAgo(thread.updatedAt, locale)}</span>
               </button>
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`Delete “${thread.title}”`}
+                aria-label={t("planningUi.copilotScreen.deleteAria", { title: thread.title })}
                 onClick={() => onDelete(thread.id)}
-                className="absolute top-2 right-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                className="absolute top-2 end-1.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
               >
                 <Trash2 aria-hidden />
               </Button>
@@ -247,25 +255,24 @@ function ThreadList({
           ))}
         </ul>
       ) : (
-        <p className="px-2.5 py-2 text-xs text-muted-foreground">Your conversations will appear here.</p>
+        <p className="px-2.5 py-2 text-xs text-muted-foreground">{t("planningUi.copilotScreen.conversationsAppear")}</p>
       )}
     </>
   );
 }
 
 function Intro({ ai, suggestions, onAsk, canWrite }: { ai: CopilotThreadList["ai"]; suggestions: string[]; onAsk: (text: string) => void; canWrite: boolean }) {
+  const { t } = useLocale();
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-6 py-10 text-center">
       <div className="grid size-12 place-items-center rounded-2xl bg-violet-500/10 text-violet-600 dark:text-violet-400">
         <Sparkles className="size-6" aria-hidden />
       </div>
       <div className="max-w-md space-y-2">
-        <h2 className="font-semibold text-xl tracking-tight">{canWrite ? "Ask about your money, or tell me what to record" : "Ask about your money"}</h2>
+        <h2 className="font-semibold text-xl tracking-tight">{canWrite ? t("planningUi.copilotScreen.askAboutMoneyRecord") : t("planningUi.copilotScreen.askAboutMoney")}</h2>
         <p className="text-sm text-muted-foreground">
-          In English, Banglish or বাংলা. Answers come only from your records, and every figure links to the transactions behind it.
-          {canWrite
-            ? " Tell it about an expense, a new category, a bill or a budget and it prepares the change for you to confirm; nothing is saved until you do."
-            : " You can view this workspace, so the copilot only reads."}
+          {t("planningUi.copilotScreen.introLanguages")}
+          {canWrite ? t("planningUi.copilotScreen.introWrite") : t("planningUi.copilotScreen.introRead")}
         </p>
         <AiStatus ai={ai} canWrite={canWrite} />
       </div>
@@ -275,7 +282,7 @@ function Intro({ ai, suggestions, onAsk, canWrite }: { ai: CopilotThreadList["ai
             key={suggestion}
             type="button"
             onClick={() => onAsk(suggestion)}
-            className="rounded-xl border border-border bg-card px-3.5 py-3 text-left text-sm transition-colors hover:bg-accent/50"
+            className="rounded-xl border border-border bg-card px-3.5 py-3 text-start text-sm transition-colors hover:bg-accent/50"
           >
             {suggestion}
           </button>
@@ -286,15 +293,20 @@ function Intro({ ai, suggestions, onAsk, canWrite }: { ai: CopilotThreadList["ai
 }
 
 function AiStatus({ ai, canWrite }: { ai: CopilotThreadList["ai"]; canWrite: boolean }) {
+  const { t } = useLocale();
+  const reasonKey = FALLBACK_REASON_KEYS[ai.reason ?? "not_configured"];
   return (
     <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
       <span className={cn("size-1.5 rounded-full", ai.available ? "bg-emerald-500" : "bg-amber-500")} aria-hidden />
       {ai.available
-        ? `Using ${ai.model ?? "AI"} · ${canWrite ? "reads your records; changes wait for your confirmation" : "read-only queries"}`
-        : `Built-in answers: ${FALLBACK_REASONS[ai.reason ?? "not_configured"] ?? "AI is unavailable"}`}
+        ? t("planningUi.copilotScreen.aiUsing", {
+            model: ai.model ?? t("planningUi.copilotScreen.aiName"),
+            mode: canWrite ? t("planningUi.copilotScreen.modeWrite") : t("planningUi.copilotScreen.modeRead"),
+          })
+        : t("planningUi.copilotScreen.builtInAnswers", { reason: reasonKey ? t(reasonKey) : t("planningUi.copilotScreen.aiUnavailable") })}
       {!ai.available && ai.reason === "credits" && (
         <Link href="/settings/billing" className="underline underline-offset-4 hover:text-foreground">
-          Get more credits
+          {t("planningUi.copilotScreen.getCredits")}
         </Link>
       )}
     </p>
@@ -304,7 +316,7 @@ function AiStatus({ ai, canWrite }: { ai: CopilotThreadList["ai"]; canWrite: boo
 function UserBubble({ children }: { children: ReactNode }) {
   return (
     <li className="flex justify-end">
-      <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-primary-foreground text-sm">{children}</p>
+      <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-ee-md bg-primary px-3.5 py-2 text-primary-foreground text-sm">{children}</p>
     </li>
   );
 }
@@ -330,10 +342,12 @@ function Answer({
   canWrite: boolean;
   showFollowUps: boolean;
 }) {
+  const { t } = useLocale();
   const data = message.data;
   const facts = data.facts ?? [];
   const sources = data.sources ?? [];
   const queries = data.toolCalls?.length ?? 0;
+  const reasonKey = data.fallbackReason ? FALLBACK_REASON_KEYS[data.fallbackReason] : undefined;
   return (
     <li className="flex gap-3">
       <AnswerAvatar />
@@ -350,7 +364,7 @@ function Answer({
         )}
         {sources.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-muted-foreground">Sources</span>
+            <span className="text-xs text-muted-foreground">{t("planningUi.copilotScreen.sources")}</span>
             {sources.map((source) => (
               <Link
                 key={source.href}
@@ -365,8 +379,15 @@ function Answer({
         )}
         <p className="text-[11px] text-muted-foreground/80">
           {data.mode === "ai"
-            ? `Answered by ${data.model ?? "AI"} from ${queries} ${queries === 1 ? "query" : "queries"} of your records`
-            : `Built-in answer${data.fallbackReason ? ` — ${FALLBACK_REASONS[data.fallbackReason] ?? "the model couldn't answer"}` : ""}`}
+            ? t("planningUi.copilotScreen.answeredBy", {
+                model: data.model ?? t("planningUi.copilotScreen.aiName"),
+                queries: queries === 1 ? t("planningUi.copilotScreen.queryOne") : t("planningUi.copilotScreen.queryMany", { count: queries }),
+              })
+            : reasonKey
+              ? t("planningUi.copilotScreen.builtInAnswerReason", { reason: t(reasonKey) })
+              : data.fallbackReason
+                ? t("planningUi.copilotScreen.builtInAnswerReason", { reason: t("planningUi.copilotScreen.couldntAnswer") })
+                : t("planningUi.copilotScreen.builtInAnswer")}
         </p>
         {showFollowUps && data.followUps && data.followUps.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -394,12 +415,13 @@ const TONES: Record<NonNullable<CopilotFact["tone"]>, string> = {
 };
 
 function FactCard({ fact }: { fact: CopilotFact }) {
+  const { t } = useLocale();
   const body = (
     <>
       <span className="flex items-center gap-1.5">
         <span className="truncate text-xs text-muted-foreground">{fact.label}</span>
         {fact.estimate && (
-          <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted-foreground uppercase tracking-wide">Estimate</span>
+          <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted-foreground uppercase tracking-wide">{t("planningUi.copilotScreen.estimate")}</span>
         )}
       </span>
       <span className={cn("mt-0.5 block truncate font-medium text-sm tabular-nums", fact.tone ? TONES[fact.tone] : "text-foreground")}>{fact.value}</span>
@@ -425,7 +447,7 @@ function RichText({ text }: { text: string }) {
         const bullets = lines.every((line) => /^\s*([-•*]|\d+\.)\s+/.test(line));
         return bullets ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: static text split
-          <ul key={index} className="list-disc space-y-1 pl-5">
+          <ul key={index} className="list-disc space-y-1 ps-5">
             {lines.map((line, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: static text split
               <li key={i}>{inline(line.replace(/^\s*([-•*]|\d+\.)\s+/, ""))}</li>
@@ -472,6 +494,7 @@ function Composer({
   ai: CopilotThreadList["ai"];
   canWrite: boolean;
 }) {
+  const { t } = useLocale();
   return (
     <form
       className="sticky bottom-0 mt-auto bg-background/95 pt-2 pb-1 backdrop-blur"
@@ -491,23 +514,19 @@ function Composer({
               onSubmit();
             }
           }}
-          placeholder={
-            canWrite
-              ? "Ask a question, or tell me: “lunch 250 from bKash”, “add a Rent category”… বাংলায়ও লিখতে পারেন"
-              : "Ask about spending, bills, budgets, balances… বাংলায়ও জিজ্ঞেস করতে পারেন"
-          }
-          aria-label="Message the copilot"
+          placeholder={canWrite ? t("planningUi.copilotScreen.composerWrite") : t("planningUi.copilotScreen.composerRead")}
+          aria-label={t("planningUi.copilotScreen.messageCopilot")}
           maxLength={2000}
           rows={1}
-          className="pr-12 [&_textarea]:max-h-40 [&_textarea]:min-h-11"
+          className="pe-12 [&_textarea]:max-h-40 [&_textarea]:min-h-11"
         />
-        <Button type="submit" size="icon-sm" aria-label="Send" disabled={busy || !value.trim()} loading={busy} className="absolute right-2 bottom-2">
+        <Button type="submit" size="icon-sm" aria-label={t("planningUi.copilotScreen.send")} disabled={busy || !value.trim()} loading={busy} className="absolute end-2 bottom-2">
           <ArrowUp aria-hidden />
         </Button>
       </div>
       <p className="mt-1.5 hidden text-center text-[11px] text-muted-foreground sm:block">
-        {canWrite ? "Changes are suggestions until you confirm" : "Read-only"} · figures come from your ledger ·{" "}
-        {ai.available ? "worded by AI" : "built-in answers"}
+        {canWrite ? t("planningUi.copilotScreen.changesAreSuggestions") : t("planningUi.copilotScreen.readOnly")} · {t("planningUi.copilotScreen.figuresFromLedger")} ·{" "}
+        {ai.available ? t("planningUi.copilotScreen.wordedByAi") : t("planningUi.copilotScreen.builtInWording")}
       </p>
     </form>
   );

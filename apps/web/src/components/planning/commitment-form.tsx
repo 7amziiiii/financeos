@@ -1,11 +1,10 @@
 "use client";
 
 import {
-  COMMITMENT_KIND_LABELS,
   COMMON_CURRENCIES,
   type CommitmentKind,
   FREQUENCIES,
-  FREQUENCY_LABELS,
+  formatDay,
   type Frequency,
   INTERVAL_UNITS,
   type IntervalUnit,
@@ -49,22 +48,6 @@ const KINDS: CommitmentKind[] = [
   "custom",
 ];
 
-const NAME_HINTS: Partial<Record<CommitmentKind, string>> = {
-  rent: "Flat rent",
-  utility: "Electricity bill",
-  loan_payment: "Car loan installment",
-  insurance: "Health insurance premium",
-  tax: "Income tax installment",
-  salary: "Salary",
-  payroll: "Monthly payroll",
-  contractor: "Designer retainer",
-  domain: "example.com renewal",
-  hosting: "VPS hosting",
-  software: "Accounting software",
-  education: "School fees",
-  income: "Client retainer",
-  custom: "Anything on a schedule",
-};
 const FREQUENCY_MESSAGE_KEYS: Record<Frequency, MessageKey> = {
   once: "planning.schedule.once", weekly: "planning.schedule.weekly", monthly: "planning.schedule.monthly", quarterly: "planning.schedule.quarterly",
   half_yearly: "planning.schedule.half_yearly", yearly: "planning.schedule.yearly", custom: "planning.schedule.custom",
@@ -89,7 +72,8 @@ type Props = {
 /** Rent, salary, loan installments, insurance, tax, bills and expected income. */
 export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }: Props) {
   const id = useId();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const hintFor = (k: CommitmentKind) => t(`subscriptionsUi.commitmentForm.hints.${k}` as MessageKey);
   const router = useRouter();
   const { workspace, isBusiness } = useApp();
   const { accounts, categories, projects } = useCatalog({ projects: isBusiness });
@@ -163,7 +147,7 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
     const body = {
       kind,
       direction,
-      name: name.trim() || NAME_HINTS[kind] || COMMITMENT_KIND_LABELS[kind],
+      name: name.trim() || hintFor(kind),
       payee: payee.trim() || null,
       amount: amountMinor,
       currency,
@@ -250,7 +234,7 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
 
             <div className="grid grid-cols-2 gap-3">
               <Field label={t("planning.commitmentForm.name")} htmlFor={`${id}-name`}>
-                <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder={NAME_HINTS[kind]} />
+                <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} placeholder={hintFor(kind)} />
               </Field>
               <Field label={incoming ? t("planning.commitmentForm.from") : t("planning.commitmentForm.paidTo")} htmlFor={`${id}-payee`}>
                 <Input
@@ -321,7 +305,11 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
                 <Field
                   label={t("planning.commitmentForm.nextDue")}
                   htmlFor={`${id}-next`}
-                  hint={commitment?.nextDueDate ? t("planning.commitmentForm.now", { date: commitment.nextDueDate }) : t("planning.commitmentForm.nextScheduleHint")}
+                  hint={
+                    commitment?.nextDueDate
+                      ? t("planning.commitmentForm.now", { date: formatDay(commitment.nextDueDate, "medium", locale === "en" ? undefined : locale) })
+                      : t("planning.commitmentForm.nextScheduleHint")
+                  }
                 >
                   <Input id={`${id}-next`} type="date" value={nextDueDate} onChange={(e) => setNextDueDate(e.target.value)} />
                 </Field>
@@ -334,7 +322,7 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
                   id={`${id}-account`}
                   value={accountId ?? NONE}
                   onChange={(v) => setAccountId(fromOption(v))}
-                  options={accountOptions(accounts)}
+                  options={accountOptions(accounts, t("subscriptionsUi.form.noAccount"))}
                   placeholder={t("planning.commitmentForm.account")}
                 />
               </Field>
@@ -357,7 +345,7 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
                     id={`${id}-category`}
                     value={categoryId ?? NONE}
                     onChange={(v) => setCategoryId(fromOption(v))}
-                    options={categoryOptions(categories, incoming ? "income" : "expense")}
+                    options={categoryOptions(categories, incoming ? "income" : "expense", t("subscriptionsUi.form.noCategory"))}
                     placeholder={t("planning.commitmentForm.category")}
                   />
                 </Field>
@@ -368,7 +356,7 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
                     id={`${id}-project`}
                     value={projectId ?? NONE}
                     onChange={(v) => setProjectId(fromOption(v))}
-                    options={projectOptions(projects)}
+                    options={projectOptions(projects, t("subscriptionsUi.form.noProject"))}
                     placeholder={t("planning.commitmentForm.project")}
                   />
                 </Field>

@@ -2,14 +2,14 @@
 // so it lives outside any "use client" module.
 
 export const RANGE_PRESETS = [
-  { value: "all_time", label: "Lifetime" },
-  { value: "this_month", label: "This month" },
-  { value: "last_month", label: "Last month" },
-  { value: "this_quarter", label: "This quarter" },
-  { value: "last_quarter", label: "Last quarter" },
-  { value: "this_year", label: "This year" },
-  { value: "last_year", label: "Last year" },
-  { value: "last_12_months", label: "Last 12 months" },
+  { value: "all_time", labelKey: "businessUi.range.allTime" },
+  { value: "this_month", labelKey: "businessUi.range.thisMonth" },
+  { value: "last_month", labelKey: "businessUi.range.lastMonth" },
+  { value: "this_quarter", labelKey: "businessUi.range.thisQuarter" },
+  { value: "last_quarter", labelKey: "businessUi.range.lastQuarter" },
+  { value: "this_year", labelKey: "businessUi.range.thisYear" },
+  { value: "last_year", labelKey: "businessUi.range.lastYear" },
+  { value: "last_12_months", labelKey: "businessUi.range.last12Months" },
 ] as const;
 
 /** The preset from the URL when it is one we offer, else the page's default. */

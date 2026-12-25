@@ -19,48 +19,57 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 
-const SECTIONS: Array<{ title: string; items: Array<{ href: string; label: string; icon: LucideIcon; match?: string }> }> = [
+const SECTIONS: Array<{
+  titleKey: MessageKey;
+  items: Array<{ href: string; labelKey: MessageKey; icon: LucideIcon; match?: string }>;
+}> = [
   {
-    title: "Account",
+    titleKey: "appUi.settingsNav.groups.account",
     items: [
-      { href: "/settings/profile", label: "Profile", icon: User },
-      { href: "/settings/preferences", label: "Preferences", icon: SlidersHorizontal },
-      { href: "/settings/notifications", label: "Notifications", icon: Bell },
-      { href: "/settings/security", label: "Security", icon: Shield },
-      { href: "/settings/billing", label: "Plan & billing", icon: CreditCard },
-      { href: "/settings/account", label: "Data & account", icon: Database },
+      { href: "/settings/profile", labelKey: "settings.pages.profile.title", icon: User },
+      { href: "/settings/preferences", labelKey: "settings.pages.preferences.title", icon: SlidersHorizontal },
+      { href: "/settings/notifications", labelKey: "settings.pages.notifications.title", icon: Bell },
+      { href: "/settings/security", labelKey: "settings.pages.security.title", icon: Shield },
+      { href: "/settings/billing", labelKey: "settingsDetail.planBilling", icon: CreditCard },
+      { href: "/settings/account", labelKey: "settings.pages.account.title", icon: Database },
     ],
   },
   {
-    title: "Workspace",
+    titleKey: "appUi.settingsNav.groups.workspace",
     items: [
-      { href: "/settings/workspace", label: "Workspace & members", icon: Building2 },
-      { href: "/settings/categories", label: "Categories", icon: Tags },
-      { href: "/settings/rules", label: "Rules", icon: Workflow },
-      { href: "/settings/currency", label: "Currency", icon: Coins },
-      { href: "/settings/audit", label: "Audit log", icon: History },
+      { href: "/settings/workspace", labelKey: "settings.pages.workspace.title", icon: Building2 },
+      { href: "/settings/categories", labelKey: "settings.pages.categories.title", icon: Tags },
+      { href: "/settings/rules", labelKey: "settings.pages.rules.title", icon: Workflow },
+      { href: "/settings/currency", labelKey: "settings.pages.currency.title", icon: Coins },
+      { href: "/settings/audit", labelKey: "settings.pages.audit.title", icon: History },
     ],
   },
   {
-    title: "AI & integrations",
+    titleKey: "appUi.settingsNav.groups.aiIntegrations",
     items: [
-      { href: "/settings/ai", label: "AI", icon: Bot },
+      { href: "/settings/ai", labelKey: "settings.pages.ai.title", icon: Bot },
       // Connected apps, imports, sync history and API keys: every /integrations screen.
-      { href: "/integrations", label: "Integrations", icon: Plug, match: "/integrations" },
+      { href: "/integrations", labelKey: "shell.nav.integrations", icon: Plug, match: "/integrations" },
     ],
   },
 ];
 
 /** The settings sidebar: a column on desktop, a scrolling strip on a phone. */
 export function SettingsNav() {
+  const { t } = useLocale();
   const pathname = usePathname();
   return (
-    <nav aria-label="Settings" className="-mx-4 -mt-4 mb-4 shrink-0 border-border border-b md:mx-0 md:mt-0 md:mb-0 md:w-56 md:border-e md:border-b-0">
+    <nav
+      aria-label={t("appUi.settingsNav.label")}
+      className="-mx-4 -mt-4 mb-4 shrink-0 border-border border-b md:mx-0 md:mt-0 md:mb-0 md:w-56 md:border-e md:border-b-0"
+    >
       <div className="no-scrollbar flex gap-1 overflow-x-auto p-2 md:sticky md:top-0 md:flex-col md:gap-4 md:p-4">
         {SECTIONS.map((section) => (
-          <div key={section.title} className="flex gap-1 md:flex-col">
-            <p className="hidden px-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground md:block">{section.title}</p>
+          <div key={section.titleKey} className="flex gap-1 md:flex-col">
+            <p className="hidden px-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground md:block">{t(section.titleKey)}</p>
             {section.items.map((item) => {
               const active = pathname === item.href || (item.match !== undefined && pathname.startsWith(item.match));
               return (
@@ -73,7 +82,7 @@ export function SettingsNav() {
                   )}
                 >
                   <item.icon className="size-4" />
-                  {item.label}
+                  {t(item.labelKey)}
                 </Link>
               );
             })}

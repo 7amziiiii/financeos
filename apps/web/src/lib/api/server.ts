@@ -1,4 +1,6 @@
 import "server-only";
+import { translate } from "../i18n";
+import { getRequestLocale } from "../locale-server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ApiError, type ApiErrorBody, buildQuery, type Query } from "./shared";
@@ -65,6 +67,6 @@ export async function apiAction<T>(path: string, options: Options = {}): Promise
     }
     // Next's redirect() throws a control-flow error that must propagate.
     if (error && typeof error === "object" && "digest" in error) throw error;
-    return { ok: false, error: "Something went wrong. Try again." };
+    return { ok: false, error: translate(await getRequestLocale(), "shell.errors.generic") };
   }
 }

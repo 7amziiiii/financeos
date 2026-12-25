@@ -15,10 +15,14 @@ import { Switch } from "@/components/ui/switch";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { AdminBillingPayment, AdminBillingSummary, AdminBillingUser, AdminCreditsInput, AdminPlanInput, PlanId } from "@/lib/api/types/billing";
 import { money } from "@/lib/format";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { AdminTable } from "../admin/admin-page";
-import { dateText } from "./billing-view";
+import { dateText, intlLocale, providerLabel, statusLabel } from "./billing-view";
 
+type T = ReturnType<typeof useLocale>["t"];
+
+// Plan names are product names: they stay as written.
 const PLAN_NAMES: Record<PlanId, string> = { free: "Free", pro: "Pro", business: "Business" };
 const STATUS_VARIANT: Record<string, "success" | "info" | "warning" | "error" | "secondary"> = {
   active: "success",
@@ -32,40 +36,45 @@ const amounts = (rows: Array<{ currency: string; amount: number }>) =>
   rows.length ? rows.map((r) => money(r.amount, r.currency, { trimZeroFraction: true })).join(" · ") : "—";
 
 export function AdminBillingSummaryCards({ summary }: { summary: AdminBillingSummary }) {
+  const { t, locale } = useLocale();
+  const numbers = intlLocale(locale);
   const paid = summary.subscriptions.pro + summary.subscriptions.business;
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       <StatCard
         icon={Users}
-        label="Paying"
-        value={paid.toLocaleString()}
-        hint={`${summary.subscriptions.pro} Pro · ${summary.subscriptions.business} Business`}
+        label={t("billingUi.people.summaryPaying")}
+        value={paid.toLocaleString(numbers)}
+        hint={t("billingUi.people.paidSplit", { pro: summary.subscriptions.pro, business: summary.subscriptions.business })}
         tone="good"
       />
       <StatCard
         icon={CalendarClock}
-        label="Trials"
-        value={summary.subscriptions.trialing.toLocaleString()}
-        hint={`${summary.subscriptions.free.toLocaleString()} on Free`}
+        label={t("billingUi.people.summaryTrials")}
+        value={summary.subscriptions.trialing.toLocaleString(numbers)}
+        hint={t("billingUi.people.onFree", { count: summary.subscriptions.free.toLocaleString(numbers) })}
         tone="info"
       />
       <StatCard
         icon={TrendingUp}
-        label="Monthly recurring (est.)"
+        label={t("billingUi.people.mrr")}
         value={amounts(summary.mrr)}
-        hint={summary.subscriptions.pastDue ? `${summary.subscriptions.pastDue} past due` : "Yearly plans ÷ 12"}
+        hint={summary.subscriptions.pastDue ? t("billingUi.people.pastDue", { count: summary.subscriptions.pastDue }) : t("billingUi.people.yearlyHint")}
       />
       <StatCard
         icon={CreditCard}
-        label="Revenue, 30 days"
+        label={t("billingUi.people.revenue")}
         value={amounts(summary.revenue30d)}
-        hint={`${summary.revenue30d.reduce((n, r) => n + r.payments, 0)} payments`}
+        hint={t("billingUi.people.paymentsCount", { count: summary.revenue30d.reduce((n, r) => n + r.payments, 0) })}
       />
       <StatCard
         icon={Sparkles}
-        label="AI credits, 30 days"
-        value={summary.credits30d.used.toLocaleString()}
-        hint={`used · ${summary.credits30d.sold.toLocaleString()} sold · ${summary.credits30d.granted.toLocaleString()} granted`}
+        label={t("billingUi.people.aiCredits")}
+        value={summary.credits30d.used.toLocaleString(numbers)}
+        hint={t("billingUi.people.creditsFlow", {
+          sold: summary.credits30d.sold.toLocaleString(numbers),
+          granted: summary.credits30d.granted.toLocaleString(numbers),
+        })}
       />
     </div>
   );
@@ -90,23 +99,30 @@ function ManualPayment({
   reference: string;
   setReference: (v: string) => void;
 }) {
+  const { t } = useLocale();
   return (
     <div className="space-y-2 rounded-lg border border-border p-3">
       <label className="flex items-center justify-between gap-3 text-sm">
         <span>
-          Record a payment
-          <span className="block text-xs text-muted-foreground">A transfer or bKash payment received outside the app. The user gets a receipt.</span>
+          {t("billingUi.people.recordPayment")}
+          <span className="block text-xs text-muted-foreground">{t("billingUi.people.recordPaymentHint")}</span>
         </span>
         <Switch checked={on} onCheckedChange={setOn} />
       </label>
       {on && (
         <div className="grid grid-cols-[5rem_1fr] gap-2">
-          <Input aria-label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
-          <Input aria-label="Amount" inputMode="decimal" placeholder="600" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <Input aria-label={t("billingUi.people.currencyAria")} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+          <Input
+            aria-label={t("billingUi.people.amountAria")}
+            inputMode="decimal"
+            placeholder="600"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
           <Input
             className="col-span-2"
-            aria-label="Reference"
-            placeholder="Transaction ID or reference"
+            aria-label={t("billingUi.people.referenceAria")}
+            placeholder={t("billingUi.people.referencePlaceholder")}
             value={reference}
             onChange={(e) => setReference(e.target.value)}
           />
@@ -116,16 +132,17 @@ function ManualPayment({
   );
 }
 
-function paymentFrom(on: boolean, amount: string, currency: string, reference: string) {
+function paymentFrom(on: boolean, amount: string, currency: string, reference: string, t: T) {
   if (!on) return null;
   const code = currency.trim().toUpperCase();
   const minor = /^[A-Z]{3}$/.test(code) ? parseMoneyInput(amount, code) : null;
-  if (minor === null || minor <= 0) throw new Error("Enter the amount received and its currency");
-  if (!reference.trim()) throw new Error("Enter the payment's reference");
+  if (minor === null || minor <= 0) throw new Error(t("billingUi.people.errAmount"));
+  if (!reference.trim()) throw new Error(t("billingUi.people.errReference"));
   return { amount: minor, currency: code, reference: reference.trim() };
 }
 
 function PlanDialog({ user, onClose }: { user: AdminBillingUser | null; onClose: (changed: boolean) => void }) {
+  const { t } = useLocale();
   const [plan, setPlan] = useState<PlanId>("pro");
   const [status, setStatus] = useState<"active" | "trialing" | "canceled">("active");
   const [interval, setBillingPeriod] = useState<"none" | "month" | "year">("month");
@@ -161,10 +178,10 @@ function PlanDialog({ user, onClose }: { user: AdminBillingUser | null; onClose:
         interval: interval === "none" ? null : interval,
         periodEnd: until ? new Date(`${until}T23:59:59Z`).toISOString() : null,
         note: note.trim() || null,
-        payment: paymentFrom(paid, amount, currency, reference),
+        payment: paymentFrom(paid, amount, currency, reference, t),
       };
       await clientApi(`/admin/billing/users/${encodeURIComponent(user.id)}/plan`, { method: "POST", body });
-      toast.success(`${user.email} is on ${PLAN_NAMES[plan]}`);
+      toast.success(t("billingUi.people.planSaved", { email: user.email, plan: PLAN_NAMES[plan] }));
       onClose(true);
     } catch (error) {
       toast.error(errorMessage(error));
@@ -177,48 +194,48 @@ function PlanDialog({ user, onClose }: { user: AdminBillingUser | null; onClose:
     <Dialog open={user !== null} onOpenChange={(open) => !open && onClose(false)}>
       <DialogPopup className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Set plan</DialogTitle>
-          <DialogDescription>{user?.email}. Replaces their current plan; a card subscription in Stripe is not changed by this.</DialogDescription>
+          <DialogTitle>{t("billingUi.people.setPlanTitle")}</DialogTitle>
+          <DialogDescription>{t("billingUi.people.setPlanDescription", { email: user?.email ?? "" })}</DialogDescription>
         </DialogHeader>
         <DialogPanel className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <Label className="text-xs">Plan</Label>
+              <Label className="text-xs">{t("billingUi.people.planLabel")}</Label>
               <OptionSelect
                 value={plan}
                 onChange={(v) => setPlan(v as PlanId)}
-                placeholder="Plan"
+                placeholder={t("billingUi.people.planLabel")}
                 options={(["free", "pro", "business"] as const).map((id) => ({ value: id, label: PLAN_NAMES[id] }))}
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Status</Label>
+              <Label className="text-xs">{t("billingUi.people.statusLabel")}</Label>
               <OptionSelect
                 value={status}
                 onChange={(v) => setStatus(v as typeof status)}
-                placeholder="Status"
+                placeholder={t("billingUi.people.statusLabel")}
                 options={[
-                  { value: "active", label: "Active" },
-                  { value: "trialing", label: "Trial" },
-                  { value: "canceled", label: "Canceled (runs to the end date)" },
+                  { value: "active", label: t("billingUi.people.statusActive") },
+                  { value: "trialing", label: t("billingUi.people.statusTrial") },
+                  { value: "canceled", label: t("billingUi.people.statusCanceled") },
                 ]}
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Until</Label>
+              <Label className="text-xs">{t("billingUi.people.untilLabel")}</Label>
               <Input type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
-              <p className="text-[11px] text-muted-foreground">Empty: until changed.</p>
+              <p className="text-[11px] text-muted-foreground">{t("billingUi.people.untilHint")}</p>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Billing period</Label>
+              <Label className="text-xs">{t("billingUi.people.periodLabel")}</Label>
               <OptionSelect
                 value={interval}
                 onChange={(v) => setBillingPeriod(v as typeof interval)}
-                placeholder="Period"
+                placeholder={t("billingUi.people.periodLabel")}
                 options={[
-                  { value: "month", label: "Monthly" },
-                  { value: "year", label: "Yearly" },
-                  { value: "none", label: "None" },
+                  { value: "month", label: t("billingUi.people.periodMonthly") },
+                  { value: "year", label: t("billingUi.people.periodYearly") },
+                  { value: "none", label: t("billingUi.people.periodNone") },
                 ]}
               />
             </div>
@@ -234,16 +251,16 @@ function PlanDialog({ user, onClose }: { user: AdminBillingUser | null; onClose:
             setReference={setReference}
           />
           <div className="space-y-1">
-            <Label className="text-xs">Note (audit log)</Label>
-            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why" />
+            <Label className="text-xs">{t("billingUi.people.noteLabel")}</Label>
+            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("billingUi.people.whyPlaceholder")} />
           </div>
         </DialogPanel>
         <DialogFooter>
           <Button variant="ghost" size="sm" onClick={() => onClose(false)}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button size="sm" loading={busy} onClick={() => void save()}>
-            Set plan
+            {t("billingUi.people.setPlanButton")}
           </Button>
         </DialogFooter>
       </DialogPopup>
@@ -252,6 +269,8 @@ function PlanDialog({ user, onClose }: { user: AdminBillingUser | null; onClose:
 }
 
 function CreditsDialog({ user, onClose }: { user: AdminBillingUser | null; onClose: (changed: boolean) => void }) {
+  const { t, locale } = useLocale();
+  const numbers = intlLocale(locale);
   const [credits, setCredits] = useState("500");
   const [note, setNote] = useState("");
   const [paid, setPaid] = useState(false);
@@ -274,11 +293,12 @@ function CreditsDialog({ user, onClose }: { user: AdminBillingUser | null; onClo
     setBusy(true);
     try {
       const value = Number(credits.replace(/,/g, ""));
-      if (!Number.isInteger(value) || value === 0) throw new Error("Enter a whole number of credits (negative to remove)");
-      if (note.trim().length < 2) throw new Error("Add a note: it goes in the audit log");
-      const body: AdminCreditsInput = { credits: value, note: note.trim(), payment: paymentFrom(paid, amount, currency, reference) };
+      if (!Number.isInteger(value) || value === 0) throw new Error(t("billingUi.people.creditsWhole"));
+      if (note.trim().length < 2) throw new Error(t("billingUi.people.creditsNoteMissing"));
+      const body: AdminCreditsInput = { credits: value, note: note.trim(), payment: paymentFrom(paid, amount, currency, reference, t) };
       await clientApi(`/admin/billing/users/${encodeURIComponent(user.id)}/credits`, { method: "POST", body });
-      toast.success(`${value > 0 ? "Added" : "Removed"} ${Math.abs(value).toLocaleString()} credits`);
+      const count = Math.abs(value).toLocaleString(numbers);
+      toast.success(value > 0 ? t("billingUi.people.creditsAdded", { count }) : t("billingUi.people.creditsRemoved", { count }));
       onClose(true);
     } catch (error) {
       toast.error(errorMessage(error));
@@ -287,24 +307,25 @@ function CreditsDialog({ user, onClose }: { user: AdminBillingUser | null; onClo
     }
   };
 
+  const balance = user?.credits
+    ? t("billingUi.people.balanceNow", {
+        bought: user.credits.balance.toLocaleString(numbers),
+        left: user.credits.remainingAllowance.toLocaleString(numbers),
+      })
+    : t("billingUi.people.billingOff");
+
   return (
     <Dialog open={user !== null} onOpenChange={(open) => !open && onClose(false)}>
       <DialogPopup className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Add AI credits</DialogTitle>
-          <DialogDescription>
-            {user?.email}. Added to their balance (never expires). Now:{" "}
-            {user?.credits
-              ? `${user.credits.balance.toLocaleString()} bought, ${user.credits.remainingAllowance.toLocaleString()} left this month`
-              : "billing is off"}
-            .
-          </DialogDescription>
+          <DialogTitle>{t("billingUi.people.addCreditsTitle")}</DialogTitle>
+          <DialogDescription>{t("billingUi.people.addCreditsDescription", { email: user?.email ?? "", balance })}</DialogDescription>
         </DialogHeader>
         <DialogPanel className="space-y-3">
           <div className="space-y-1">
-            <Label className="text-xs">Credits</Label>
+            <Label className="text-xs">{t("billingUi.people.creditsLabel")}</Label>
             <Input inputMode="numeric" value={credits} onChange={(e) => setCredits(e.target.value)} />
-            <p className="text-[11px] text-muted-foreground">A negative number removes credits.</p>
+            <p className="text-[11px] text-muted-foreground">{t("billingUi.people.creditsHint")}</p>
           </div>
           <ManualPayment
             on={paid}
@@ -317,16 +338,16 @@ function CreditsDialog({ user, onClose }: { user: AdminBillingUser | null; onClo
             setReference={setReference}
           />
           <div className="space-y-1">
-            <Label className="text-xs">Note (audit log)</Label>
-            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Launch gift, refund, bKash payment…" />
+            <Label className="text-xs">{t("billingUi.people.noteLabel")}</Label>
+            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("billingUi.people.creditsNotePlaceholder")} />
           </div>
         </DialogPanel>
         <DialogFooter>
           <Button variant="ghost" size="sm" onClick={() => onClose(false)}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button size="sm" loading={busy} onClick={() => void save()}>
-            Save
+            {t("common.actions.save")}
           </Button>
         </DialogFooter>
       </DialogPopup>
@@ -345,6 +366,8 @@ export function AdminBillingPeople({
   enabled: boolean;
 }) {
   const router = useRouter();
+  const { t, locale } = useLocale();
+  const numbers = intlLocale(locale);
   const [q, setQ] = useState("");
   const [users, setUsers] = useState(initialUsers);
   const [planFor, setPlanFor] = useState<AdminBillingUser | null>(null);
@@ -383,54 +406,69 @@ export function AdminBillingPeople({
   return (
     <>
       <Section
-        title="People"
-        hint={enabled ? "Plans are per person and cover every workspace they own." : "Billing is off: plans are not enforced, but you can prepare them."}
+        title={t("billingUi.people.peopleTitle")}
+        hint={enabled ? t("billingUi.people.peopleHintOn") : t("billingUi.people.peopleHintOff")}
         actions={
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input className="h-8 w-56 pl-8" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Search className="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input className="h-8 w-56 ps-8" placeholder={t("billingUi.people.searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
         }
       >
         <AdminTable
-          headers={["Person", "Plan", "Until", "Workspaces", { label: "AI credits", align: "right" }, ""]}
-          empty={users.length ? undefined : <EmptyNote>{q ? `Nobody matches “${q}”.` : "People appear here as they sign up."}</EmptyNote>}
+          headers={[
+            t("billingUi.people.colPerson"),
+            t("billingUi.people.colPlan"),
+            t("billingUi.people.colUntil"),
+            t("billingUi.people.colWorkspaces"),
+            { label: t("billingUi.people.colCredits"), align: "right" },
+            "",
+          ]}
+          empty={
+            users.length ? undefined : (
+              <EmptyNote>{q ? t("billingUi.people.emptySearch", { q }) : t("billingUi.people.emptyPeople")}</EmptyNote>
+            )
+          }
         >
           {users.map((user) => (
             <tr key={user.id}>
               <td>
                 <p className="font-medium">{user.name}</p>
-                <p className="text-xs text-muted-foreground">{user.email}</p>
+                <p dir="ltr" className="text-xs text-muted-foreground text-start">
+                  {user.email}
+                </p>
               </td>
               <td>
                 <span className="flex flex-wrap items-center gap-1.5">
                   {PLAN_NAMES[user.plan]}
-                  <Badge variant={STATUS_VARIANT[user.status] ?? "secondary"} className="capitalize">
-                    {user.status.replace("_", " ")}
-                  </Badge>
-                  {user.cancelAtPeriodEnd && <Badge variant="warning">Not renewing</Badge>}
+                  <Badge variant={STATUS_VARIANT[user.status] ?? "secondary"}>{statusLabel(user.status, t)}</Badge>
+                  {user.cancelAtPeriodEnd && <Badge variant="warning">{t("billingUi.people.notRenewing")}</Badge>}
                 </span>
-                {user.provider && <p className="text-xs text-muted-foreground capitalize">{user.provider}</p>}
+                {user.provider && <p className="text-xs text-muted-foreground">{providerLabel(user.provider, t) ?? user.provider}</p>}
               </td>
-              <td className="whitespace-nowrap text-xs">{user.status === "trialing" ? dateText(user.trialEndsAt) : dateText(user.currentPeriodEnd)}</td>
+              <td className="whitespace-nowrap text-xs">
+                {user.status === "trialing" ? dateText(user.trialEndsAt, locale) : dateText(user.currentPeriodEnd, locale)}
+              </td>
               <td className="tabular-nums">{user.workspacesOwned}</td>
-              <td className="text-right text-xs tabular-nums">
+              <td className="text-end text-xs tabular-nums">
                 {user.credits ? (
                   <>
-                    {user.credits.remainingAllowance.toLocaleString()} left
-                    <span className="block text-muted-foreground">{user.credits.balance.toLocaleString()} bought</span>
+                    {t("billingUi.people.left", { count: user.credits.remainingAllowance.toLocaleString(numbers) })}
+                    <span className="block text-muted-foreground">
+                      {t("billingUi.people.bought", { count: user.credits.balance.toLocaleString(numbers) })}
+                    </span>
                   </>
                 ) : (
                   "—"
                 )}
               </td>
-              <td className="text-right">
+              <td className="text-end">
                 <div className="flex justify-end gap-1">
                   <Button size="xs" variant="outline" onClick={() => setPlanFor(user)}>
-                    Set plan
+                    {t("billingUi.people.setPlanAction")}
                   </Button>
                   <Button size="xs" variant="outline" onClick={() => setCreditsFor(user)}>
-                    <Coins aria-hidden /> Credits
+                    <Coins aria-hidden /> {t("billingUi.people.creditsAction")}
                   </Button>
                 </div>
               </td>
@@ -439,28 +477,47 @@ export function AdminBillingPeople({
         </AdminTable>
       </Section>
 
-      <Section title="Recent payments" hint="Card, SSLCommerz and manual payments, newest first.">
+      <Section title={t("billingUi.people.recentPayments")} hint={t("billingUi.people.recentPaymentsHint")}>
         <AdminTable
-          headers={["Date", "Person", "Item", "Provider", { label: "Amount", align: "right" }, "Status", "Reference"]}
-          empty={payments.length ? undefined : <EmptyNote>Payments appear here once people upgrade or buy credits.</EmptyNote>}
+          headers={[
+            t("billingUi.view.colDate"),
+            t("billingUi.people.colPerson"),
+            t("billingUi.view.colItem"),
+            t("billingUi.people.colProvider"),
+            { label: t("billingUi.view.colAmount"), align: "right" },
+            t("billingUi.view.colStatus"),
+            t("billingUi.people.colReference"),
+          ]}
+          empty={payments.length ? undefined : <EmptyNote>{t("billingUi.people.paymentsEmpty")}</EmptyNote>}
         >
           {payments.map((payment) => (
             <tr key={payment.id}>
-              <td className="whitespace-nowrap text-xs">{dateText(payment.paidAt ?? payment.createdAt)}</td>
+              <td className="whitespace-nowrap text-xs">{dateText(payment.paidAt ?? payment.createdAt, locale)}</td>
               <td className="text-xs">{payment.userEmail ?? payment.userId}</td>
               <td className="text-xs">
                 {payment.purpose === "credits"
-                  ? `${(payment.credits ?? 0).toLocaleString()} credits`
-                  : `${payment.plan ? PLAN_NAMES[payment.plan] : "Plan"}${payment.interval ? ` · ${payment.interval}` : ""}`}
+                  ? t("billingUi.people.creditsItem", { count: (payment.credits ?? 0).toLocaleString(numbers) })
+                  : payment.interval
+                    ? t("billingUi.view.planPeriod", {
+                        plan: payment.plan ? PLAN_NAMES[payment.plan] : t("billingUi.view.planFallback"),
+                        period: payment.interval === "year" ? t("billingUi.period.yearly") : t("billingUi.period.monthly"),
+                      })
+                    : payment.plan
+                      ? PLAN_NAMES[payment.plan]
+                      : t("billingUi.view.planFallback")}
               </td>
-              <td className="text-xs capitalize">{payment.provider}</td>
-              <td className="text-right tabular-nums">{money(payment.amount, payment.currency)}</td>
+              <td className="text-xs">{providerLabel(payment.provider, t) ?? payment.provider}</td>
+              <td className="text-end tabular-nums">{money(payment.amount, payment.currency)}</td>
               <td>
-                <Badge variant={payment.status === "paid" ? "success" : payment.status === "pending" ? "info" : "secondary"} className="capitalize">
-                  {payment.status}
+                <Badge variant={payment.status === "paid" ? "success" : payment.status === "pending" ? "info" : "secondary"}>
+                  {payment.status === "paid"
+                    ? t("billingUi.paymentStatus.paid")
+                    : payment.status === "pending"
+                      ? t("billingUi.paymentStatus.pending")
+                      : payment.status}
                 </Badge>
               </td>
-              <td className="max-w-40 truncate font-mono text-[11px] text-muted-foreground">
+              <td dir="ltr" className="max-w-40 truncate font-mono text-[11px] text-muted-foreground text-start">
                 {payment.receiptUrl ? (
                   <a href={payment.receiptUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
                     {payment.providerRef}

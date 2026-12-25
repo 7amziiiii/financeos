@@ -29,48 +29,6 @@ import { invalidateApiCache, useApi } from "@/lib/use-api";
 
 export const NONE = "__none__";
 
-export const ASSET_KIND_LABELS: Record<string, string> = {
-  equipment: "Equipment",
-  electronics: "Electronics",
-  vehicle: "Vehicle",
-  property: "Property",
-  land: "Land",
-  jewelry: "Jewellery",
-  business_asset: "Business asset",
-  other: "Other",
-};
-
-export const INVESTMENT_KIND_LABELS: Record<string, string> = {
-  stock: "Stocks",
-  mutual_fund: "Mutual fund",
-  fixed_deposit: "Fixed deposit",
-  savings_certificate: "Savings certificate",
-  bond: "Bond",
-  dps: "DPS",
-  gold: "Gold",
-  crypto: "Crypto",
-  real_estate: "Real estate",
-  business_equity: "Business equity",
-  retirement: "Retirement",
-  other: "Other",
-};
-
-export const LIABILITY_KIND_LABELS: Record<string, string> = {
-  loan: "Loan",
-  mortgage: "Mortgage",
-  credit: "Credit",
-  personal_debt: "Personal debt",
-  business_debt: "Business debt",
-  payable: "Payable (bill)",
-  other: "Other",
-};
-
-export const RECEIVABLE_KIND_LABELS: Record<string, string> = {
-  invoice: "Invoice",
-  loan: "Money lent",
-  other: "Other",
-};
-
 /** Reloads server data and the client cache after a change. */
 export function useRefresh() {
   const router = useRouter();
@@ -374,16 +332,17 @@ export function CategorySelect({
   onChange: (value: string | null) => void;
   enabled?: boolean;
 }) {
+  const { t } = useLocale();
   const categories = useApi<Category[]>(enabled ? "/categories" : null);
   const list = (categories.data ?? []).filter((c) => c.kind === kind && !c.archived);
   const current = list.find((c) => c.id === value);
   return (
     <Select value={value ?? NONE} onValueChange={(v) => typeof v === "string" && onChange(v === NONE ? null : v)}>
       <SelectTrigger id={id}>
-        <SelectValue>{current?.name ?? (value ? "Category" : "No category")}</SelectValue>
+        <SelectValue>{current?.name ?? (value ? t("holdingsUi.shared.category") : t("holdingsUi.shared.noCategory"))}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={NONE}>No category</SelectItem>
+        <SelectItem value={NONE}>{t("holdingsUi.shared.noCategory")}</SelectItem>
         {list.map((c) => (
           <SelectItem key={c.id} value={c.id}>
             <span className={cn(c.parentId && "ps-3 text-muted-foreground")}>{c.name}</span>
@@ -569,7 +528,7 @@ export function LinkedTransactions({ items, empty }: { items: LinkedTx[]; empty:
         href={`/transactions?period=all_time&ids=${items.map((t) => t.id).join(",")}`}
         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
       >
-        {t("wealth.shared.openTransactions")} <ArrowUpRight className="size-3" />
+        {t("wealth.shared.openTransactions")} <ArrowUpRight className="size-3 rtl:rotate-180" />
       </Link>
     </div>
   );
