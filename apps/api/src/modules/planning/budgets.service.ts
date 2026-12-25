@@ -18,6 +18,7 @@ import { assertFound, unprocessable } from "../../common/errors.js";
 import { db, type Executor } from "../../db/index.js";
 import { budgets, categories, inboxItems, projects, transactions } from "../../db/schema/index.js";
 import { pick } from "../../i18n/locale.js";
+import { dayAr } from "../../i18n/renewal.js";
 import { CategoriesService } from "../ledger/catalog.service.js";
 import { assertInWorkspace } from "../ledger/references.js";
 import { AuditService } from "../system/audit.service.js";
@@ -340,7 +341,7 @@ export class BudgetsService {
               ? `تجاوزت ميزانية ${budget.name} حدّها`
               : `استنفدت ميزانية ${budget.name} بالكامل`
             : `استخدمت ${budget.name} ${metrics.utilization}% من ميزانيتها`;
-        const bodyAr = `أنفقت ${money(metrics.actual)} من أصل ${money(budget.amount)} بين ${range.from} و${range.to === OPEN_END ? "الآن" : range.to} (${metrics.utilization}%).`;
+        const bodyAr = `أنفقت ${money(metrics.actual)} من أصل ${money(budget.amount)} بين ${dayAr(range.from)} و${range.to === OPEN_END ? "الآن" : dayAr(range.to)} (${metrics.utilization}%).`;
         await db.transaction(async (tx) => {
           await this.inbox.upsert(
             {

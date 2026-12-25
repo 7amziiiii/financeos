@@ -15,8 +15,10 @@ import type { z } from "zod";
 import type { AppRequest, SessionUser } from "../../common/context.js";
 import { AdminGuard, CurrentUser } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
+import { localeFromCookieHeader } from "../../i18n/locale.js";
 import { RateLimit } from "../system/rate-limit.js";
 import { BillingAdminService } from "./billing-admin.service.js";
+import { localizeBillingTest, localizeBillingView } from "./billing-copy.ar.js";
 
 /** /api/admin/billing — plans, prices, providers and the people paying. Platform administrators only. */
 @Controller("admin/billing")
@@ -29,20 +31,20 @@ export class BillingAdminController {
   }
 
   @Get()
-  view() {
-    return this.admin.view();
+  async view(@Req() request: AppRequest) {
+    return localizeBillingView(await this.admin.view(), localeFromCookieHeader(request.headers.cookie));
   }
 
   @Put()
-  update(@Body(zod(billingConfigInput)) body: BillingConfigInput, @CurrentUser() user: SessionUser, @Req() request: AppRequest) {
-    return this.admin.update(body, this.actor(user, request));
+  async update(@Body(zod(billingConfigInput)) body: BillingConfigInput, @CurrentUser() user: SessionUser, @Req() request: AppRequest) {
+    return localizeBillingView(await this.admin.update(body, this.actor(user, request)), localeFromCookieHeader(request.headers.cookie));
   }
 
   @Post("test")
   @HttpCode(200)
   @RateLimit("billing-config-test", 12, 60)
-  test(@Body(zod(billingTestInput)) body: BillingTestInput) {
-    return this.admin.test(body);
+  async test(@Body(zod(billingTestInput)) body: BillingTestInput, @Req() request: AppRequest) {
+    return localizeBillingTest(await this.admin.test(body), localeFromCookieHeader(request.headers.cookie));
   }
 
   @Get("summary")

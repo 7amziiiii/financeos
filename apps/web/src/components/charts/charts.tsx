@@ -16,6 +16,7 @@ import {
   YAxis,
 } from "recharts";
 import { cn } from "@/lib/cn";
+import { getDirection } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 
 // Colours come from the design system's validated viz tokens (see globals.css);
@@ -29,6 +30,8 @@ export const SERIES = {
 export type Series = { key: string; label: string; color: string; dashed?: boolean };
 export type Datum = { label: string } & Record<string, number | string | null>;
 
+// SVG text anchors follow the text direction, so right-to-left would draw the axis labels over
+// the plot. The plot is left to right in both languages (dir="ltr" below); the tooltip is not.
 const AXIS_TICK = { fontSize: 11, fill: "var(--color-muted-foreground)" };
 
 function ChartTooltip({
@@ -39,9 +42,10 @@ function ChartTooltip({
   format,
   labelFormat,
 }: Partial<TooltipContentProps<number, string>> & { series: Series[]; format: (value: number) => string; labelFormat?: (label: string) => string }) {
+  const { locale } = useLocale();
   if (!active || !payload?.length) return null;
   return (
-    <div className="min-w-40 rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
+    <div dir={getDirection(locale)} className="min-w-40 rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
       <p className="mb-1 font-medium text-foreground">{labelFormat ? labelFormat(String(label)) : String(label)}</p>
       {series.map((s) => {
         const entry = payload.find((p) => p.dataKey === s.key);
@@ -89,10 +93,10 @@ export function DataTable({ data, series, format, labelHeader }: { data: Datum[]
         <div className="mt-2 max-h-64 overflow-auto rounded-lg border border-border">
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-muted/60 text-muted-foreground">
-              <tr className="[&>th]:px-2 [&>th]:py-1.5 [&>th]:text-left [&>th]:font-medium">
+              <tr className="[&>th]:px-2 [&>th]:py-1.5 [&>th]:text-start [&>th]:font-medium">
                 <th>{labelHeader ?? t("shell.charts.period")}</th>
                 {series.map((s) => (
-                  <th key={s.key} className="text-right!">
+                  <th key={s.key} className="text-end!">
                     {s.label}
                   </th>
                 ))}
@@ -103,7 +107,7 @@ export function DataTable({ data, series, format, labelHeader }: { data: Datum[]
                 <tr key={row.label} className="[&>td]:px-2 [&>td]:py-1">
                   <td>{row.label}</td>
                   {series.map((s) => (
-                    <td key={s.key} className="text-right tabular-nums">
+                    <td key={s.key} className="text-end tabular-nums">
                       {row[s.key] === null || row[s.key] === undefined ? "—" : format(Number(row[s.key]))}
                     </td>
                   ))}
@@ -148,7 +152,7 @@ export function TrendChart({
   return (
     <div className={cn("space-y-2", className)}>
       <Legend series={series} />
-      <div style={{ height }} className="w-full">
+      <div dir="ltr" style={{ height }} className="w-full">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <defs>
@@ -211,7 +215,7 @@ export function BarsChart({ data, series, format, axisFormat, labelFormat, tickF
   return (
     <div className={cn("space-y-2", className)}>
       <Legend series={series} />
-      <div style={{ height }} className="w-full">
+      <div dir="ltr" style={{ height }} className="w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} barGap={2} barCategoryGap="24%" margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--color-border)" />
@@ -265,7 +269,7 @@ export function ForecastChart({
           </span>
         )}
       </div>
-      <div style={{ height }} className="w-full">
+      <div dir="ltr" style={{ height }} className="w-full">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={withRange} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--color-border)" />

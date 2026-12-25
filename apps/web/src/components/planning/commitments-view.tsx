@@ -48,6 +48,7 @@ import {
   useCatalog,
   useQueryNav,
 } from "./shared";
+import { countText } from "./wording";
 
 export type CommitmentsTab = "upcoming" | "calendar" | "all" | "annual";
 
@@ -219,7 +220,9 @@ function ScheduleRow({ item, open, pay, skip }: { item: ScheduleItem; today: str
         <span className="block truncate text-xs text-muted-foreground">
           {t(COMMITMENT_KIND_MESSAGE_KEYS[item.kind])}
           {item.accountName ? ` · ${item.accountName}` : ""}
-          {item.autoPay ? ` · ${t("planning.commitmentForm.paidAutomatically")}` : ""}
+          {item.autoPay
+            ? ` · ${t(item.direction === "in" ? "planning.commitmentForm.arrivesAutomatically" : "planning.commitmentForm.paidAutomatically")}`
+            : ""}
           {item.status === "projected" ? ` · ${t("planning.commitmentView.projected")}` : ""}
           {item.status === "overdue"
             ? ` · ${t("planning.commitmentView.due", { date: formatDay(item.date, "short", locale === "en" ? undefined : locale), days: -item.daysUntil })}`
@@ -228,8 +231,7 @@ function ScheduleRow({ item, open, pay, skip }: { item: ScheduleItem; today: str
       </button>
       <div className="shrink-0 text-end">
         <div className={cn("text-sm font-medium tabular-nums", item.direction === "in" && "text-money-in", item.status === "paid" && "text-muted-foreground")}>
-          {item.direction === "in" ? "+" : ""}
-          {money(item.status === "paid" ? (item.paidAmount ?? item.amount) : item.amount, item.currency)}
+          {money(item.status === "paid" ? (item.paidAmount ?? item.amount) : item.amount, item.currency, { signed: item.direction === "in" })}
         </div>
         {item.currency !== item.baseCurrency && (
           <div className="text-[11px] text-muted-foreground tabular-nums">
@@ -246,7 +248,7 @@ function ScheduleRow({ item, open, pay, skip }: { item: ScheduleItem; today: str
       )}
       {canWrite && due && item.occurrenceId && (
         <Button size="xs" variant="outline" className="sm:hidden" onClick={() => pay(item)}>
-          {t("planning.commitmentDetail.paid")}
+          {t("subscriptionsUi.payments.paid")}
         </Button>
       )}
     </li>
@@ -272,9 +274,9 @@ function UpcomingTab({ data, filters, today, ...handlers }: { data: Upcoming; fi
           label={t("planning.commitmentView.window")}
           value={String(data.days) as "7" | "30" | "90"}
           options={[
-            { value: "7", label: `7 ${t("planning.budget.days")}` },
-            { value: "30", label: `30 ${t("planning.budget.days")}` },
-            { value: "90", label: `90 ${t("planning.budget.days")}` },
+            { value: "7", label: countText("days", 7, t, locale) },
+            { value: "30", label: countText("days", 30, t, locale) },
+            { value: "90", label: countText("days", 90, t, locale) },
           ]}
           onChange={(days) => update({ days: days === "30" ? null : days })}
         />
@@ -303,7 +305,7 @@ function UpcomingTab({ data, filters, today, ...handlers }: { data: Upcoming; fi
         />
       </div>
 
-      <TotalsStrip totals={data.totals} label={t("planning.commitmentView.withinDays", { days: data.days })} />
+      <TotalsStrip totals={data.totals} label={t("planning.commitmentView.withinDays", { days: countText("days", data.days, t, locale) })} />
 
       {overdue.length > 0 && (
         <section className="overflow-hidden rounded-xl border border-red-500/30 bg-card">
@@ -325,7 +327,7 @@ function UpcomingTab({ data, filters, today, ...handlers }: { data: Upcoming; fi
           title={
             filters.kind || filters.direction
               ? t("planning.commitmentView.nothingWithFilters")
-              : t("planning.commitmentView.nothingNextDays", { days: data.days })
+              : t("planning.commitmentView.nothingNextDays", { days: countText("days", data.days, t, locale) })
           }
           description={t("planning.commitmentView.upcomingDescription")}
           action={
@@ -379,9 +381,9 @@ function CalendarTab({
 }: { data: CalendarData; month: string; filters: Record<string, string> } & Handlers & { today: string }) {
   const { update } = useQueryNav();
   const { money, locale, isBusiness, dateLocale } = useApp();
-  const { t } = useLocale();
+  const { t, locale: uiLocale } = useLocale();
   const weekdays = Array.from({ length: 7 }, (_, i) =>
-    new Intl.DateTimeFormat(locale === "ar-PS" ? "ar-PS" : "en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, i + 1))),
+    new Intl.DateTimeFormat(uiLocale === "ar-PS" ? "ar-PS" : "en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, i + 1))),
   );
   const { categories, projects } = useCatalog({ projects: isBusiness });
   const [selected, setSelected] = useState<string | null>(null);
@@ -495,7 +497,7 @@ function CalendarTab({
         )}
       </div>
 
-      <TotalsStrip totals={monthTotals} label={formatMonth(month, dateLocale, true)} />
+      <TotalsStrip totals={monthTotals} label={t("planning.commitmentView.inMonth", { month: formatMonth(month, dateLocale, true) })} />
 
       <div className="hidden overflow-hidden rounded-xl border border-border bg-card md:block">
         <div className="grid grid-cols-7 border-b border-border bg-muted/30 text-center text-xs text-muted-foreground">
@@ -573,7 +575,7 @@ function CalendarTab({
             {(selectedDay ? [selectedDay] : data.days.filter((d) => d.date.startsWith(month))).map((day) => (
               <section key={day.date} className="overflow-hidden rounded-xl border border-border bg-card">
                 <div className="flex items-center justify-between border-b border-border bg-muted/30 px-3 py-1.5 text-xs font-medium">
-                  {dayLabel(day.date, today, t, locale)} · {formatDay(day.date, "medium", dateLocale)}
+                  {dayLabel(day.date, today, t, uiLocale)} · {formatDay(day.date, "medium", dateLocale)}
                   {selectedDay && (
                     <button type="button" onClick={() => setSelected(null)} className="text-muted-foreground hover:text-foreground">
                       {t("planning.commitmentDetail.close")}

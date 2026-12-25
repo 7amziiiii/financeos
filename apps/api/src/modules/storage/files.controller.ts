@@ -9,8 +9,15 @@ import { ALLOWED_TYPES, type FileKind, MAX_UPLOAD_BYTES, StorageService } from "
 
 const KINDS: FileKind[] = ["screenshot", "receipt", "statement", "import", "attachment", "report", "other"];
 
-/** Shared multipart settings: in memory, size-capped, one file. */
-export const uploadInterceptor = () => FileInterceptor("file", { storage: memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
+/** Shared multipart settings: in memory, size-capped, one file. Browsers send file names as UTF-8. */
+const uploadOptions = { storage: memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 }, defParamCharset: "utf8" };
+export const uploadInterceptor = () => FileInterceptor("file", uploadOptions);
+
+/** `filename*` carries names that are not plain ASCII; the first form is for clients that ignore it. */
+export const contentDisposition = (kind: "inline" | "attachment", filename: string) => {
+  const encoded = encodeURIComponent(filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `${kind}; filename="${filename.replace(/[^\w.\- ]+/g, "_")}"; filename*=UTF-8''${encoded}`;
+};
 
 @Controller("files")
 @WorkspaceScoped()
@@ -44,7 +51,7 @@ export class FilesController {
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("Cache-Control", "private, max-age=3600");
     response.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
-    response.setHeader("Content-Disposition", `${inline ? "inline" : "attachment"}; filename="${encodeURIComponent(file.filename)}"`);
+    response.setHeader("Content-Disposition", contentDisposition(inline ? "inline" : "attachment", file.filename));
     response.end(body);
   }
 

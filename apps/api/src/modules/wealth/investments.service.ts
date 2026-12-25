@@ -1,5 +1,6 @@
 import {
   type Day,
+  formatMoney,
   type InvestmentFlow,
   type InvestmentMetrics,
   investmentFlowInput,
@@ -374,7 +375,10 @@ export class InvestmentsService {
         const [loaded] = await this.withFlows(ctx, [investment], tx);
         const invested = investmentMetrics({ openingCostBasis: investment.openingCostBasis, flows: loaded?.flows ?? [], currentValue: null }).costBasis;
         if (costBasis > invested) {
-          throw unprocessable(`The cost basis released (${costBasis}) is more than what is still invested (${invested})`, "cost_basis_exceeded");
+          throw unprocessable(
+            `The cost basis released (${formatMoney(costBasis, investment.currency)}) is more than what is still invested (${formatMoney(invested, investment.currency)})`,
+            "cost_basis_exceeded",
+          );
         }
       }
       const { transaction } = await this.transactions.create(

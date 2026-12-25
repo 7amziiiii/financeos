@@ -13,11 +13,13 @@ import { badRequest } from "../../../common/errors.js";
 import { Ctx, WorkspaceScoped } from "../../../common/guards.js";
 import { zod } from "../../../common/zod.js";
 import { uploadInterceptor } from "../../storage/files.controller.js";
+import { LocalizeIntegrationMessages } from "../messages.ar.js";
 import { ImportsService } from "./imports.service.js";
 
 const uuidParam = new ParseUUIDPipe({ version: "7" });
 
 @Controller("imports")
+@UseInterceptors(LocalizeIntegrationMessages)
 @WorkspaceScoped()
 export class ImportsController {
   constructor(@Inject(ImportsService) private readonly imports: ImportsService) {}

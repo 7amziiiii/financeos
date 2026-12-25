@@ -3,6 +3,16 @@ import { type Day, isDay, parseDay, parseMoneyInput, today, toMinor } from "@fin
 const FORBIDDEN_SEGMENTS = new Set(["__proto__", "prototype", "constructor"]);
 const MAX_DEPTH = 20;
 
+/** Bengali and Arabic digits (and the Arabic decimal and thousands marks) as the Latin ones the parsers read. */
+export function latinDigits(text: string): string {
+  return text
+    .replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replaceAll("٫", ".")
+    .replaceAll("٬", ",");
+}
+
 /**
  * Reads `data.items.0.id` from parsed JSON. Only own properties are followed
  * (never the prototype chain), array segments must be indices, and
@@ -61,7 +71,7 @@ export function parseSignedAmount(input: unknown, currency: string, unit: "major
   if (/(dr|debit)\.?\s*$/i.test(text)) negative = true;
   text = text.replace(/(dr|cr|debit|credit)\.?\s*$/i, "");
   if (/^[^\d]*-/.test(text) || /-\s*$/.test(text)) negative = true;
-  text = text.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
+  text = latinDigits(text);
   // Drop currency words and symbols, keep digits and separators.
   text = text.replace(/[^\d.,]/g, "");
   if (!text || !/\d/.test(text)) return null;

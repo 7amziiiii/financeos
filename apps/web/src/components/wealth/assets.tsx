@@ -211,7 +211,9 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
                         ? asset.valuedAt
                           ? t("wealth.assets.valuedOn", { date: formatDay(asset.valuedAt, "short", dateLocale) })
                           : t("wealth.assets.notValued")
-                        : t("wealth.assets.soldOn", { date: asset.soldOn ? formatDay(asset.soldOn, "short", dateLocale) : "" })}
+                        : t(asset.status === "sold" ? "wealth.assets.soldOn" : "wealth.assets.disposedOn", {
+                            date: asset.soldOn ? formatDay(asset.soldOn, "short", dateLocale) : "",
+                          })}
                     </span>
                   </td>
                   <td className="hidden text-end sm:table-cell">
@@ -296,7 +298,7 @@ export function AssetFormDialog({ open, onOpenChange, asset }: { open: boolean; 
     setName(asset?.name ?? "");
     setKind(asset?.kind ?? "electronics");
     setCurrency(asset?.currency ?? workspace.baseCurrency);
-    setPurchasePrice(asset?.purchasePrice ? minorToInput(asset.purchasePrice, asset.currency) : "");
+    setPurchasePrice(asset && asset.purchasePrice !== null ? minorToInput(asset.purchasePrice, asset.currency) : "");
     setPurchaseDate(asset?.purchaseDate ?? "");
     setCurrentValue(asset ? minorToInput(asset.currentValue, asset.currency) : "");
     setOwner(asset?.owner ?? "");
@@ -675,7 +677,9 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
                   ? t("wealth.assets.lastValued", { date: formatDay(asset.valuedAt, undefined, dateLocale) }) +
                     (asset.valuationAgeDays && asset.valuationAgeDays > 180 ? t("wealth.assets.valuationDue") : "")
                   : t("wealth.assets.notValuedYet")
-                : t("wealth.assets.soldOn", { date: asset.soldOn ? formatDay(asset.soldOn, undefined, dateLocale) : "" })}
+                : t(asset.status === "sold" ? "wealth.assets.soldOn" : "wealth.assets.disposedOn", {
+                    date: asset.soldOn ? formatDay(asset.soldOn, undefined, dateLocale) : "",
+                  })}
             </p>
           </div>
           {canWrite && (

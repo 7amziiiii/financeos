@@ -229,7 +229,7 @@ export class PaymentsService {
       const amount = formatMoney(payment.amount, payment.currency);
       const whatAr =
         payment.purpose === "credits"
-          ? `${(payment.credits ?? 0).toLocaleString("en-US")} رصيداً للذكاء الاصطناعي`
+          ? `${(payment.credits ?? 0).toLocaleString("en-US")} وحدة ذكاء اصطناعي`
           : `خطة ${config.plans[payment.plan ?? "pro"]?.name ?? payment.plan}${payment.interval ? ` (${payment.interval === "year" ? "سنوية" : "شهرية"})` : ""}`;
       await sendEmail({
         to: user.email,
@@ -243,7 +243,7 @@ export class PaymentsService {
               payment.purpose === "credits"
                 ? `Your ${what} are in your balance and never expire.`
                 : `Your ${what} is active. It covers every workspace you own.`,
-            ar: payment.purpose === "credits" ? `${whatAr} أصبحت في رصيدك ولا تنتهي صلاحيتها.` : `${whatAr} فعّالة الآن، وتشمل كل مساحة عمل تملكها.`,
+            ar: payment.purpose === "credits" ? `أُضيفت ${whatAr} إلى حسابك، ولا تنتهي صلاحيتها.` : `${whatAr} فعّالة الآن، وتشمل كل مساحة عمل تملكها.`,
           }),
         ],
         details: [

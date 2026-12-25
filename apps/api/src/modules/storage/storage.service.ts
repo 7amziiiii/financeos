@@ -142,7 +142,9 @@ export class StorageService implements OnModuleInit {
       .where(and(eq(files.workspaceId, ctx.workspaceId), eq(files.sha256, sha256)))
       .limit(1);
 
-    const safeName = upload.filename.replace(/[^\w.\- ]+/g, "_").slice(-120) || "upload";
+    // People see the name they uploaded, in any script; the storage key stays plain ASCII.
+    const shownName = [...upload.filename.replace(/[^\p{L}\p{M}\p{N}_.\- ]+/gu, "_")].slice(-120).join("") || "upload";
+    const safeName = shownName.replace(/[^\w.\- ]+/g, "_");
     const target = await this.target();
     const key = withPrefix(target.prefix, `${ctx.workspaceId}/${kind}/${uuidv7()}-${safeName}`);
     const driver = await this.driver(target.backend);
@@ -153,7 +155,7 @@ export class StorageService implements OnModuleInit {
         workspaceId: ctx.workspaceId,
         storageKey: key,
         storageBackend: target.backend,
-        filename: safeName,
+        filename: shownName,
         contentType,
         size: upload.buffer.length,
         sha256,

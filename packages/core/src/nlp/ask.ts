@@ -156,7 +156,8 @@ function horizon(text: string): number | null {
 export function parseQuestion(text: string, today: Day): ParsedQuestion {
   const language = /[ঀ-৿]/.test(text) ? "bn" : "en";
   const intent = INTENTS.find(([, pattern]) => pattern.test(text))?.[0] ?? "unknown";
-  const named = period(text, today);
+  // "This month compared with last month" asks about this month; the other is what it is compared with.
+  const named = period(intent === "compare" ? text.replace(/\b(with|to|than|against|vs\.?) (the )?(last|previous) month\b/i, "") : text, today);
   const fallback: Period = { range: { from: startOfMonth(today), to: today }, en: "this month", bn: "এই মাসে" };
   const chosen = named ?? fallback;
   const categoryHint = CATEGORY_KEYWORDS.find(([pattern]) => pattern.test(text))?.[1] ?? null;

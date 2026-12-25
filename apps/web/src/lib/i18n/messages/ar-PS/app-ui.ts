@@ -6,7 +6,7 @@ export const appUi = {
   blocks: {
     confidence: "نسبة الثقة {percent}٪",
     status: {
-      posted: "منشور",
+      posted: "مرحّل",
       draft: "مسودة",
       pending: "قيد الانتظار",
       void: "ملغى",
@@ -25,7 +25,7 @@ export const appUi = {
       disconnected: "غير متصل",
       syncing: "جارٍ المزامنة",
       trial: "تجريبي",
-      renewalDue: "موعد التجديد",
+      renewalDue: "التجديد مستحق",
       expired: "منتهي",
       paused: "متوقف مؤقتاً",
       scheduled: "مجدول",

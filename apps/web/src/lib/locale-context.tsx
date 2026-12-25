@@ -1,5 +1,6 @@
 "use client";
 
+import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 import { getDirection, getLocale, LOCALE_COOKIE, type Locale, type MessageKey, translate } from "./i18n";
 
@@ -19,7 +20,12 @@ export function LocaleProvider({ initialLocale, children }: { initialLocale: Loc
     () => ({ locale, setLocale, t: (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars) }),
     [locale, setLocale],
   );
-  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
+  return (
+    <LocaleContext.Provider value={value}>
+      {/* Menus, tabs and pickers take their arrow keys and submenu side from this, not from <html dir>. */}
+      <DirectionProvider direction={getDirection(locale)}>{children}</DirectionProvider>
+    </LocaleContext.Provider>
+  );
 }
 
 export function useLocale(): LocaleContextValue {

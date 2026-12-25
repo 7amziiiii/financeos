@@ -5,11 +5,11 @@ import { assertFound } from "../../common/errors.js";
 import { db } from "../../db/index.js";
 import { supportRequests, users } from "../../db/schema/index.js";
 import { env } from "../../env.js";
-import { localeForUser, pick } from "../../i18n/locale.js";
-import { appLink, EmailService } from "../system/email.service.js";
+import { type Locale, localeForUser, pick } from "../../i18n/locale.js";
+import { appLink, EmailService, isolateIn } from "../system/email.service.js";
 import { PlatformAuditService } from "../system/platform-audit.service.js";
 
-type Requester = { userId: string | null; workspaceId: string | null; ip: string | null };
+type Requester = { userId: string | null; workspaceId: string | null; ip: string | null; locale?: Locale };
 
 /**
  * Messages to the people running the service, from the public contact page
@@ -69,8 +69,8 @@ export class SupportService {
     } else {
       this.logger.warn(`Support request ${request.id} saved, but no SUPPORT_EMAIL or admin address to notify`);
     }
-    // The sender's own language when they are signed in; the operator inbox above stays in English.
-    const locale = await localeForUser(requester.userId);
+    // The sender's own language when they are signed in, else the page's; the operator inbox above stays in English.
+    const locale = requester.userId ? await localeForUser(requester.userId) : (requester.locale ?? "en");
     void this.email.send({
       to: request.email,
       locale,
@@ -82,7 +82,7 @@ export class SupportService {
       paragraphs: [
         pick(locale, {
           en: `We'll reply to ${request.email}, usually within one working day.`,
-          ar: `سنرد على ${request.email}، عادةً خلال يوم عمل واحد.`,
+          ar: `سنرد على ${isolateIn("ar-PS", request.email)}، عادةً خلال يوم عمل واحد.`,
         }),
         pick(locale, {
           en: "If you have more to add, just reply to this email.",

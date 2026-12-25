@@ -195,9 +195,9 @@ function NotificationRow({ item, onOpen }: { item: Notification; onOpen: (item: 
       <button
         type="button"
         onClick={() => onOpen(item)}
-        className={cn("group relative flex w-full gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors hover:bg-accent/60", unread && "bg-accent/30")}
+        className={cn("group relative flex w-full gap-3 rounded-lg px-2.5 py-2.5 text-start transition-colors hover:bg-accent/60", unread && "bg-accent/30")}
       >
-        {unread && <span className={cn("absolute inset-y-2.5 left-0 w-0.5 rounded-full", SEVERITY_BAR[item.severity])} />}
+        {unread && <span className={cn("absolute inset-y-2.5 start-0 w-0.5 rounded-full", SEVERITY_BAR[item.severity])} />}
         <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", TONE[SEVERITY_TONE[item.severity]], !unread && "opacity-60")}>
           <Icon className="size-4" />
         </span>
@@ -211,7 +211,7 @@ function NotificationRow({ item, onOpen }: { item: Notification; onOpen: (item: 
           {item.body && <span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{item.body}</span>}
         </span>
         {item.link && (
-          <ChevronRight className="mt-2 size-3.5 shrink-0 text-muted-foreground/0 transition-all group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
+          <ChevronRight className="mt-2 size-3.5 shrink-0 text-muted-foreground/0 transition-all group-hover:translate-x-0.5 group-hover:text-muted-foreground rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
         )}
       </button>
     </li>
@@ -283,7 +283,7 @@ function Notifications({ compact }: { compact?: boolean }) {
       >
         <Bell className={compact ? "size-5" : "h-4 w-4"} />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1 flex">
+          <span className="absolute -top-1 -end-1 flex">
             {urgent && <span className="absolute inset-0 animate-ping rounded-full bg-destructive/60 motion-reduce:hidden" />}
             <span className="relative flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white tabular-nums ring-2 ring-background">
               {unread > 99 ? "99+" : unread}
@@ -299,7 +299,7 @@ function Notifications({ compact }: { compact?: boolean }) {
               {unread} {t("shell.actions.new")}
             </span>
           )}
-          <div className="ml-auto flex items-center gap-0.5">
+          <div className="ms-auto flex items-center gap-0.5">
             {unread > 0 && (
               <Tooltip>
                 <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("shell.actions.markAllRead")} onClick={() => void markAll()} />}>
@@ -337,7 +337,7 @@ function Notifications({ compact }: { compact?: boolean }) {
               )}
             >
               {t(value === "all" ? "shell.actions.all" : "shell.actions.unread")}
-              {value === "unread" && unread > 0 && <span className="ml-1 text-muted-foreground tabular-nums">{unread}</span>}
+              {value === "unread" && unread > 0 && <span className="ms-1 text-muted-foreground tabular-nums">{unread}</span>}
             </button>
           ))}
         </div>

@@ -11,6 +11,7 @@ export const billingUi = {
     pending: "معلقة",
     failed: "فاشلة",
     refunded: "مستردة",
+    canceled: "ملغاة",
   },
   provider: {
     stripe: "بطاقة (Stripe)",
@@ -46,7 +47,7 @@ export const billingUi = {
     meterBought: "الوحدات المشتراة",
     unlimited: "غير محدود",
     unlimitedPeople: "أشخاص غير محدودين في كل منها",
-    peopleEach: "حتى {count} أشخاص في كل منها، بما فيهم المدعوون",
+    peopleEach: "الحد الأقصى للأشخاص في كل منها: {count}، بمن فيهم المدعوون",
     renews: "يتجدد {date}",
     boughtHint: "تُستخدم بعد نفاد الوحدات الشهرية. ولا تنتهي صلاحيتها أبدًا.",
     planTitle: "خطتك",
@@ -109,7 +110,7 @@ export const billingUi = {
     planPeriod: "{plan} · {period}",
   },
   people: {
-    summaryPaying: "المشتركون المدفوعون",
+    summaryPaying: "المشتركون بخطط مدفوعة",
     paidSplit: "{pro} خطة Pro · {business} خطة Business",
     summaryTrials: "الفترات التجريبية",
     onFree: "على الخطة المجانية: {count}",
@@ -185,6 +186,7 @@ export const billingUi = {
     offDefault: "متوقفة افتراضيًا: لا تُفوتر النسخة المستضافة ذاتيًا، والجميع بلا حدود.",
     billingOn: "الفوترة مفعّلة",
     billingOff: "الفوترة متوقفة",
+    chargingTitle: "تحصيل الرسوم",
     chargeTitle: "فرض رسوم على هذه النسخة",
     chargeHint:
       "مفعّل: كل مستخدم على خطة (تشمل الخطة كل مساحة عمل يملكها) ويُدفع ثمن الذكاء الاصطناعي بالوحدات. متوقف: كل شيء بلا حدود، كما في النسخة المستضافة ذاتيًا.",
@@ -280,6 +282,6 @@ export const billingUi = {
     settingsDescription: "خطتك وما تشمله، ووحدات الذكاء الاصطناعي والمدفوعات.",
     adminTitle: "الفوترة",
     adminDescription:
-      "الخطط والأسعار ووحدات الذكاء الاصطناعي للخدمة المستضافة، ومزوّدي الدفع، والأشخاص الذين يدفعون. متوقفة افتراضيًا: النسخة المستضافة ذاتيًا لا تُفوتر.",
+      "الخطط والأسعار ووحدات الذكاء الاصطناعي للخدمة المستضافة، ومزوّدو الدفع، والأشخاص الذين يدفعون. متوقفة افتراضيًا: النسخة المستضافة ذاتيًا لا تُفوتر.",
   },
 } as const;

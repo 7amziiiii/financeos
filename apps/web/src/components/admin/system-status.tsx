@@ -2,7 +2,6 @@
 
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import Link from "next/link";
-import { relativeTime } from "@/components/accounts/relative-time";
 import { useApp } from "@/components/app/app-context";
 import { Section } from "@/components/app/blocks";
 import { cn } from "@/lib/cn";
@@ -43,7 +42,7 @@ export function SystemStatus({ data }: { data: AdminSystem }) {
   const heartbeat = data.worker.heartbeat;
   const pending = data.migrations?.pending ?? [];
   const number = (value: number) => formatNumber(value, locale);
-  const age = (value: string) => (locale === "en" ? timeAgo(value, dateLocale) : relativeTime(value, locale));
+  const age = (value: string) => timeAgo(value, locale === "en" ? dateLocale : locale);
   const timestamp = (value: number) =>
     locale === "en"
       ? formatDateTime(new Date(value).toISOString(), dateLocale)

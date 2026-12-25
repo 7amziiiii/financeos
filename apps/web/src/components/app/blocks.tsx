@@ -150,7 +150,7 @@ export function Section({
           {href && (
             <Link href={href} className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground">
               {linkLabel ?? t("shell.overview.viewAll")}
-              <ChevronRight className="size-3.5" />
+              <ChevronRight className="size-3.5 rtl:rotate-180" />
             </Link>
           )}
         </div>
@@ -462,7 +462,7 @@ export function Facts({ items }: { items: Array<{ label: string; value: ReactNod
         return (
           <div key={fact.label} className="flex min-w-0 items-baseline justify-between gap-3 border-b border-border/60 pb-2">
             <dt className="shrink-0 text-muted-foreground text-xs">{fact.label}</dt>
-            <dd className="min-w-0 truncate text-right">{fact.value}</dd>
+            <dd className="min-w-0 truncate text-end">{fact.value}</dd>
           </div>
         );
       })}

@@ -11,7 +11,7 @@ import { env } from "../../env.js";
 import { localeForUser, pick } from "../../i18n/locale.js";
 import { BillingService } from "../billing/billing.service.js";
 import { AuditService } from "../system/audit.service.js";
-import { appLink, EmailService } from "../system/email.service.js";
+import { appLink, EmailService, isolateIn } from "../system/email.service.js";
 import { PlatformAuditService } from "../system/platform-audit.service.js";
 import { WorkspaceDeletionService } from "../workspaces/workspace-deletion.service.js";
 
@@ -27,6 +27,22 @@ export type DeletionCheck = {
   /** Someone else's workspaces: the account simply leaves them. */
   leaves: Array<{ id: string; name: string; kind: string; role: string }>;
 };
+
+/** The Arabic for the workspaces deleted with an account, in the singular, dual or plural the count asks for. */
+export function ownedWorkspacesAr(count: number): string {
+  if (count === 1) return "مع مساحة العمل التي كنت تملكها وكل ما فيها من سجلات وملفات";
+  if (count === 2) return "مع مساحتَي العمل اللتين كنت تملكهما وكل ما فيهما من سجلات وملفات";
+  return `مع ${count} ${workspaceNounAr(count)} كنت تملكها وكل ما فيها من سجلات وملفات`;
+}
+
+/** The Arabic sentence about the workspaces an account simply left. */
+export function leftWorkspacesAr(count: number): string {
+  if (count === 1) return "أُزلت أيضاً من مساحة عمل يملكها شخص آخر؛ دفاترها لم تتغيّر.";
+  if (count === 2) return "أُزلت أيضاً من مساحتَي عمل يملكهما آخرون؛ دفاترهما لم تتغيّر.";
+  return `أُزلت أيضاً من ${count} ${workspaceNounAr(count)} يملكها آخرون؛ دفاترها لم تتغيّر.`;
+}
+
+const workspaceNounAr = (count: number) => (count % 100 >= 3 && count % 100 <= 10 ? "مساحات عمل" : "مساحة عمل");
 
 function validTimezone(timezone: string) {
   try {
@@ -163,19 +179,19 @@ export class AccountService {
       paragraphs: [
         pick(locale, {
           en: `Your FinanceOS account (${check.email}) has been deleted${deletedByOther ? " by the people who run this service" : ""}${workspacesOwned ? `, together with ${workspacesOwned === 1 ? "the workspace" : `the ${workspacesOwned} workspaces`} you owned and every record and file in ${workspacesOwned === 1 ? "it" : "them"}` : ""}. This cannot be undone.`,
-          ar: `تم حذف حسابك في FinanceOS (${check.email})${deletedByOther ? " من قِبل القائمين على هذه الخدمة" : ""}${workspacesOwned ? `، مع ${workspacesOwned === 1 ? "مساحة العمل" : `${workspacesOwned} مساحات عمل`} كنت تملكها وكل ما فيها من سجلات وملفات` : ""}. لا يمكن التراجع عن هذا.`,
+          ar: `تم حذف حسابك في FinanceOS (${isolateIn(locale, check.email)})${deletedByOther ? " من قِبل القائمين على هذه الخدمة" : ""}${workspacesOwned ? `، ${ownedWorkspacesAr(workspacesOwned)}` : ""}. لا يمكن التراجع عن هذا.`,
         }),
         ...(workspacesLeft
           ? [
               pick(locale, {
                 en: `You were also removed from ${workspacesLeft === 1 ? "1 workspace" : `${workspacesLeft} workspaces`} that other people own; their books are unchanged.`,
-                ar: `أُزلت أيضاً من ${workspacesLeft === 1 ? "مساحة عمل" : `${workspacesLeft} مساحات عمل`} يملكها آخرون؛ دفاترها لم تتغيّر.`,
+                ar: leftWorkspacesAr(workspacesLeft),
               }),
             ]
           : []),
         pick(locale, {
           en: "Thank you for using FinanceOS. You are welcome back any time.",
-          ar: "شكراً لاستخدامك FinanceOS. أنت مرحّب بعودتك في أي وقت.",
+          ar: "شكراً لاستخدامك FinanceOS. نرحّب بعودتك في أي وقت.",
         }),
       ],
       action: { label: pick(locale, { en: "Visit FinanceOS", ar: "زيارة FinanceOS" }), url: appLink("/") },

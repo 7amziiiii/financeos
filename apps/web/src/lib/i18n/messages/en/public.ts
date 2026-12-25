@@ -187,6 +187,7 @@ const publicMessages = {
     lastUpdated: "Last updated {date}",
     privacyTitle: "Privacy Policy",
     termsTitle: "Terms of Service",
+    contactPage: "contact page",
     updatedDate: "26 September 2026",
     privacyIntro:
       "Your financial records are about as personal as data gets. This policy explains what FinanceOS collects, why, who helps us process it, and the control you have over it.",
@@ -324,6 +325,7 @@ const publicMessages = {
     sent: "Message sent",
     reply: "We'll reply to {email}, usually within one working day. Your reference is {reference}.",
     more: "Tell us a little more (at least 10 characters).",
+    checkFields: "Check your email address and the subject, then try again.",
     sendError: "We couldn't send your message. Please try again shortly.",
   },
   auth: {
@@ -373,6 +375,7 @@ const publicMessages = {
     googleContinue: "Continue with Google",
     or: "or",
     googleError: "Google sign-in did not work ({error}). Try again or use your email.",
+    googleCancelled: "Google sign-in was cancelled. Try again or use your email.",
     checkInbox: "Check your inbox",
     verifyFirst: "Verify your email first",
     verificationSent: "We sent a verification link to",
@@ -463,6 +466,9 @@ const publicMessages = {
     skip: "Skip for now",
     start: "Start using FinanceOS",
     keptBusiness: "We kept your business workspace. {reason}",
+    keptRecords: "It already has records.",
+    keptPeople: "Other people use it.",
+    guest: "there",
     saveError: "We couldn't save your setup. Please try again.",
   },
 } as const;

@@ -23,6 +23,7 @@ import { MarkPaidDialog, type PayTarget, SkipDialog, type SkipTarget, undoPaymen
 import { AutoRenewBadge, DueDate, Field, PriceChangeBadge, renewalStatement } from "./shared";
 import { SubscriptionFormDialog } from "./subscription-form";
 import { StatusMenu } from "./subscription-status";
+import { arrowFor, reminderList, signedPercent } from "./wording";
 
 export function SubscriptionDetailView({ subscription: s }: { subscription: SubscriptionDetail }) {
   const { money, canWrite, workspace, isBusiness } = useApp();
@@ -98,7 +99,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
   };
 
   const reminders = s.reminderOffsets?.length ? s.reminderOffsets : (workspace.settings.reminderOffsets ?? DEFAULT_REMINDER_OFFSETS);
-  const reminderList = reminders.map((o) => (o === 0 ? d("onTheDay") : d("daysBefore", { count: o }))).join(locale === "ar-PS" ? "، " : ", ");
+  const reminderText = reminderList(reminders, t, locale);
 
   return (
     <div className="space-y-4">
@@ -214,7 +215,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
               },
               {
                 label: d("facts.reminders"),
-                value: s.reminderOffsets?.length ? reminderList : d("defaultReminders", { reminders: reminderList }),
+                value: s.reminderOffsets?.length ? reminderText : d("defaultReminders", { reminders: reminderText }),
               },
               {
                 label: d("facts.invoice"),
@@ -272,7 +273,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
           hint={
             s.priceChanges[0]
               ? d("stats.latest", {
-                  percent: s.priceChanges[0].percent !== null ? `${s.priceChanges[0].percent > 0 ? "+" : ""}${s.priceChanges[0].percent}%` : "",
+                  percent: s.priceChanges[0].percent !== null ? signedPercent(s.priceChanges[0].percent) : "",
                 })
               : d("stats.samePrice")
           }
@@ -323,7 +324,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
                       ) : (
                         money(p.previous, p.currency)
                       )}{" "}
-                      →{" "}
+                      {arrowFor(locale)}{" "}
                       {p.transactionId ? (
                         <Link className="hover:text-foreground hover:underline" href={`/transactions?period=all_time&ids=${p.transactionId}`}>
                           {money(p.current, p.currency)}

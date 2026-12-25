@@ -530,7 +530,7 @@ export function LinkedTransactions({ items, empty }: { items: LinkedTx[]; empty:
         href={`/transactions?period=all_time&ids=${items.map((t) => t.id).join(",")}`}
         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
       >
-        {t("wealth.shared.openTransactions")} <ArrowUpRight className="size-3 rtl:rotate-180" />
+        {t("wealth.shared.openTransactions")} <ArrowUpRight className="size-3 rtl:-scale-x-100" />
       </Link>
     </div>
   );

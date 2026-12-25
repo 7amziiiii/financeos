@@ -136,13 +136,13 @@ export function AiUsageReport({ usage, currentMonth }: { usage: AiUsageReportVie
           <div className="-mx-1 overflow-x-auto">
             <table className="w-full min-w-[34rem] text-xs">
               <thead className="text-muted-foreground">
-                <tr className="[&>th]:px-1 [&>th]:pb-1.5 [&>th]:text-left [&>th]:font-medium">
+                <tr className="[&>th]:px-1 [&>th]:pb-1.5 [&>th]:text-start [&>th]:font-medium">
                   <th>{t("ai.usageReport.when")}</th>
                   <th>{t("ai.usageReport.feature")}</th>
                   <th>{t("ai.usageReport.status")}</th>
-                  <th className="text-right!">{t("ai.usageReport.tokens")}</th>
-                  <th className="text-right!">{t("ai.usageReport.time")}</th>
-                  <th className="text-right!">{t("ai.usageReport.cost")}</th>
+                  <th className="text-end!">{t("ai.usageReport.tokens")}</th>
+                  <th className="text-end!">{t("ai.usageReport.time")}</th>
+                  <th className="text-end!">{t("ai.usageReport.cost")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -162,13 +162,13 @@ export function AiUsageReport({ usage, currentMonth }: { usage: AiUsageReportVie
                       <td>
                         <Badge variant={STATUS_VARIANT[call.status] ?? "secondary"}>{statusLabel ? t(statusLabel) : call.status}</Badge>
                       </td>
-                      <td className="text-right tabular-nums">
+                      <td className="text-end tabular-nums">
                         {tokens(call.inputTokens)} / {tokens(call.outputTokens)}
                       </td>
-                      <td className="text-right tabular-nums">
+                      <td className="text-end tabular-nums">
                         {call.latencyMs === null ? "—" : t("ai.usageReport.secondsS", { seconds: (call.latencyMs / 1000).toFixed(1) })}
                       </td>
-                      <td className="text-right tabular-nums">{usd(call.costUsd)}</td>
+                      <td className="text-end tabular-nums">{usd(call.costUsd)}</td>
                     </tr>
                   );
                 })}

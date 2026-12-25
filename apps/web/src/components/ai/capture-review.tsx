@@ -237,7 +237,7 @@ export function CaptureReview({
           <MethodLine view={view} />
         </div>
         <Button size="sm" variant="ghost" render={<Link href={back} />}>
-          <ArrowLeft className="size-3.5" /> {from === "inbox" ? t("ai.captureReview.aiInbox") : t("ai.captureReview.capture")}
+          <ArrowLeft className="size-3.5 rtl:rotate-180" /> {from === "inbox" ? t("ai.captureReview.aiInbox") : t("ai.captureReview.capture")}
         </Button>
       </div>
 
@@ -270,8 +270,7 @@ export function CaptureReview({
                 ) : undefined
               }
             >
-              {view.capture.error ?? t("ai.captureReview.somethingWentWrong")}
-              {t("ai.captureReview.youCanEnterTheDetailsBelowFrom")}
+              {view.capture.error ?? t("ai.captureReview.somethingWentWrong")} {t("ai.captureReview.youCanEnterTheDetailsBelowFrom")}
             </Callout>
           )}
 
@@ -543,7 +542,9 @@ function Preview({ view, className }: { view: CaptureView; className?: string })
         <p className="mb-2 text-xs font-medium text-muted-foreground">
           {c.kind === "voice" ? t("ai.captureReview.whatYouSaid") : t("ai.captureReview.whatYouWrote")}
         </p>
-        <blockquote className="whitespace-pre-wrap border-s-2 border-violet-500/50 ps-3 text-base leading-relaxed">{c.inputText}</blockquote>
+        <blockquote dir="auto" className="whitespace-pre-wrap border-s-2 border-violet-500/50 ps-3 text-base leading-relaxed">
+          {c.inputText}
+        </blockquote>
       </div>
     );
   }

@@ -17,6 +17,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { BudgetFormDialog } from "./budget-form";
 import { toneForBudget, useQueryNav } from "./shared";
+import { countText } from "./wording";
 
 export function AddBudgetButton() {
   const { t } = useLocale();
@@ -44,8 +45,8 @@ export function AddBudgetButton() {
 
 /** "Spent ৳8,500 of ৳10,000 · ৳1,500 left" and the pace line under it. */
 export function BudgetFigures({ metrics, range, compact }: { metrics: BudgetMetrics; range: { from: string; to: string }; compact?: boolean }) {
-  const { money, locale, dateLocale } = useApp();
-  const { t } = useLocale();
+  const { money, dateLocale } = useApp();
+  const { t, locale } = useLocale();
   const over = metrics.remaining < 0;
   return (
     <div className="space-y-1.5">
@@ -56,14 +57,14 @@ export function BudgetFigures({ metrics, range, compact }: { metrics: BudgetMetr
           <span className="text-muted-foreground"> {t("planning.budget.spentOf", { amount: money(metrics.budget) })}</span>
         </span>
         <span className={cn("shrink-0 text-xs tabular-nums", over ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>
-          {over ? `${money(-metrics.remaining)} ${t("planning.budget.overBy")}` : t("planning.budget.remaining", { amount: money(metrics.remaining) })} ·{" "}
-          {metrics.utilization}%
+          {over ? t("planning.budget.overAmount", { amount: money(-metrics.remaining) }) : t("planning.budget.remaining", { amount: money(metrics.remaining) })}{" "}
+          · {metrics.utilization}%
         </span>
       </div>
       {!compact && (
         <p className="text-xs text-muted-foreground">
           {metrics.projected !== null
-            ? `${t("planning.budget.onPaceFor", { amount: money(metrics.projected), date: formatDay(range.to, "short", dateLocale) })}${metrics.projected > metrics.budget ? ` — ${t("planning.budget.overBudget")}` : ""} · ${metrics.daysLeft} ${t(metrics.daysLeft === 1 ? "planning.budget.day" : "planning.budget.days")} ${t("planning.budget.left")}`
+            ? `${t("planning.budget.onPaceFor", { amount: money(metrics.projected), date: formatDay(range.to, "short", dateLocale) })}${metrics.projected > metrics.budget ? ` — ${t("planning.budget.paceOver")}` : ""} · ${t("planning.budget.daysRemaining", { days: countText("days", metrics.daysLeft, t, locale) })}`
             : range.to === "2999-12-31"
               ? t("planning.budget.since", { date: formatDay(range.from, "medium", dateLocale) })
               : `${formatDay(range.from, "short", dateLocale)} – ${formatDay(range.to, "short", dateLocale)}`}

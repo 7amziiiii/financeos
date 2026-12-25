@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  ArrowRight,
   Camera,
   CheckCheck,
   ChevronRight,
@@ -44,6 +45,13 @@ const TILES: Array<{ show: InboxShow; label: MessageKey; key: keyof InboxData["s
   { show: "integrations", label: "ai.inboxView.integrations", key: "integrationErrors", icon: PlugZap, tone: "danger", hint: "ai.inboxView.needAttention" },
   { show: "warnings", label: "ai.inboxView.warnings", key: "warnings", icon: AlertTriangle, tone: "warn", hint: "ai.inboxView.budgetsRenewals" },
 ];
+
+const MISSING_LABELS: Partial<Record<string, MessageKey>> = {
+  amount: "ai.inboxView.missingAmount",
+  date: "ai.inboxView.missingDate",
+  type: "ai.inboxView.missingType",
+  account: "ai.inboxView.missingAccount",
+};
 
 const STATUSES: Array<{ value: InboxStatus; label: MessageKey }> = [
   { value: "open", label: "ai.inboxView.open" },
@@ -165,7 +173,7 @@ export function InboxView({
           title={
             status === "open"
               ? t("ai.inboxView.nothingHereRightNow")
-              : t("ai.inboxView.noStatusItems", { status: t(STATUSES.find((s) => s.value === status)?.label ?? "ai.inboxView.open") })
+              : t("ai.inboxView.noStatusItems", { status: t(STATUSES.find((s) => s.value === status)?.label ?? "ai.inboxView.open").toLowerCase() })
           }
           description={status === "open" ? t("ai.inboxView.thisFilterIsClearOtherTilesMay") : t("ai.inboxView.itemsYouSnoozeFinishOrDismissAre")}
           action={
@@ -241,8 +249,7 @@ function DraftsSection({ drafts, total }: { drafts: InboxDraftView[]; total: num
       actions={
         canWrite && selected.length > 0 ? (
           <Button size="xs" loading={busy} onClick={() => void post()}>
-            {t("ai.inboxView.post")}
-            {selected.length}
+            {t("ai.inboxView.post", { count: selected.length })}
           </Button>
         ) : undefined
       }
@@ -250,7 +257,7 @@ function DraftsSection({ drafts, total }: { drafts: InboxDraftView[]; total: num
       <div className="-mx-1 overflow-x-auto">
         <table className="w-full min-w-[40rem] text-sm">
           <thead className="text-xs text-muted-foreground">
-            <tr className="[&>th]:px-1 [&>th]:pb-2 [&>th]:text-left [&>th]:font-medium">
+            <tr className="[&>th]:px-1 [&>th]:pb-2 [&>th]:text-start [&>th]:font-medium">
               {canWrite && (
                 <th className="w-6">
                   <Checkbox
@@ -261,7 +268,7 @@ function DraftsSection({ drafts, total }: { drafts: InboxDraftView[]; total: num
                 </th>
               )}
               <th>{t("ai.inboxView.what")}</th>
-              <th className="text-right!">{t("ai.inboxView.amount")}</th>
+              <th className="text-end!">{t("ai.inboxView.amount")}</th>
               <th>{t("ai.inboxView.needs")}</th>
               <th className="w-24">{t("ai.inboxView.confidence")}</th>
               <th className="w-6" />
@@ -296,23 +303,26 @@ function DraftsSection({ drafts, total }: { drafts: InboxDraftView[]; total: num
                       </span>
                     </Link>
                   </td>
-                  <td className={cn("text-right tabular-nums whitespace-nowrap", draft.direction === "in" && draft.type !== "transfer" && "text-money-in")}>
+                  <td className={cn("text-end tabular-nums whitespace-nowrap", draft.direction === "in" && draft.type !== "transfer" && "text-money-in")}>
                     {money(draft.amount, draft.currency)}
                   </td>
                   <td>
                     <span className="flex flex-wrap gap-1">
-                      {draft.missing.map((field) => (
-                        <Badge key={field} variant="error">
-                          {field}
-                        </Badge>
-                      ))}
+                      {draft.missing.map((field) => {
+                        const label = MISSING_LABELS[field];
+                        return (
+                          <Badge key={field} variant="error">
+                            {label ? t(label) : field}
+                          </Badge>
+                        );
+                      })}
                       {!draft.missing.length && <span className="text-xs text-muted-foreground">—</span>}
                     </span>
                   </td>
                   <td>{draft.confidence ? <ConfidenceMeter value={draft.confidence.overall} /> : <span className="text-xs text-muted-foreground">—</span>}</td>
                   <td>
                     <Link href={href} aria-label={t("ai.inboxView.review")}>
-                      <ChevronRight className="size-4 text-muted-foreground" />
+                      <ChevronRight className="size-4 text-muted-foreground rtl:rotate-180" />
                     </Link>
                   </td>
                 </tr>
@@ -420,15 +430,12 @@ function UncategorizedSection({
             {aiAvailable && unplaced > 0 && !asked && (
               <Button size="xs" variant="outline" loading={busy === "ai"} onClick={() => void askAi()}>
                 <Sparkles className="size-3" />
-                {t("ai.inboxView.suggest")}
-                {unplaced}
-                {t("ai.inboxView.withAi")}
+                {t("ai.inboxView.suggest", { count: unplaced })}
               </Button>
             )}
             {ready.length > 0 && (
               <Button size="xs" loading={busy === "all"} onClick={() => void apply(ready)}>
-                {t("ai.inboxView.apply")}
-                {ready.length}
+                {t("ai.inboxView.applyCount", { count: ready.length })}
               </Button>
             )}
           </span>
@@ -452,7 +459,7 @@ function UncategorizedSection({
                     {formatDay(transaction.date, "medium", locale)} · {transaction.accountName ?? "—"}
                   </span>
                 </Link>
-                <span className={cn("w-28 text-right text-sm tabular-nums", transaction.direction === "in" && "text-money-in")}>
+                <span className={cn("w-28 text-end text-sm tabular-nums", transaction.direction === "in" && "text-money-in")}>
                   {money(transaction.amount, transaction.currency)}
                 </span>
                 <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -483,7 +490,9 @@ function UncategorizedSection({
                     <SourceTag source={item.suggestion.source} />
                     <ConfidenceMeter value={item.suggestion.confidence} />
                     {item.suggestion.projectName && isBusiness && projects.length > 0 && (
-                      <span className="text-xs text-muted-foreground">→ {item.suggestion.projectName}</span>
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        <ArrowRight className="size-3 rtl:rotate-180" /> {item.suggestion.projectName}
+                      </span>
                     )}
                   </span>
                 )}

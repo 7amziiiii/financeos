@@ -17,6 +17,7 @@ import { formatDay } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import { useLocale } from "@/lib/locale-context";
 import { PERIODS, type TransactionFilters, TYPE_TABS } from "./filters";
+import { filterValueLabel, periodName, transferLabel } from "./labels";
 
 const ALL = "__all__";
 
@@ -44,7 +45,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "in
 
 export function TransactionsView({ page, filters, range, accounts, categories, projects, lockedTab, emptyTitle, emptyDescription }: TransactionsViewProps) {
   const { money, isBusiness, locale, canWrite, dateLocale } = useApp();
-  const { t } = useLocale();
+  const { t, locale: uiLocale } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -98,21 +99,18 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
               : `${t("money.transactions.filters.project")}: ${projects.find((p) => p.id === filters.projectId)?.name ?? "…"}`,
         }
       : null,
-    filters.status
-      ? { key: "status", label: t("money.transactions.filters.status", { value: t(`money.transactions.statuses.${filters.status}` as never) }) }
-      : null,
-    filters.source
-      ? { key: "source", label: t("money.transactions.filters.source", { value: t(`money.transactions.sources.${filters.source}` as never) }) }
-      : null,
+    filters.status ? { key: "status", label: t("money.transactions.filters.status", { value: filterValueLabel("statuses", filters.status, uiLocale) }) } : null,
+    filters.source ? { key: "source", label: t("money.transactions.filters.source", { value: filterValueLabel("sources", filters.source, uiLocale) }) } : null,
     filters.counterpartyId ? { key: "counterpartyId", label: t("money.transactions.filters.merchant") } : null,
     filters.commitmentId ? { key: "commitmentId", label: t("money.transactions.filters.commitment") } : null,
     filters.ids ? { key: "ids", label: t("money.transactions.filters.selected", { count: filters.ids.split(",").length }) } : null,
   ].filter((chip): chip is { key: string; label: string } => chip !== null);
 
+  const addType = filters.tab === "income" || filters.tab === "transfer" ? filters.tab : "expense";
   const periodLabel =
     filters.period === "custom"
       ? `${range.from ? formatDay(range.from, "medium", dateLocale) : "…"} – ${range.to ? formatDay(range.to, "medium", dateLocale) : "…"}`
-      : t(`money.transactions.periods.${filters.period}` as never);
+      : periodName(filters.period, uiLocale);
 
   return (
     <div className={cn("space-y-4 transition-opacity", pending && "opacity-70")}>
@@ -192,11 +190,7 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
           </Select>
         )}
         {canWrite && (
-          <Button
-            size="sm"
-            className="ms-auto gap-1"
-            onClick={() => openAddTransaction(filters.tab === "income" ? "income" : filters.tab === "transfer" ? "transfer" : "expense")}
-          >
+          <Button size="sm" className="ms-auto gap-1" onClick={() => openAddTransaction(addType)}>
             <Plus className="size-3.5" />
             {t("money.transactions.add")}
           </Button>
@@ -242,14 +236,14 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
           </button>
         ))}
         <div className="relative ms-auto w-full sm:w-56">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute top-1/2 start-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             size="sm"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("money.transactions.search")}
             aria-label={t("money.transactions.searchLabel")}
-            className="pl-7"
+            className="ps-7"
           />
         </div>
       </div>
@@ -262,7 +256,7 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
           action={
             canWrite ? (
               <div className="flex flex-wrap justify-center gap-2">
-                <Button size="sm" onClick={() => openAddTransaction("expense")}>
+                <Button size="sm" onClick={() => openAddTransaction(addType)}>
                   <Plus className="size-3.5" /> {t("money.transactions.add")}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => router.push("/capture?mode=screenshot")}>
@@ -276,12 +270,12 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm md:min-w-[860px]">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
-              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
                 <th className="hidden w-28 md:table-cell">{t("money.transactions.table.date")}</th>
                 <th>{t("money.transactions.table.description")}</th>
                 <th className="hidden w-40 md:table-cell">{t("money.transactions.table.account")}</th>
                 {isBusiness && <th className="hidden w-36 lg:table-cell">{t("money.transactions.table.project")}</th>}
-                <th className="w-36 text-right!">{t("money.transactions.table.amount")}</th>
+                <th className="w-36 text-end!">{t("money.transactions.table.amount")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -304,10 +298,10 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
           </span>
           <div className="flex items-center gap-1">
             <Button variant="outline" size="xs" disabled={page.page <= 1} onClick={() => update({ page: String(page.page - 1) }, false)}>
-              <ChevronLeft className="size-3.5" /> {t("money.transactions.pagination.previous")}
+              <ChevronLeft className="size-3.5 rtl:rotate-180" /> {t("money.transactions.pagination.previous")}
             </Button>
             <Button variant="outline" size="xs" disabled={page.page >= pages} onClick={() => update({ page: String(page.page + 1) }, false)}>
-              {t("money.transactions.pagination.next")} <ChevronRight className="size-3.5" />
+              {t("money.transactions.pagination.next")} <ChevronRight className="size-3.5 rtl:rotate-180" />
             </Button>
           </div>
         </div>
@@ -325,12 +319,12 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
 }
 
 function Row({ tx, isBusiness, onOpen }: { tx: TransactionListItem; isBusiness: boolean; onOpen: () => void }) {
-  const { money, locale, dateLocale } = useApp();
-  const { t } = useLocale();
+  const { money, dateLocale } = useApp();
+  const { t, locale: uiLocale } = useLocale();
   const incoming = tx.type !== "transfer" && tx.direction === "in";
   const title =
     tx.type === "transfer"
-      ? `${tx.accountName ?? "?"} → ${tx.toAccountName ?? "?"}`
+      ? transferLabel(tx.accountName ?? "?", tx.toAccountName ?? "?", uiLocale)
       : (tx.counterpartyName ?? tx.merchant ?? tx.description ?? t(`money.transactions.typeLabels.${tx.type}` as never));
   const secondary = tx.type === "transfer" ? tx.description : tx.counterpartyName || tx.merchant ? tx.description : null;
   const foreign = tx.baseCurrency && tx.currency !== tx.baseCurrency;
@@ -370,7 +364,7 @@ function Row({ tx, isBusiness, onOpen }: { tx: TransactionListItem; isBusiness: 
         {tx.type === "transfer" ? t("money.transactions.table.transfer") : tx.accountName}
       </td>
       {isBusiness && <td className="hidden max-w-0 truncate text-xs text-muted-foreground lg:table-cell">{tx.projectName ?? "—"}</td>}
-      <td className="text-right">
+      <td className="text-end">
         <div className={cn("font-medium tabular-nums", incoming && "text-money-in")}>
           {tx.type === "transfer" ? money(tx.amount, tx.currency) : money(incoming ? tx.amount : -tx.amount, tx.currency, { signed: incoming })}
         </div>

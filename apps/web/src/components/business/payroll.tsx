@@ -790,7 +790,8 @@ function ItemRow({ runId, item, editable }: { runId: string; item: PayrollItem; 
     setDeductions(minorToInput(item.deductions, item.currency));
     setProjectId(item.projectId);
     setAccountId(item.accountId);
-  }, [item]);
+    // By value: saving one row refreshes them all, and must not discard what is typed in another.
+  }, [item.gross, item.deductions, item.currency, item.projectId, item.accountId]);
 
   const grossMinor = toMinor(gross, item.currency);
   const deductionsMinor = deductions.trim() ? toMinor(deductions, item.currency) : 0;

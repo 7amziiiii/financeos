@@ -81,6 +81,7 @@ export function TwoFactorForm() {
         {mode === "totp" ? (
           <Input
             id={`${id}-code`}
+            dir="ltr"
             inputMode="numeric"
             autoComplete="one-time-code"
             pattern="[0-9 ]{6,7}"
@@ -95,6 +96,7 @@ export function TwoFactorForm() {
         ) : (
           <Input
             id={`${id}-code`}
+            dir="ltr"
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}

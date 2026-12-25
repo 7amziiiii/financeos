@@ -37,10 +37,12 @@ export function AppProvider({ me, workspace, children }: { me: Me; workspace: Cu
   }, [me.preferences.locale, router, setLocale]);
   // A visitor who chose a language before signing in has nothing saved yet. Save it, so emails,
   // notifications and other devices follow. English is the default and needs no record.
+  // Only the language they arrived with: one tried out later in Settings is saved by its Save button.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     if (!me.preferences.locale && activeLocale !== "en")
       void clientApi("/me/preferences", { method: "PATCH", body: { locale: activeLocale } }).catch(() => undefined);
-  }, [me.preferences.locale, activeLocale]);
+  }, [me.preferences.locale]);
   const value = useMemo<AppContextValue>(() => {
     const locale = me.preferences.numberLocale ?? "en-IN";
     return {

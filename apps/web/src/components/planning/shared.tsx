@@ -1,6 +1,6 @@
 "use client";
 
-import { type CommitmentKind, DEFAULT_REMINDER_OFFSETS, diffDays, type Frequency, formatDay } from "@financeos/core";
+import { type CommitmentKind, DEFAULT_REMINDER_OFFSETS, type Frequency, formatDay, relativeDays } from "@financeos/core";
 import {
   Banknote,
   BookOpen,
@@ -32,6 +32,9 @@ import { cn } from "@/lib/cn";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { useApi } from "@/lib/use-api";
+import { arrowFor, countText, reminderList, signedPercent } from "./wording";
+
+export { duplicateReason } from "./wording";
 
 export const NONE = "__none__";
 
@@ -184,15 +187,13 @@ export const fromOption = (value: string) => (value === NONE ? null : value);
 
 /** "10 Oct 2027 · in 5 days". */
 export function DueDate({ date, today, className }: { date: string | null | undefined; today: string; className?: string }) {
-  const { t, locale } = useLocale();
+  const { locale } = useLocale();
   if (!date) return <span className={cn("text-muted-foreground", className)}>—</span>;
   const overdue = date < today;
   return (
     <span className={cn("tabular-nums", className)}>
       {formatDay(date, "medium", locale === "en" ? undefined : locale)}
-      <span className={cn("ms-1 text-xs", overdue ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>
-        · {t(overdue ? "planning.shared.daysOverdue" : "planning.shared.daysFromNow", { count: Math.abs(diffDays(today, date)) })}
-      </span>
+      <span className={cn("ms-1 text-xs", overdue ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>· {relativeDays(date, today, locale)}</span>
     </span>
   );
 }
@@ -215,7 +216,10 @@ export function renewalStatement(
       : { text: t("planning.shared.cancelledNoRenewals"), tone: "muted" };
   }
   if (subscription.derivedStatus === "expired")
-    return { text: t("planning.shared.expired", { date: subscription.expiryDate ? ` ${fmt(subscription.expiryDate)}` : "" }), tone: "warn" };
+    return {
+      text: subscription.expiryDate ? t("planning.shared.expiredOn", { date: fmt(subscription.expiryDate) }) : t("planning.shared.expired"),
+      tone: "warn",
+    };
   if (subscription.derivedStatus === "paused") return { text: t("planning.shared.pausedReminders"), tone: "muted" };
   if (!subscription.nextRenewalDate) return { text: t("planning.shared.noRenewal"), tone: "muted" };
   if (subscription.autoRenew) return { text: t("planning.shared.expectedRenewal", { amount, date: fmt(subscription.nextRenewalDate) }), tone: "info" };
@@ -234,12 +238,12 @@ export function AutoRenewBadge({ autoRenew }: { autoRenew: boolean }) {
 
 /** "+22.2%" with the previous and new amounts on hover. */
 export function PriceChangeBadge({ change, money, currency }: { change: PriceChange; money: (minor: number, currency?: string) => string; currency: string }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const up = change.direction === "increase";
-  const text = change.percent === null ? (up ? t("planning.shared.priceUp") : t("planning.shared.priceDown")) : `${up ? "+" : "−"}${Math.abs(change.percent)}%`;
+  const text = change.percent === null ? (up ? t("planning.shared.priceUp") : t("planning.shared.priceDown")) : signedPercent(change.percent);
   return (
     <span
-      title={`${money(change.previous, currency)} → ${money(change.current, currency)}`}
+      title={`${money(change.previous, currency)} ${arrowFor(locale)} ${money(change.current, currency)}`}
       className={cn(
         "inline-flex items-center rounded-sm px-1 text-[11px] font-medium tabular-nums",
         up ? "bg-red-500/10 text-red-600 dark:text-red-400" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
@@ -296,7 +300,7 @@ export function ReminderOffsetsField({
   onChange: (value: number[] | null) => void;
   defaults?: number[];
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const workspaceDefault = defaults?.length ? defaults : DEFAULT_REMINDER_OFFSETS;
   const [custom, setCustom] = useState("");
   const own = value !== null;
@@ -312,14 +316,15 @@ export function ReminderOffsetsField({
     if (!chosen.includes(days)) onChange([...chosen, days].sort((a, b) => b - a));
     setCustom("");
   };
-  const label = (offset: number) => (offset === 0 ? t("planning.shared.onTheDay") : t("planning.shared.daysBefore", { count: offset }));
+  const label = (offset: number) =>
+    offset === 0 ? t("planning.shared.onTheDay") : t("planning.shared.daysBefore", { days: countText("days", offset, t, locale) });
   return (
     <div className="space-y-2 rounded-lg border border-border p-3">
       <label className="flex items-center justify-between gap-3 text-sm">
         <span>
           {t("planning.shared.customReminders")}
           <span className="block text-xs text-muted-foreground">
-            {own ? t("planning.shared.onlyThisItem") : t("planning.shared.workspaceDefault", { days: workspaceDefault.map((o) => label(o)).join(", ") })}
+            {own ? t("planning.shared.onlyThisItem") : t("planning.shared.workspaceDefault", { days: reminderList(workspaceDefault, t, locale) })}
           </span>
         </span>
         <Switch checked={own} onCheckedChange={(checked) => onChange(checked ? [...workspaceDefault] : null)} />

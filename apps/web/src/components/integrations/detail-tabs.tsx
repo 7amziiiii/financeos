@@ -17,6 +17,7 @@ import { formatDateTime, formatDay, timeAgo } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
 import { useApi } from "@/lib/use-api";
 import { RunDetailDialog, RunsTable } from "./runs";
+import { fromTo } from "./shared";
 
 const ALL = "__all__";
 
@@ -39,10 +40,10 @@ export function Pager({ page, pageSize, total, onPage }: { page: number; pageSiz
       </span>
       <div className="flex items-center gap-1">
         <Button variant="outline" size="xs" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          <ChevronLeft className="size-3.5" /> {t("integrations.detailTabs.previous")}
+          <ChevronLeft className="size-3.5 rtl:rotate-180" /> {t("integrations.detailTabs.previous")}
         </Button>
         <Button variant="outline" size="xs" disabled={page >= pages} onClick={() => onPage(page + 1)}>
-          {t("integrations.detailTabs.next")} <ChevronRight className="size-3.5" />
+          {t("integrations.detailTabs.next")} <ChevronRight className="size-3.5 rtl:rotate-180" />
         </Button>
       </div>
     </div>
@@ -171,12 +172,12 @@ export function RecordsTab({ connectionId, initialStatus }: { connectionId: stri
           <div className={cn("overflow-x-auto rounded-lg border border-border transition-opacity", loading && "opacity-70")}>
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-xs text-muted-foreground">
-                <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+                <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
                   <th className="hidden w-28 md:table-cell">{t("integrations.detailTabs.date")}</th>
                   <th>{t("integrations.detailTabs.description")}</th>
                   <th className="hidden w-40 lg:table-cell">{t("integrations.detailTabs.externalId")}</th>
                   <th className="hidden w-36 md:table-cell">{t("integrations.detailTabs.account")}</th>
-                  <th className="w-36 text-right!">{t("integrations.detailTabs.amount")}</th>
+                  <th className="w-36 text-end!">{t("integrations.detailTabs.amount")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -201,12 +202,12 @@ export function RecordsTab({ connectionId, initialStatus }: { connectionId: stri
 }
 
 function RecordRow({ tx, onOpen }: { tx: TransactionListItem; onOpen: () => void }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { money, dateLocale } = useApp();
   const incoming = tx.type !== "transfer" && tx.direction === "in";
   const title =
     tx.type === "transfer"
-      ? `${tx.accountName ?? "?"} → ${tx.toAccountName ?? "?"}`
+      ? fromTo(tx.accountName ?? "?", tx.toAccountName ?? "?", locale)
       : (tx.counterpartyName ?? tx.merchant ?? tx.description ?? t(`money.transactions.typeLabels.${tx.type}`));
   return (
     <tr onClick={onOpen} className="cursor-pointer transition-colors hover:bg-accent/40 [&>td]:px-3 [&>td]:py-2">
@@ -224,7 +225,7 @@ function RecordRow({ tx, onOpen }: { tx: TransactionListItem; onOpen: () => void
       </td>
       <td className="hidden max-w-0 truncate font-mono text-[11px] text-muted-foreground lg:table-cell">{tx.externalId}</td>
       <td className="hidden max-w-0 truncate text-xs text-muted-foreground md:table-cell">{tx.accountName ?? t("integrations.detailTabs.noAccount")}</td>
-      <td className="text-right">
+      <td className="text-end">
         <span className={cn("font-medium tabular-nums", incoming && "text-money-in")}>
           {tx.type === "transfer" ? money(tx.amount, tx.currency) : money(incoming ? tx.amount : -tx.amount, tx.currency, { signed: incoming })}
         </span>
@@ -344,7 +345,7 @@ export function WebhookEventsTab({ connectionId, onTest }: { connectionId: strin
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
-              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
                 <th>{t("integrations.detailTabs.received")}</th>
                 <th>{t("integrations.detailTabs.event")}</th>
                 <th className="hidden md:table-cell">{t("integrations.detailTabs.eventId")}</th>

@@ -1,4 +1,34 @@
 export const planningUi = {
+  // One wording per Intl plural category: Arabic needs all six, English two.
+  days: {
+    zero: "0 days",
+    one: "1 day",
+    two: "2 days",
+    few: "{count} days",
+    many: "{count} days",
+    other: "{count} days",
+  },
+  months: {
+    zero: "0 months",
+    one: "1 month",
+    two: "2 months",
+    few: "{count} months",
+    many: "{count} months",
+    other: "{count} months",
+  },
+  // Why the finance engine thinks two transactions are the same one.
+  duplicateReasons: {
+    externalId: "Same external record id",
+    transactionId: "Same transaction ID ({id})",
+    sameAmount: "Same amount",
+    closeAmount: "Amount within 1%",
+    sameDay: "Same day",
+    daysApart: "{days} apart",
+    sameMerchant: "Same merchant",
+    similarMerchant: "Similar merchant",
+    sameAccount: "Same account",
+    subscriptionPayment: "One is already recorded as a subscription payment",
+  },
   budgetsScreen: {
     categoryBudgetOne: "1 category budget",
     categoryBudgetMany: "{count} category budgets",

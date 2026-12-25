@@ -80,7 +80,7 @@ export function BudgetFormDialog({
     const category = usesCategory ? categories.find((c) => c.id === categoryId) : null;
     const project = usesProject ? projects.find((p) => p.id === projectId) : null;
     const body = {
-      name: name.trim() || [category?.name, project?.name].filter(Boolean).join(" · ") || "All spending",
+      name: name.trim() || [category?.name, project?.name].filter(Boolean).join(" · ") || t("planning.budget.allSpending"),
       period,
       amount: amountMinor,
       categoryId: usesCategory ? categoryId : null,

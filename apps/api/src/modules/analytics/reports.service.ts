@@ -12,11 +12,11 @@ import {
   startOfWeek,
 } from "@financeos/core";
 import { Inject, Injectable } from "@nestjs/common";
-import { and, count, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { assertFound, unprocessable } from "../../common/errors.js";
 import { db } from "../../db/index.js";
-import { commitments, inboxItems, reports } from "../../db/schema/index.js";
+import { commitments, inboxItems, reports, workspaceMembers } from "../../db/schema/index.js";
 import { type Locale, localeForUser } from "../../i18n/locale.js";
 import { reportTemplateAr } from "../../i18n/report-copy.ar.js";
 import { AuditService } from "../system/audit.service.js";
@@ -26,7 +26,7 @@ import { OverviewService } from "./overview.service.js";
 export type ReportKind = "weekly" | "monthly" | "quarterly" | "custom";
 
 /** Writes the prose around a report's numbers; may only restate `data`. */
-export type NarrativeWriter = (ctx: WorkspaceContext, data: ReportData) => Promise<{ text: string; provider: string; model: string } | null>;
+export type NarrativeWriter = (ctx: WorkspaceContext, data: ReportData, uiLocale: Locale) => Promise<{ text: string; provider: string; model: string } | null>;
 
 export type ReportData = Awaited<ReturnType<ReportsService["build"]>>;
 
@@ -110,7 +110,14 @@ export class ReportsService {
     const previousCategories = await this.analytics.byCategory(ctx, previous, "expense");
     const categoryChanges = changes.map((category) => {
       const prior = previousCategories.find((p) => p.categoryId === category.categoryId)?.amount ?? 0;
-      return { name: category.name, current: category.amount, previous: prior, change: category.amount - prior, href: category.href };
+      return {
+        categoryId: category.categoryId,
+        name: category.name,
+        current: category.amount,
+        previous: prior,
+        change: category.amount - prior,
+        href: category.href,
+      };
     });
 
     return {
@@ -136,7 +143,7 @@ export class ReportsService {
       recurringMonthly: Number(recurring[0]?.monthly ?? 0),
       recurringCount: recurring[0]?.value ?? 0,
       upcoming: overview.upcoming,
-      anomalies: anomalies.map((a) => ({ title: a.title, body: a.body, href: (a.data.href as string | undefined) ?? null })),
+      anomalies: anomalies.map((a) => ({ title: a.title, body: a.body, i18n: a.data.i18n, href: (a.data.href as string | undefined) ?? null })),
       links: {
         expenses: `/transactions?from=${range.from}&to=${range.to}&type=expense,refund`,
         income: `/transactions?from=${range.from}&to=${range.to}&type=income`,
@@ -181,17 +188,28 @@ export class ReportsService {
     return lines.join(" ");
   }
 
+  /** Scheduled reports have no user; they are written in the owner's language. */
+  private async ownerId(ctx: WorkspaceContext): Promise<string | null> {
+    const [owner] = await db
+      .select({ userId: workspaceMembers.userId })
+      .from(workspaceMembers)
+      .where(and(eq(workspaceMembers.workspaceId, ctx.workspaceId), eq(workspaceMembers.role, "owner")))
+      .orderBy(asc(workspaceMembers.createdAt))
+      .limit(1);
+    return owner?.userId ?? null;
+  }
+
   async generate(ctx: WorkspaceContext, input: { kind: ReportKind; from?: Day; to?: Day; withNarrative: boolean }) {
     const range = this.rangeFor(ctx, input.kind, input.from, input.to);
     const data = await this.build(ctx, range);
-    const uiLocale = await localeForUser(ctx.userId);
+    const uiLocale = await localeForUser(ctx.userId ?? (await this.ownerId(ctx)));
     let narrative = this.template(data, undefined, uiLocale);
     let narrativeSource: "ai" | "template" = "template";
     let provider: string | null = null;
     let model: string | null = null;
     if (input.withNarrative && this.writer) {
       try {
-        const written = await this.writer(ctx, data);
+        const written = await this.writer(ctx, data, uiLocale);
         if (written?.text) {
           narrative = written.text;
           narrativeSource = "ai";

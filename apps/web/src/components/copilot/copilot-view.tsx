@@ -318,7 +318,9 @@ function AiStatus({ ai, canWrite }: { ai: CopilotThreadList["ai"]; canWrite: boo
 function UserBubble({ children }: { children: ReactNode }) {
   return (
     <li className="flex justify-end">
-      <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-ee-md bg-primary px-3.5 py-2 text-primary-foreground text-sm">{children}</p>
+      <p dir="auto" className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-ee-md bg-primary px-3.5 py-2 text-primary-foreground text-sm">
+        {children}
+      </p>
     </li>
   );
 }
@@ -428,7 +430,9 @@ function FactCard({ fact }: { fact: CopilotFact }) {
           </span>
         )}
       </span>
-      <span className={cn("mt-0.5 block truncate font-medium text-sm tabular-nums", fact.tone ? TONES[fact.tone] : "text-foreground")}>{fact.value}</span>
+      <span className={cn("mt-0.5 block truncate font-medium text-sm tabular-nums", fact.tone ? TONES[fact.tone] : "text-foreground")}>
+        {/^[+\-−]/.test(fact.value) ? `\u200E${fact.value}` : fact.value}
+      </span>
     </>
   );
   const className = "block min-w-0 rounded-xl border border-border bg-card px-3 py-2.5";
@@ -445,7 +449,8 @@ function FactCard({ fact }: { fact: CopilotFact }) {
 function RichText({ text }: { text: string }) {
   const blocks = text.split(/\n{2,}/);
   return (
-    <div className="space-y-2 text-sm leading-relaxed">
+    // One direction for the whole answer, from its own first words: it may not be in the interface language.
+    <div dir="auto" className="space-y-2 text-sm leading-relaxed">
       {blocks.map((block, index) => {
         const lines = block.split("\n");
         const bullets = lines.every((line) => /^\s*([-•*]|\d+\.)\s+/.test(line));
@@ -509,6 +514,7 @@ function Composer({
     >
       <div className="relative">
         <Textarea
+          dir={value ? "auto" : undefined}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {

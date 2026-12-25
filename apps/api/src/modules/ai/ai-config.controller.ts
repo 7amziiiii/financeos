@@ -10,10 +10,10 @@ import { AiConfigService } from "./ai-config.service.js";
 /** /api/admin/ai-config — the installation's AI provider. Platform administrators only. */
 @Controller("admin/ai-config")
 @UseGuards(AdminGuard)
+@UseInterceptors(LocalizeCatalogInterceptor)
 export class AiConfigController {
   constructor(@Inject(AiConfigService) private readonly config: AiConfigService) {}
 
-  @UseInterceptors(LocalizeCatalogInterceptor)
   @Get()
   view() {
     return this.config.view();

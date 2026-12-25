@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+import { isolateLtr } from "./isolate-ltr";
 
 export type SupportRequestRow = {
   id: string;
@@ -109,10 +110,12 @@ export function SupportRequests({ data, status, focus }: { data: SupportList; st
                 </button>
                 {open && (
                   <div className="mt-3 space-y-3 ps-5">
-                    <p className="whitespace-pre-wrap rounded-lg bg-muted/40 px-3 py-2 text-sm">{item.message}</p>
+                    <p dir="auto" className="whitespace-pre-wrap rounded-lg bg-muted/40 px-3 py-2 text-sm">
+                      {item.message}
+                    </p>
                     <p className="text-xs text-muted-foreground">
                       {formatDateTime(item.createdAt, locale)}
-                      {item.page ? ` · ${t("adminUi.support.sentFrom", { page: item.page })}` : ""} ·{" "}
+                      {item.page ? ` · ${t("adminUi.support.sentFrom", { page: isolateLtr(item.page) })}` : ""} ·{" "}
                       {t("adminUi.support.ref", { ref: item.id.slice(-8).toUpperCase() })}
                     </p>
                     <div className="flex flex-wrap gap-2">

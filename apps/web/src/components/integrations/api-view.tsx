@@ -106,7 +106,7 @@ function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
-              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
                 <th>{t("integrations.apiView.name")}</th>
                 <th className="hidden sm:table-cell">{t("integrations.apiView.key")}</th>
                 <th>{t("integrations.apiView.scopes")}</th>
@@ -130,7 +130,9 @@ function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
                       {t("integrations.apiView.created")} {timeAgo(key.createdAt, dateLocale)}
                     </span>
                   </td>
-                  <td className="hidden font-mono text-xs text-muted-foreground sm:table-cell">{key.prefix}…</td>
+                  <td className="hidden font-mono text-xs text-muted-foreground sm:table-cell">
+                    <span dir="ltr">{key.prefix}…</span>
+                  </td>
                   <td>
                     <span className="flex flex-wrap gap-1">
                       {key.scopes.map((scope) => (
@@ -141,12 +143,12 @@ function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
                     </span>
                   </td>
                   <td className="hidden text-xs text-muted-foreground md:table-cell">
-                    {key.lastUsedAt ? timeAgo(key.lastUsedAt, dateLocale) : t("integrations.apiView.never")}
+                    {key.lastUsedAt ? timeAgo(key.lastUsedAt, dateLocale) : t("integrations.apiView.neverUsed")}
                   </td>
                   <td className="hidden text-xs text-muted-foreground lg:table-cell">
                     {key.expiresAt ? formatDateTime(key.expiresAt, dateLocale) : t("integrations.apiView.never")}
                   </td>
-                  <td className="text-right">
+                  <td className="text-end">
                     {key.status === "active" && (
                       <Button
                         size="icon-xs"
@@ -445,9 +447,23 @@ function McpDocs({ origin }: { origin: string }) {
             <p>
               <span className="font-medium text-foreground">{t("integrations.apiView.personalAndBusinessTogether")}</span>{" "}
               {t("integrations.apiView.aKeyMadeWith")} <span className="font-medium text-foreground">{t("integrations.apiView.allMyWorkspaces")}</span>{" "}
-              {t("integrations.apiView.reachesAllOfThemTheAgent")} <code className="font-mono">list_workspaces</code> {t("integrations.apiView.andPasses")}{" "}
-              <code className="font-mono">workspace</code> {t("integrations.apiView.eG")} <code className="font-mono">&quot;personal&quot;</code>
-              {t("integrations.apiView.toAnyToolToPinA")} <code className="font-mono">?workspace=personal</code> {t("integrations.apiView.toTheUrl")}
+              {t("integrations.apiView.reachesAllOfThemTheAgent")}{" "}
+              <code dir="ltr" className="font-mono">
+                list_workspaces
+              </code>{" "}
+              {t("integrations.apiView.andPasses")}{" "}
+              <code dir="ltr" className="font-mono">
+                workspace
+              </code>{" "}
+              {t("integrations.apiView.eG")}{" "}
+              <code dir="ltr" className="font-mono">
+                &quot;personal&quot;
+              </code>
+              {t("integrations.apiView.toAnyToolToPinA")}{" "}
+              <code dir="ltr" className="font-mono">
+                ?workspace=personal
+              </code>{" "}
+              {t("integrations.apiView.toTheUrl")}
             </p>
             <p>
               <span className="font-medium text-foreground">{t("integrations.apiView.readKeys")}</span>{" "}
@@ -554,24 +570,47 @@ curl ${base}/summary -H "Authorization: Bearer $FINANCEOS_API_KEY" -H "X-Workspa
           <div className="space-y-1.5 text-xs text-muted-foreground">
             <p>
               <span className="font-medium text-foreground">{t("integrations.apiView.authentication")}</span> {t("integrations.apiView.sendTheKeyAs")}{" "}
-              <code className="font-mono">Authorization: Bearer ew_live_…</code>
+              <code dir="ltr" className="font-mono">
+                Authorization: Bearer ew_live_…
+              </code>
               {t("integrations.apiView.readScopeForGetWriteScope")}
             </p>
             <p>
               <span className="font-medium text-foreground">{t("integrations.apiView.money")}</span> {t("integrations.apiView.amountsAreIntegersInMinorUnits")}{" "}
-              <code className="font-mono">&quot;amount_unit&quot;: &quot;major&quot;</code> {t("integrations.apiView.and149950InsteadDatesAre")}{" "}
-              <code className="font-mono">YYYY-MM-DD</code>.
+              <code dir="ltr" className="font-mono">
+                &quot;amount_unit&quot;: &quot;major&quot;
+              </code>{" "}
+              {t("integrations.apiView.and149950InsteadDatesAre")}{" "}
+              <code dir="ltr" className="font-mono">
+                YYYY-MM-DD
+              </code>
+              .
             </p>
             <p>
               <span className="font-medium text-foreground">{t("integrations.apiView.idempotency")}</span> {t("integrations.apiView.sendingTheSame")}{" "}
-              <code className="font-mono">external_id</code> {t("integrations.apiView.or")} <code className="font-mono">externalId</code>
-              {t("integrations.apiView.againNeverCreatesASecondRecord")} <code className="font-mono">duplicate: true</code>{" "}
+              <code dir="ltr" className="font-mono">
+                external_id
+              </code>{" "}
+              {t("integrations.apiView.or")}{" "}
+              <code dir="ltr" className="font-mono">
+                externalId
+              </code>
+              {t("integrations.apiView.againNeverCreatesASecondRecord")}{" "}
+              <code dir="ltr" className="font-mono">
+                duplicate: true
+              </code>{" "}
               {t("integrations.apiView.andHttp200InsteadOf201")}
             </p>
             <p>
               <span className="font-medium text-foreground">{t("integrations.apiView.review")}</span> {t("integrations.apiView.newRecordsAreDraftsForReview")}{" "}
-              <code className="font-mono">&quot;status&quot;: &quot;posted&quot;</code> {t("integrations.apiView.withAnAccountCategoryAndProject")}{" "}
-              <code className="font-mono">warnings</code>.
+              <code dir="ltr" className="font-mono">
+                &quot;status&quot;: &quot;posted&quot;
+              </code>{" "}
+              {t("integrations.apiView.withAnAccountCategoryAndProject")}{" "}
+              <code dir="ltr" className="font-mono">
+                warnings
+              </code>
+              .
             </p>
             <p>
               <span className="font-medium text-foreground">{t("integrations.apiView.rateLimit")}</span> {t("integrations.apiView.120RequestsAMinutePerKey")}
@@ -581,7 +620,7 @@ curl ${base}/summary -H "Authorization: Bearer $FINANCEOS_API_KEY" -H "X-Workspa
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-xs">
             <thead className="bg-muted/40 text-muted-foreground">
-              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
                 <th>{t("integrations.apiView.endpoint")}</th>
                 <th className="hidden sm:table-cell">{t("integrations.apiView.scope")}</th>
                 <th>{t("integrations.apiView.whatItDoes")}</th>
@@ -594,11 +633,11 @@ curl ${base}/summary -H "Authorization: Bearer $FINANCEOS_API_KEY" -H "X-Workspa
                     <span className={endpoint.method === "GET" ? "text-sky-600 dark:text-sky-400" : "text-emerald-600 dark:text-emerald-400"}>
                       {endpoint.method}
                     </span>{" "}
-                    {endpoint.path}
+                    <span dir="ltr">{endpoint.path}</span>
                   </td>
                   <td className="hidden sm:table-cell">
                     <Badge variant={endpoint.scope === "write" ? "warning" : "outline"} size="sm">
-                      {endpoint.scope}
+                      {t(SCOPE_LABEL[endpoint.scope])}
                     </Badge>
                   </td>
                   <td className="text-muted-foreground">{t(endpoint.description)}</td>
@@ -631,13 +670,19 @@ curl ${base}/summary -H "Authorization: Bearer $FINANCEOS_API_KEY" -H "X-Workspa
         <ul className="divide-y divide-border rounded-lg border border-border text-xs">
           {ERRORS.map(([code, meaning]) => (
             <li key={code} className="flex flex-col gap-0.5 px-3 py-2 sm:flex-row sm:gap-3">
-              <code className="shrink-0 font-mono sm:w-64">{code}</code>
+              <code dir="ltr" className="shrink-0 font-mono sm:w-64">
+                {code}
+              </code>
               <span className="text-muted-foreground">{t(meaning)}</span>
             </li>
           ))}
         </ul>
         <p className="text-[11px] text-muted-foreground">
-          {t("integrations.apiView.errorsAreJson")} <code className="font-mono">{"{ statusCode, error, message, issues? }"}</code>.
+          {t("integrations.apiView.errorsAreJson")}{" "}
+          <code dir="ltr" className="font-mono">
+            {"{ statusCode, error, message, issues? }"}
+          </code>
+          .
         </p>
       </div>
     </Section>
@@ -708,18 +753,32 @@ curl -X POST "$FINANCEOS_WEBHOOK_URL" \\
         <div className="space-y-3 text-xs text-muted-foreground">
           <p>
             {t("integrations.apiView.createA")} <span className="font-medium text-foreground">{t("integrations.apiView.customWebhook")}</span>{" "}
-            {t("integrations.apiView.connectionToGetAPrivateUrl")} <code className="font-mono">id</code>
+            {t("integrations.apiView.connectionToGetAPrivateUrl")}{" "}
+            <code dir="ltr" className="font-mono">
+              id
+            </code>
             {t("integrations.apiView.andImportedThroughTheSameRules")}
           </p>
           <div className="space-y-1">
             <p className="font-medium text-foreground">{t("integrations.apiView.signature")}</p>
             <p>
-              <code className="font-mono">X-FinanceOS-Timestamp</code>
+              <code dir="ltr" className="font-mono">
+                X-FinanceOS-Timestamp
+              </code>
               {t("integrations.apiView.theCurrentUnixTimeInSeconds")}
             </p>
             <p>
-              <code className="font-mono">X-FinanceOS-Signature</code>: <code className="font-mono">sha256=</code>{" "}
-              {t("integrations.apiView.followedByTheHexHmacSha256")} <code className="font-mono">{"<timestamp>.<raw body>"}</code>{" "}
+              <code dir="ltr" className="font-mono">
+                X-FinanceOS-Signature
+              </code>
+              :{" "}
+              <code dir="ltr" className="font-mono">
+                sha256=
+              </code>{" "}
+              {t("integrations.apiView.followedByTheHexHmacSha256")}{" "}
+              <code dir="ltr" className="font-mono">
+                {"<timestamp>.<raw body>"}
+              </code>{" "}
               {t("integrations.apiView.theTimestampADotThenThe")}
             </p>
             <p>{t("integrations.apiView.signingTheTimestampStopsReplaysRequests")}</p>
@@ -727,10 +786,25 @@ curl -X POST "$FINANCEOS_WEBHOOK_URL" \\
           <div className="space-y-1">
             <p className="font-medium text-foreground">{t("integrations.apiView.responses")}</p>
             <p>
-              <code className="font-mono">200 {'{ status: "received" }'}</code> {t("integrations.apiView.acceptedAndQueued")}{" "}
-              <code className="font-mono">200 {'{ status: "duplicate" }'}</code> {t("integrations.apiView.thisIdWasAlreadyReceived")}{" "}
-              <code className="font-mono">401</code> {t("integrations.apiView.badOrStaleSignatureRecordedOn")}{" "}
-              <code className="font-mono">400 invalid_event</code> {t("integrations.apiView.theBodyDoesNotMatchThe")} <code className="font-mono">429</code>{" "}
+              <code dir="ltr" className="font-mono">
+                200 {'{ status: "received" }'}
+              </code>{" "}
+              {t("integrations.apiView.acceptedAndQueued")}{" "}
+              <code dir="ltr" className="font-mono">
+                200 {'{ status: "duplicate" }'}
+              </code>{" "}
+              {t("integrations.apiView.thisIdWasAlreadyReceived")}{" "}
+              <code dir="ltr" className="font-mono">
+                401
+              </code>{" "}
+              {t("integrations.apiView.badOrStaleSignatureRecordedOn")}{" "}
+              <code dir="ltr" className="font-mono">
+                400 invalid_event
+              </code>{" "}
+              {t("integrations.apiView.theBodyDoesNotMatchThe")}{" "}
+              <code dir="ltr" className="font-mono">
+                429
+              </code>{" "}
               {t("integrations.apiView.slowDown")}
             </p>
           </div>

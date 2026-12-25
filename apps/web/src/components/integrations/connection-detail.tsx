@@ -35,7 +35,7 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Account, Project } from "@/lib/api/types";
 import type { CatalogEntry, ConnectionDetail, RemoveResult, SyncStart, TestResult, WebhookReveal, WebhookTestResult } from "@/lib/api/types/integrations";
 import { cn } from "@/lib/cn";
-import { formatDateTime, timeAgo } from "@/lib/format";
+import { formatDateTime, formatDay, timeAgo } from "@/lib/format";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
@@ -43,7 +43,7 @@ import { invalidateApiCache } from "@/lib/use-api";
 import { EditConnectionDialog, WebhookRevealPanel } from "./connection-form";
 import { RecordsTab, RunsTab, WebhookEventsTab } from "./detail-tabs";
 import { BalanceComparison } from "./runs";
-import { CATEGORY_LABEL, CodeBlock, ConfirmDialog, CopyField, FREQUENCY_LABEL, HealthBadge, ProviderTile } from "./shared";
+import { CATEGORY_LABEL, CodeBlock, ConfirmDialog, CopyField, FREQUENCY_LABEL, HealthBadge, ProviderTile, useProviderName } from "./shared";
 
 export type DetailTab = "overview" | "records" | "runs" | "events";
 
@@ -67,6 +67,7 @@ export function ConnectionDetailView({
   const { t } = useLocale();
   const { canManage, locale, dateLocale } = useApp();
   const router = useRouter();
+  const providerName = useProviderName();
   const [tab, setTab] = useState<DetailTab>(initialTab === "events" && !detail.capabilities.webhook ? "overview" : initialTab);
   const [runId, setRunId] = useState<string | null>(initialRun);
   const [editing, setEditing] = useState<"edit" | "reconnect" | null>(null);
@@ -266,7 +267,7 @@ export function ConnectionDetailView({
               {!disconnected && <HealthBadge health={detail.health} />}
             </div>
             <p className="text-xs text-muted-foreground">
-              {detail.displayName} · {t(CATEGORY_LABEL[detail.category])} ·{" "}
+              {providerName(detail)} · {t(CATEGORY_LABEL[detail.category])} ·{" "}
               {detail.trustLevel === "trusted"
                 ? t("integrations.connectionDetail.postsAutomatically")
                 : t("integrations.connectionDetail.recordsWaitForReview")}
@@ -365,7 +366,7 @@ export function ConnectionDetailView({
               }
               hint={
                 detail.latestBalances[0]?.asOf
-                  ? t("integrations.connectionDetail.balanceDate", { date: detail.latestBalances[0].asOf })
+                  ? t("integrations.connectionDetail.balanceDate", { date: formatDay(detail.latestBalances[0].asOf, "medium", dateLocale) })
                   : t("integrations.connectionDetail.theSourceReportsNoBalance")
               }
               tone={detail.latestBalances.some((b) => b.difference) ? "warn" : detail.latestBalances.length ? "good" : "default"}
@@ -382,7 +383,7 @@ export function ConnectionDetailView({
             <Section title={t("integrations.connectionDetail.details")}>
               <Facts
                 items={[
-                  { label: t("integrations.connectionDetail.provider"), value: detail.displayName },
+                  { label: t("integrations.connectionDetail.provider"), value: providerName(detail) },
                   {
                     label: t("integrations.connectionDetail.account"),
                     value: detail.accountId ? (
@@ -427,9 +428,11 @@ export function ConnectionDetailView({
                 <ul className="divide-y divide-border rounded-lg border border-border">
                   {detail.credentials.map((credential) => (
                     <li key={credential.key} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                      <span className="truncate">{credential.label}</span>
+                      <span className="truncate">{entry?.credentialFields.find((field) => field.key === credential.key)?.label ?? credential.label}</span>
                       {credential.set ? (
-                        <code className="font-mono text-xs text-muted-foreground">{credential.masked}</code>
+                        <code dir="ltr" className="font-mono text-xs text-muted-foreground">
+                          {credential.masked}
+                        </code>
                       ) : (
                         <span className="text-xs text-muted-foreground">{t("integrations.connectionDetail.notSet")}</span>
                       )}
@@ -438,7 +441,7 @@ export function ConnectionDetailView({
                 </ul>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  {detail.displayName} {t("integrations.connectionDetail.needsNoCredentials")}
+                  {providerName(detail)} {t("integrations.connectionDetail.needsNoCredentials")}
                 </p>
               )}
             </Section>
@@ -473,8 +476,8 @@ export function ConnectionDetailView({
                   <p className="text-xs text-muted-foreground">
                     {detail.webhook.secretSource === "provider"
                       ? detail.webhook.providerSecretSet
-                        ? t("integrations.connectionDetail.providerSecretSaved", { name: detail.displayName })
-                        : t("integrations.connectionDetail.configureProviderSecret", { name: detail.displayName })
+                        ? t("integrations.connectionDetail.providerSecretSaved", { name: providerName(detail) })
+                        : t("integrations.connectionDetail.configureProviderSecret", { name: providerName(detail) })
                       : t("integrations.connectionDetail.theSigningSecretWasShownOnce")}
                   </p>
                   {detail.webhook.events.length > 0 && (
@@ -597,7 +600,7 @@ export function ConnectionDetailView({
               {reveal?.secretSource === "generated" ? t("integrations.connectionDetail.andSecret") : ""}.
             </DialogDescription>
           </DialogHeader>
-          <DialogPanel>{reveal && <WebhookRevealPanel reveal={reveal} providerName={detail.displayName} />}</DialogPanel>
+          <DialogPanel>{reveal && <WebhookRevealPanel reveal={reveal} providerName={providerName(detail)} />}</DialogPanel>
           <DialogFooter>
             <Button size="sm" onClick={() => setReveal(null)}>
               {t("integrations.connectionDetail.iVeSavedIt")}
@@ -718,11 +721,15 @@ function TestWebhookDialog({
             <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
               <p className="flex items-center gap-2">
                 <CircleCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
-                {t("integrations.connectionDetail.delivered")} <code className="font-mono text-xs">{result.delivery.eventId}</code> ({result.delivery.status})
+                {t("integrations.connectionDetail.delivered")}{" "}
+                <code dir="ltr" className="font-mono text-xs">
+                  {result.delivery.eventId}
+                </code>{" "}
+                ({t(`integrations.eventStatus.${result.delivery.status}`)})
               </p>
               {result.processing && (
                 <p className="text-xs text-muted-foreground">
-                  {t("integrations.connectionDetail.processing")} {result.processing.status}
+                  {t("integrations.connectionDetail.processing")} {t(`integrations.eventStatus.${result.processing.status}`)}
                   {result.processing.run &&
                     `: ${t("integrations.detailExtra.runResult", { created: result.processing.run.created, skipped: result.processing.run.skipped, errors: result.processing.run.errors })}`}
                   .

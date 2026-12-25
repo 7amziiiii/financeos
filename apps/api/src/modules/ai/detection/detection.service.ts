@@ -28,6 +28,7 @@ import { FxService } from "../../ledger/fx.service.js";
 import { TransactionsService } from "../../ledger/transactions.service.js";
 import { JobsService } from "../../system/jobs.service.js";
 import { InboxService } from "../../system/notify.service.js";
+import { aiTextArabic } from "../i18n.ar.js";
 
 /** ৳2,000: below this a category "spike" is pocket change. */
 const MIN_SPIKE_BDT = 200_000;
@@ -224,7 +225,7 @@ export class DetectionService implements OnModuleInit {
         i18n: {
           "ar-PS": {
             title: `دفعة متكررة ${CADENCE_LABELS_AR[candidate.cadence]} إلى ${candidate.merchant}`,
-            body: `${candidate.occurrences} دفعات بقيمة تقارب ${money(candidate.typicalAmount)}${candidate.variableAmount ? " (المبلغ يتغيّر)" : ""}، آخرها في ${candidate.lastDate}. من المتوقع الدفعة التالية حوالي ${candidate.nextExpected}. تابعها لتصلك تذكيرات قبل التجديد.`,
+            body: `${candidate.occurrences} ${candidate.occurrences > 10 ? "دفعة" : "دفعات"} بقيمة تقارب ${money(candidate.typicalAmount)}${candidate.variableAmount ? " (المبلغ يتغيّر)" : ""}، آخرها في ${candidate.lastDate}. من المتوقع الدفعة التالية حوالي ${candidate.nextExpected}. تابعها لتصلك تذكيرات قبل التجديد.`,
           },
         },
         data: {
@@ -545,7 +546,7 @@ export class DetectionService implements OnModuleInit {
           i18n: {
             "ar-PS": {
               title: `احتمال تكرار: ${newer.merchant ?? "دفعة"} ${amount} في ${newer.date}`,
-              body: `${match.reasons.join("، ")}. أبقِ الاثنتين إن كانتا دفعتين حقيقيتين، أو أبقِ إحداهما.`,
+              body: `${match.reasons.map(aiTextArabic).join("، ")}. أبقِ الاثنتين إن كانتا دفعتين حقيقيتين، أو أبقِ إحداهما.`,
             },
           },
           data: {

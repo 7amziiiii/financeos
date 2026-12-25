@@ -1,8 +1,36 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { SiteSection } from "@/components/marketing/site-chrome";
 import { type Locale, translate } from "@/lib/i18n";
 
 export type LegalSection = { id: string; title: string; body: ReactNode };
+
+/** A sentence with one phrase of it turned into a link. The phrase is part of the translated sentence. */
+export function LinkedText({ text, phrase, href }: { text: string; phrase: string; href: string }) {
+  const at = text.indexOf(phrase);
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <Link href={href} className="underline underline-offset-4">
+        {phrase}
+      </Link>
+      {text.slice(at + phrase.length)}
+    </>
+  );
+}
+
+/** "Label: text" with the label in bold. */
+export function LabelledText({ text }: { text: string }) {
+  const at = text.indexOf(":");
+  if (at < 0) return text;
+  return (
+    <>
+      <strong>{text.slice(0, at + 1)}</strong>
+      {text.slice(at + 1)}
+    </>
+  );
+}
 
 /** A long-form legal document: title, date, a table of contents and numbered sections. */
 export function LegalPage({

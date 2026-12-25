@@ -102,7 +102,7 @@ export function MobileTabBar({ inboxCount }: { inboxCount: number }) {
             <button
               type="button"
               onClick={() => choose(() => router.push("/capture?mode=screenshot"))}
-              className="col-span-2 flex items-center gap-3 rounded-xl border border-border bg-primary px-4 py-4 text-left text-primary-foreground"
+              className="col-span-2 flex items-center gap-3 rounded-xl border border-border bg-primary px-4 py-4 text-start text-primary-foreground"
             >
               <Camera className="size-6" />
               <span>
@@ -120,7 +120,7 @@ export function MobileTabBar({ inboxCount }: { inboxCount: number }) {
                 key={option.label}
                 type="button"
                 onClick={() => choose(option.run)}
-                className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-3 text-left text-sm font-medium"
+                className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-3 text-start text-sm font-medium"
               >
                 <option.icon className="size-5 text-muted-foreground" />
                 {option.label}

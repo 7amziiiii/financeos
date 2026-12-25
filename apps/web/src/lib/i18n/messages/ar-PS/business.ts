@@ -7,7 +7,7 @@ export const business = {
     budgetAmount: "الميزانية {amount}",
     budgetUsed: "المستخدم {percent}",
     monthlyBurn: "إنفاق شهري {amount}",
-    runway: "متبقٍ نحو {months} شهر",
+    runway: "الأشهر المتبقية: نحو {months}",
     open: "فتح",
     emptyTitle: "تعرّف على إيرادات كل مشروع وتكاليفه",
     emptyDescription: "أنشئ مشروعًا ثم اربط الدخل والمصروفات به. يعرض دفتر الأستاذ الإيرادات والتكلفة ومعدل الإنفاق والميزانية والمدة المتبقية.",

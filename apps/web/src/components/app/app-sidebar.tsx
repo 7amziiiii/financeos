@@ -49,7 +49,7 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
             className="flex h-8 w-full items-center gap-2 rounded-lg border border-sidebar-border bg-background/60 px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <Search className="size-3.5" />
-            <span className="flex-1 text-left">{t("shell.nav.search")}</span>
+            <span className="flex-1 text-start">{t("shell.nav.search")}</span>
             <Kbd>⌘K</Kbd>
           </button>
         </div>
@@ -58,7 +58,7 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
             <SidebarGroup className="gap-1 px-2 py-1.5">
               {group.id !== "home" && (
                 <CollapsibleTrigger
-                  className="data-panel-open:[&_svg]:rotate-90"
+                  className="ltr:data-panel-open:[&_svg]:rotate-90 rtl:[&_svg]:rotate-180 rtl:data-panel-open:[&_svg]:rotate-90"
                   render={<SidebarGroupLabel className="h-7 cursor-pointer justify-between px-0 text-sidebar-accent-foreground" />}
                 >
                   <span>{navLabel(group.title)}</span>
@@ -85,7 +85,7 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
                             <item.icon aria-hidden />
                             <span>{navLabel(item.title)}</span>
                             {badge !== null && (
-                              <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-sm border border-sidebar-border/60 px-1 text-[11px] font-medium text-sidebar-foreground/80 tabular-nums">
+                              <span className="ms-auto flex h-5 min-w-5 items-center justify-center rounded-sm border border-sidebar-border/60 px-1 text-[11px] font-medium text-sidebar-foreground/80 tabular-nums">
                                 {badge > 99 ? "99+" : badge}
                               </span>
                             )}

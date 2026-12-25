@@ -623,8 +623,8 @@ function Extracted({ draft }: { draft: CaptureDraftView }) {
                 // biome-ignore lint/suspicious/noArrayIndexKey: line items have no id and never reorder
                 <tr key={`${line.description}-${i}`} className="[&>td]:py-1">
                   <td className="text-foreground">{line.description}</td>
-                  <td className="w-12 text-right tabular-nums">{line.quantity ?? ""}</td>
-                  <td className="w-28 text-right tabular-nums">{line.amount !== null ? money(line.amount, currency) : "—"}</td>
+                  <td className="w-12 text-end tabular-nums">{line.quantity ?? ""}</td>
+                  <td className="w-28 text-end tabular-nums">{line.amount !== null ? money(line.amount, currency) : "—"}</td>
                 </tr>
               ))}
             </tbody>

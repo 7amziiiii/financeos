@@ -80,6 +80,7 @@ const CURRENCY_WORDS: Array<[RegExp, string]> = [
   [/^(sar|riyals?)$/i, "SAR"],
   [/^(rm|myr|ringgit)$/i, "MYR"],
   [/^(¥|jpy|yen)$/i, "JPY"],
+  [/^(₪|ils|nis|shekels?|شيكل|شيقل)$/i, "ILS"],
 ];
 
 /** "৳", "Tk", "taka" → BDT; "$" → USD; any 3-letter code upper-cased. Null when unrecognisable. */
@@ -260,7 +261,7 @@ export function candidatesFromExtraction(output: ExtractionOutput, options: { ba
   });
 }
 
-const CURRENCY_MARK = /[৳$€£₹]|\b(tk|taka|bdt|usd|dollars?|eur|gbp|inr|rs)\b|টাকা|ডলার/i;
+const CURRENCY_MARK = /[৳$€£₹₪]|\b(tk|taka|bdt|usd|dollars?|eur|gbp|inr|rs|ils|nis)\b|টাকা|ডলার|شيكل|شواكل|شيقل|دولار|يورو|دينار/i;
 
 /** The deterministic parser's reading of a note, in the same shape. */
 export function candidateFromParsed(parsed: ParsedEntry, text: string): Candidate {
@@ -375,11 +376,11 @@ export const KNOWN_SUBSCRIPTION_PROVIDERS: Array<[RegExp, string]> = [
 const CADENCE_WORDS: Array<[RegExp, BillingCycle]> = [
   [/\b(half[- ]?yearly|semi[- ]?annual(ly)?|every 6 months|6[- ]month)/i, "half_yearly"],
   [/\b(quarterly|every 3 months|per quarter|3[- ]month)/i, "quarterly"],
-  [/\b(yearly|annual(ly)?|per year|a year|every year|\/\s*y(ea)?r\b|12[- ]month)|বার্ষিক|প্রতি বছর/i, "yearly"],
-  [/\b(monthly|per month|a month|every month|\/\s*mo(nth)?\b)|মাসিক|প্রতি মাসে/i, "monthly"],
+  [/\b(yearly|annual(ly)?|per year|a year|every year|\/\s*y(ea)?r\b|12[- ]month)|বার্ষিক|প্রতি বছর|(?<!نصف |ربع )سنوي|كل سنة/i, "yearly"],
+  [/\b(monthly|per month|a month|every month|\/\s*mo(nth)?\b)|মাসিক|প্রতি মাসে|شهري|كل شهر/i, "monthly"],
 ];
 const SUBSCRIPTION_WORDS =
-  /\b(subscription|subscribed|renews?|renewal|renewed|auto[- ]?renew|billing period|next billing|membership|premium plan|pro plan)\b|সাবস্ক্রিপশন/i;
+  /\b(subscription|subscribed|renews?|renewal|renewed|auto[- ]?renew|billing period|next billing|membership|premium plan|pro plan)\b|সাবস্ক্রিপশন|اشتراك|تجديد/i;
 
 /**
  * A subscription the model did not flag, from a known provider plus billing

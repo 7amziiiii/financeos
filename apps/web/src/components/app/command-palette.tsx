@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/app/app-context";
 import { openAddTransaction } from "@/components/app/global-actions";
-import { destinations } from "@/components/app/nav";
+import { destinations, translateNavLabel } from "@/components/app/nav";
 import {
   Command,
   CommandCollection,
@@ -24,24 +24,6 @@ import { useLocale } from "@/lib/locale-context";
 
 type PaletteItem = { id: string; label: string; hint?: string; icon: LucideIcon; run: () => void; keywords?: string };
 type PaletteGroup = { value: string; label: string; items: PaletteItem[] };
-
-function translateNav(value: string, t: ReturnType<typeof useLocale>["t"]) {
-  const keys: Record<string, string> = {
-    Home: "home",
-    Overview: "overview",
-    "AI Inbox": "aiInbox",
-    Insights: "insights",
-    Money: "money",
-    Transactions: "transactions",
-    Accounts: "accounts",
-    Planning: "planning",
-    Business: "business",
-    Grow: "grow",
-    Wealth: "wealth",
-    Goals: "goals",
-  };
-  return keys[value] ? t(`shell.nav.${keys[value]}` as never) : value;
-}
 
 /**
  * ⌘K: go anywhere, record something, or ask the Copilot. A question goes to
@@ -151,8 +133,8 @@ export function CommandPalette() {
       items: [
         ...destinations(workspace.kind).map((item) => ({
           id: `p-${item.href}`,
-          label: translateNav(item.title, t),
-          hint: translateNav(item.group, t),
+          label: translateNavLabel(item.title, t),
+          hint: translateNavLabel(item.group, t),
           icon: item.icon,
           run: go(item.href),
         })),

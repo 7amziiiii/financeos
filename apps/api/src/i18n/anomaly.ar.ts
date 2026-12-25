@@ -29,7 +29,9 @@ const RULES: Array<[RegExp, (m: string[]) => string]> = [
   [/^(.+) against a 3-month average of (.+)\.$/, (m) => `${m[1]} مقابل متوسط 3 أشهر قدره ${m[2]}.`],
 ];
 
-export function anomalyArabic(sentence: string): string {
+export function anomalyArabic(original: string): string {
+  // The detector's stand-ins for a missing name.
+  const sentence = original.replaceAll("an unnamed payee", "جهة غير مسمّاة").replace(/^A project(?= spending|:)/, "أحد المشاريع");
   for (const [pattern, render] of RULES) {
     const match = pattern.exec(sentence);
     if (match) return render(match as unknown as string[]);

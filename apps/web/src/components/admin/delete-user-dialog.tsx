@@ -43,9 +43,14 @@ export function DeleteUserDialog({ user, onOpenChange }: { user: { id: string; e
     setCheck(null);
     setConfirm("");
     if (!user) return;
+    // A slow answer about one person must not show (or enable deletion) under another.
+    let current = true;
     clientApi<DeletionCheck>(`/admin/users/${encodeURIComponent(user.id)}/deletion-check`)
-      .then(setCheck)
-      .catch((error) => toast.error(errorMessage(error)));
+      .then((result) => current && setCheck(result))
+      .catch((error) => current && toast.error(errorMessage(error)));
+    return () => {
+      current = false;
+    };
   }, [user]);
 
   const remove = async () => {

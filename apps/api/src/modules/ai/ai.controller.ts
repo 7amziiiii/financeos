@@ -28,6 +28,7 @@ import { uploadInterceptor } from "../storage/files.controller.js";
 import { RateLimit } from "../system/rate-limit.js";
 import { CaptureService } from "./capture/capture.service.js";
 import { AiGateway } from "./gateway/ai.gateway.js";
+import { LocalizeAiInterceptor } from "./i18n.ar.js";
 import { AiInboxService } from "./inbox/ai-inbox.service.js";
 import { AiUsageService } from "./usage.service.js";
 
@@ -35,6 +36,7 @@ const id = new ParseUUIDPipe();
 
 @Controller("captures")
 @WorkspaceScoped()
+@UseInterceptors(LocalizeAiInterceptor)
 export class CapturesController {
   constructor(@Inject(CaptureService) private readonly captures: CaptureService) {}
 
@@ -100,6 +102,7 @@ export class CapturesController {
 
 @Controller("inbox")
 @WorkspaceScoped()
+@UseInterceptors(LocalizeAiInterceptor)
 export class InboxController {
   constructor(@Inject(AiInboxService) private readonly inbox: AiInboxService) {}
 
@@ -140,6 +143,7 @@ export class InboxController {
 
 @Controller("ai")
 @WorkspaceScoped()
+@UseInterceptors(LocalizeAiInterceptor)
 export class AiController {
   constructor(
     @Inject(AiGateway) private readonly gateway: AiGateway,

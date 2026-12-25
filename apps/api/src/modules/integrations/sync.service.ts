@@ -16,6 +16,7 @@ import { InboxService, NotificationsService } from "../system/notify.service.js"
 import { defaultHttpClient, type HttpClient, privateNetworkAllowed } from "./connectors/http.js";
 import { ConnectorRegistry } from "./connectors/registry.js";
 import { type AnyConnector, ConnectorError, type RawRecord } from "./connectors/types.js";
+import { integrationMessageArabic } from "./messages.ar.js";
 import { type IngestScope, PipelineService, type RunDetail, RunLog, recordErrorMessage } from "./pipeline.service.js";
 import { type ConnectionRow, connectionInfo, getConnection, integrationContext, loadWorkspace, openCredentials } from "./store.js";
 
@@ -373,6 +374,7 @@ export class SyncService implements OnModuleInit {
         : log.errors
           ? `${log.errors} of ${log.found} records could not be imported${log.firstError ? `: ${log.firstError}` : ""}`
           : null;
+      const messageAr = message ? integrationMessageArabic(message) : "";
       await tx
         .update(integrationConnections)
         .set({
@@ -399,7 +401,7 @@ export class SyncService implements OnModuleInit {
             i18n: {
               "ar-PS": {
                 title: `${current.name} يحتاج إلى انتباهك`,
-                body: `فشلت آخر ${failures} مزامنات: ${message}. تحقق من بيانات الاعتماد والإعدادات، أو أعد الربط.`,
+                body: `فشلت آخر ${failures} مزامنات: ${messageAr}. تحقق من بيانات الاعتماد والإعدادات، أو أعد الربط.`,
               },
             },
             data: { connectionId: current.id, href: `/integrations/${current.id}?tab=runs&run=${runId}` },
@@ -418,7 +420,7 @@ export class SyncService implements OnModuleInit {
             body: (locale) =>
               pick(locale, {
                 en: `${failures} syncs in a row failed: ${message}`,
-                ar: `فشلت ${failures} مزامنات متتالية: ${message}`,
+                ar: `فشلت ${failures} مزامنات متتالية: ${messageAr}`,
               }),
             link: `/integrations/${current.id}?tab=runs&run=${runId}`,
             entityType: "integration_connection",

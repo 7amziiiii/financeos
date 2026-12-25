@@ -15,6 +15,7 @@ import { AuditService } from "../system/audit.service.js";
 import { InboxService } from "../system/notify.service.js";
 import type { AnyConnector, ConnectionInfo, RawRecord } from "./connectors/types.js";
 import { ConnectorError } from "./connectors/types.js";
+import { duplicateReasonsArabic } from "./messages.ar.js";
 import type { ConnectionRow } from "./store.js";
 
 /** One line of a sync run's log. Stored in `sync_run.error_details`. */
@@ -479,7 +480,7 @@ export class PipelineService {
         i18n: {
           "ar-PS": {
             title: `احتمال أن تكون معاملة مكررة من ${connection.name}: ${match.transaction.merchant ?? match.transaction.description ?? "معاملة"} ${amount}`,
-            body: `أرسل ${connection.name} معاملة تشبه أخرى موجودة في دفترك (${match.reasons.join("، ").toLowerCase()}). حُفظت كمسودة: أكّدها إن كانت مالاً جديداً، أو ألغِها إن كانت المعاملة نفسها.`,
+            body: `أرسل ${connection.name} معاملة تشبه أخرى موجودة في دفترك (${duplicateReasonsArabic(match.reasons)}). حُفظت كمسودة: أكّدها إن كانت مالاً جديداً، أو ألغِها إن كانت المعاملة نفسها.`,
           },
         },
         data: {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authErrorMessage } from "@/app/(auth)/auth-form";
+import { featureLabel } from "@/components/ai/insights-view";
 import { EmptyNote, Section, StatCard, StatusBadge } from "@/components/app/blocks";
 import { BarsChart, SERIES } from "@/components/charts/charts";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import { authClient } from "@/lib/auth-client";
 import { formatDateTime, timeAgo } from "@/lib/format";
-import { formatNumber, type MessageKey } from "@/lib/i18n";
+import { formatNumber, isolateText, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { AdminTable } from "./admin-page";
@@ -67,6 +68,21 @@ const ROLE_KEYS: Record<string, MessageKey> = {
 const KIND_KEYS: Record<string, MessageKey> = {
   personal: "adminUi.workspaces.kinds.personal",
   business: "adminUi.workspaces.kinds.business",
+};
+
+/** Scheduled tasks by the name the API registers them under; an unknown one shows the API's own description. */
+const TASK_KEYS: Record<string, MessageKey> = {
+  "ai.recurring": "adminUi.jobs.tasks.aiRecurring",
+  "ai.anomalies": "adminUi.jobs.tasks.aiAnomalies",
+  "reports.weekly": "adminUi.jobs.tasks.reportsWeekly",
+  "reports.monthly": "adminUi.jobs.tasks.reportsMonthly",
+  "billing.daily": "adminUi.jobs.tasks.billingDaily",
+  "integrations.schedule": "adminUi.jobs.tasks.integrationsSchedule",
+  "system.prune": "adminUi.jobs.tasks.systemPrune",
+  "system.prune-ops": "adminUi.jobs.tasks.systemPruneOps",
+  "planning.reminders": "adminUi.jobs.tasks.planningReminders",
+  "planning.budget_alerts": "adminUi.jobs.tasks.planningBudgetAlerts",
+  "wealth.receivables": "adminUi.jobs.tasks.wealthReceivables",
 };
 
 function labelFor(map: Record<string, MessageKey>, value: string, t: (key: MessageKey) => string): string {
@@ -128,7 +144,7 @@ export function AdminOverviewView({ data }: { data: AdminOverview }) {
         <StatCard
           icon={Database}
           label={t("adminUi.overview.stats.database")}
-          value={data.database.size}
+          value={isolateText(data.database.size)}
           hint={t("adminUi.overview.hints.eventsPending", { count: n(data.events.pending) })}
           tone={data.events.failed ? "warn" : "default"}
         />
@@ -228,7 +244,7 @@ export function AdminUsersView({ page, currentUserId }: { page: { items: AdminUs
           <tr key={user.id}>
             <td className="max-w-0 min-w-48">
               <p className="truncate font-medium">{user.name}</p>
-              <p dir="ltr" className="truncate text-start text-xs text-muted-foreground">
+              <p dir="ltr" className="truncate text-start text-xs rtl:text-right text-muted-foreground">
                 {user.email}
               </p>
             </td>
@@ -407,8 +423,10 @@ export function AdminJobsView({ data }: { data: { stats: Record<string, number>;
   };
   const run = async (name: string) => {
     try {
-      await clientApi("/admin/schedules/run", { method: "POST", body: { name } });
-      toast.success(t("adminUi.jobs.ran", { name }));
+      // The task's own failure comes back in the answer, not as an HTTP error.
+      const task = await clientApi<Schedule | null>("/admin/schedules/run", { method: "POST", body: { name } });
+      if (task?.lastRun?.ok === false) toast.error(task.lastRun.error ?? t("adminUi.common.didNotWork"));
+      else toast.success(t("adminUi.jobs.ran", { name }));
       router.refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -431,9 +449,9 @@ export function AdminJobsView({ data }: { data: { stats: Record<string, number>;
             <tr key={task.name}>
               <td>
                 <p className="font-medium">{task.name}</p>
-                <p className="text-xs text-muted-foreground">{task.description}</p>
+                <p className="text-xs text-muted-foreground">{TASK_KEYS[task.name] ? t(TASK_KEYS[task.name] as MessageKey) : task.description}</p>
               </td>
-              <td dir="ltr" className="text-start font-mono text-xs">
+              <td dir="ltr" className="text-start font-mono text-xs rtl:text-right">
                 {task.cron}
               </td>
               <td className="text-xs">
@@ -537,7 +555,7 @@ export function AdminAiView({ data }: { data: AiUsage }) {
             {data.byFeature.map((row) => (
               <tr key={row.feature}>
                 <td>
-                  {row.feature}
+                  {featureLabel(row.feature, t)}
                   {row.failures ? <span className="ms-1.5 text-xs text-red-600">{t("adminUi.ai.failed", { count: n(row.failures) })}</span> : null}
                 </td>
                 <td className="text-end tabular-nums">{n(row.calls)}</td>
@@ -656,7 +674,7 @@ export function AdminAuditView({ data }: { data: { items: AdminAuditRow[] } }) {
       {data.items.map((row) => (
         <tr key={row.id}>
           <td className="text-xs text-muted-foreground">{formatDateTime(row.createdAt, locale)}</td>
-          <td dir="ltr" className="text-start font-mono text-xs">
+          <td dir="ltr" className="text-start font-mono text-xs rtl:text-right">
             {row.action}
           </td>
           <td className="text-xs">{row.workspaceName}</td>
@@ -665,7 +683,7 @@ export function AdminAuditView({ data }: { data: { items: AdminAuditRow[] } }) {
               {labelFor(ACTOR_KEYS, row.actorType, t)}
             </Badge>
           </td>
-          <td dir="ltr" className="max-w-40 truncate text-start font-mono text-[11px] text-muted-foreground">
+          <td dir="ltr" className="max-w-40 truncate text-start rtl:text-right font-mono text-[11px] text-muted-foreground">
             {row.entityType} {row.entityId?.slice(0, 8)}
           </td>
         </tr>

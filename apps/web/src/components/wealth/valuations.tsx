@@ -11,7 +11,6 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "@/components/ui/side-dialog";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Valuation } from "@/lib/api/types/wealth";
-import { formatMoney } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
 import { serverCopy } from "@/lib/server-copy";
 import { toast } from "@/lib/toast";
@@ -151,7 +150,7 @@ export function ValuationHistory({
           data={points.map((v) => ({ label: v.date, value: v.value }))}
           series={[{ key: "value", label: t("holdingsUi.valuations.chartValue"), color: SERIES.primary }]}
           format={(v) => money(v, currency)}
-          axisFormat={(v) => formatMoney(v, currency, { locale, compact: true })}
+          axisFormat={(v) => money(v, currency, { compact: true })}
           tickFormat={(label) => formatDay(label, "short", locale === "en" ? undefined : locale)}
           labelFormat={(label) => formatDay(label, undefined, locale === "en" ? undefined : locale)}
           height={180}

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { AuthHeader, AuthNotice, authErrorMessage } from "../auth-form";
 
@@ -36,7 +37,7 @@ export function ForgotPasswordForm() {
         <span className="flex size-10 items-center justify-center rounded-xl bg-info/10 text-info-foreground">
           <MailCheck className="size-5" />
         </span>
-        <AuthHeader title={t("public.auth.checkInbox")} description={<>{t("public.auth.sentReset", { email: sentTo })}</>} />
+        <AuthHeader title={t("public.auth.checkInbox")} description={<>{t("public.auth.sentReset", { email: isolateText(sentTo) })}</>} />
         <p className="text-xs text-muted-foreground">{t("public.auth.spamHint")}</p>
         <div className="flex items-center justify-between text-sm">
           <button
@@ -61,7 +62,7 @@ export function ForgotPasswordForm() {
       <AuthHeader title={t("public.auth.forgotTitle")} description={t("public.auth.forgotDescription")} />
       <div className="space-y-1">
         <Label htmlFor={`${id}-email`}>{t("public.auth.email")}</Label>
-        <Input id={`${id}-email`} type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input id={`${id}-email`} type="email" dir="ltr" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       {error && <AuthNotice tone="error">{error}</AuthNotice>}
       <Button type="submit" className="w-full" loading={busy}>

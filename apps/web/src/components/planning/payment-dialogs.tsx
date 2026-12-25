@@ -29,6 +29,7 @@ import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
 import { accountOptions, Field, FormError, fromOption, NONE, OptionSelect, useCatalog } from "./shared";
+import { duplicateReason, signedPercent } from "./wording";
 
 /** What a payment dialog needs to know about the due payment. */
 export type PayTarget = {
@@ -118,7 +119,7 @@ export function MarkPaidDialog({ target, onClose, onDone }: { target: PayTarget 
         description: result.commitment.nextDueDate ? pk(t, "nextDue", { date: day(result.commitment.nextDueDate) }) : undefined,
       });
       if (result.priceChange) {
-        const pct = result.priceChange.percent === null ? "" : ` (${result.priceChange.percent > 0 ? "+" : ""}${result.priceChange.percent}%)`;
+        const pct = result.priceChange.percent === null ? "" : ` (${signedPercent(result.priceChange.percent)})`;
         toast.info(pk(t, "priceChanged", { pct }), {
           description: pk(t, "priceDesc", {
             from: money(result.priceChange.previous, target.currency),
@@ -180,7 +181,9 @@ export function MarkPaidDialog({ target, onClose, onDone }: { target: PayTarget 
                             {day(candidate.date)} · {candidate.accountName ?? pk(t, "noAccount")} ·{" "}
                             {pk(t, "match", { percent: Math.round(candidate.score * 100) })}
                           </p>
-                          <p className="text-[11px] text-muted-foreground">{candidate.reasons.join(" · ")}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {candidate.reasons.map((reason) => duplicateReason(reason, t, locale)).join(" · ")}
+                          </p>
                         </div>
                         <span className="shrink-0 text-sm font-semibold tabular-nums">{money(candidate.amount, candidate.currency)}</span>
                       </div>

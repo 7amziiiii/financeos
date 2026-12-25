@@ -7,6 +7,7 @@ import { type ReactNode, useState } from "react";
 import { useApp } from "@/components/app/app-context";
 import { EmptyNote, ProgressBar, Section, StatCard, StatusBadge } from "@/components/app/blocks";
 import { BarsChart, SERIES } from "@/components/charts/charts";
+import { monthTick } from "@/components/reports/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ParamTabs } from "@/components/wealth/shared";
@@ -20,6 +21,7 @@ import { drillHref, groupDrillHref } from "./drill";
 import { ProjectPayroll } from "./payroll";
 import { ProjectFormDialog } from "./projects";
 import { RangeSelect } from "./range-select";
+import { categoryName, costGroupLabel, payeeName, projectNote } from "./server-text";
 
 /** A labelled band that says whether the numbers under it happened or are expected. */
 function Band({ kind, title, hint, children }: { kind: "actual" | "estimated"; title: string; hint: string; children: ReactNode }) {
@@ -76,6 +78,7 @@ type Actual = ProjectProfile["actual"];
 /** Categories with their amount and share, each opening the transactions behind it. */
 function CategoryList({ rows, tone, empty }: { rows: Actual["revenueByCategory"]; tone?: "good"; empty: string }) {
   const { money } = useApp();
+  const { t } = useLocale();
   if (!rows.length) return <EmptyNote>{empty}</EmptyNote>;
   return (
     <ul className="space-y-1">
@@ -83,7 +86,7 @@ function CategoryList({ rows, tone, empty }: { rows: Actual["revenueByCategory"]
         <li key={c.categoryId ?? "none"}>
           <Link href={drillHref(c.drill)} className="block rounded-lg px-2 py-1.5 hover:bg-accent/60">
             <span className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-sm">{c.name}</span>
+              <span className="truncate text-sm">{categoryName(c, t)}</span>
               <span className={cn("shrink-0 text-sm tabular-nums", tone === "good" && "text-money-in")}>{money(c.amount)}</span>
             </span>
             <span className="mt-1 flex items-center gap-2">
@@ -177,7 +180,7 @@ export function ProjectProfileView({
         <div className="space-y-1 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
           {profile.warnings.map((w) => (
             <p key={w} className="flex items-center gap-1.5">
-              <CircleAlert className="size-3.5 shrink-0" /> {w}{" "}
+              <CircleAlert className="size-3.5 shrink-0" /> {projectNote(w, t)}{" "}
               <Link href="/settings/currency" className="underline underline-offset-2">
                 {t("businessUi.profile.addRate")}
               </Link>
@@ -233,7 +236,7 @@ export function ProjectProfileView({
                                 href={drillHref(c.drill)}
                                 className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground hover:text-foreground"
                               >
-                                <span className="truncate">{c.name}</span>
+                                <span className="truncate">{categoryName(c, t)}</span>
                                 <span className="shrink-0 tabular-nums">{money(c.amount)}</span>
                               </Link>
                             </li>
@@ -294,7 +297,7 @@ export function ProjectProfileView({
                   {actual.costByGroup.map((g) => (
                     <li key={g.group}>
                       <Link href={groupDrillHref(g.drill, g.categoryIds)} className="flex items-center justify-between gap-3 py-1.5 hover:opacity-80">
-                        <span className="min-w-0 truncate text-sm">{g.label}</span>
+                        <span className="min-w-0 truncate text-sm">{costGroupLabel(g.group, g.label, t)}</span>
                         <span className="shrink-0 text-sm tabular-nums">
                           {money(g.amount)} <span className="text-xs text-muted-foreground">{percentText(g.share)}</span>
                         </span>
@@ -315,7 +318,7 @@ export function ProjectProfileView({
                     <li key={v.counterpartyId ?? v.name}>
                       <Link href={drillHref(v.drill)} className="flex items-center justify-between gap-3 py-1.5 hover:opacity-80">
                         <span className="min-w-0">
-                          <span className="block truncate text-sm">{v.name}</span>
+                          <span className="block truncate text-sm">{payeeName(v, t)}</span>
                           <span className="text-xs text-muted-foreground">{t("business.revenue.payments", { count: v.count })}</span>
                         </span>
                         <span className="shrink-0 text-sm tabular-nums">{money(v.amount)}</span>
@@ -397,7 +400,7 @@ export function ProjectProfileView({
                   ]}
                   format={(v) => money(v)}
                   axisFormat={compact}
-                  tickFormat={(label) => formatMonth(label, monthLocale, true).split(" ")[0] ?? label}
+                  tickFormat={(label) => monthTick(label, monthLocale)}
                   labelFormat={(label) => formatMonth(label, dateLocale)}
                 />
               </Section>
@@ -478,10 +481,12 @@ export function ProjectProfileView({
                     <Hourglass className="size-5 text-muted-foreground" />{" "}
                     {t("businessUi.profile.runwayMonths", { months: new Intl.NumberFormat(uiLocale).format(estimated.runwayMonths) })}
                   </p>
-                  <p className="text-xs text-muted-foreground">{estimated.runwayBasis}</p>
+                  <p className="text-xs text-muted-foreground">{estimated.runwayBasis && projectNote(estimated.runwayBasis, t)}</p>
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">{estimated.runwayUnavailableReason ?? t("businessUi.profile.notEnoughInfo")}</p>
+                <p className="text-sm text-muted-foreground">
+                  {estimated.runwayUnavailableReason ? projectNote(estimated.runwayUnavailableReason, t) : t("businessUi.profile.notEnoughInfo")}
+                </p>
               )}
             </Section>
           </Band>

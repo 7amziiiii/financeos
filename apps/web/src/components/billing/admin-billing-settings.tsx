@@ -19,6 +19,7 @@ import { cn } from "@/lib/cn";
 import { timeAgo } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+import { typedDigits } from "./labels";
 
 type T = ReturnType<typeof useLocale>["t"];
 
@@ -90,13 +91,13 @@ function count(text: string, label: string, nullable: boolean, t: T): number | n
     if (nullable) return null;
     throw new FormError(t("billingUi.settings.errNumber", { label }));
   }
-  const value = Number(trimmed.replace(/,/g, ""));
+  const value = Number(typedDigits(trimmed).replace(/,/g, ""));
   if (!Number.isInteger(value) || value < 0) throw new FormError(t("billingUi.settings.errWhole", { label }));
   return value;
 }
 
 function minor(text: string, currency: string, label: string, t: T): number {
-  const value = parseMoneyInput(text, currency);
+  const value = parseMoneyInput(typedDigits(text), currency);
   if (value === null) throw new FormError(t("billingUi.settings.errAmount", { label, value: text, currency }));
   return value;
 }
@@ -114,7 +115,7 @@ function toInput(form: Form, t: T): BillingConfigInput {
     const field = (key: "workspaces" | "peoplePerWorkspace" | "aiCredits") =>
       `${name} · ${t(key === "workspaces" ? "billingUi.settings.workspaces" : key === "peoplePerWorkspace" ? "billingUi.settings.peoplePerWorkspace" : "billingUi.settings.aiCredits")}`;
     const storage = p.storageGb.trim();
-    const gb = storage ? Number(storage) : null;
+    const gb = storage ? Number(typedDigits(storage)) : null;
     if (gb !== null && !(gb >= 0)) throw new FormError(t("billingUi.settings.errStorage", { name }));
     return {
       limits: {
@@ -297,7 +298,7 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
       ))}
 
       <Section
-        title={t("billingUi.settings.chargeTitle")}
+        title={t("billingUi.settings.chargingTitle")}
         hint={
           view.updatedAt
             ? view.updatedBy

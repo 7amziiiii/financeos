@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import readXlsxFile from "read-excel-file/node";
 import type { ImportMapping, ImportOptions } from "../../../db/schema/types.js";
+import { latinDigits } from "../connectors/values.js";
 
 export const MAX_IMPORT_ROWS = 20_000;
 const HEADER_SCAN_ROWS = 30;
@@ -85,7 +86,7 @@ export async function parseXlsxMatrix(buffer: Buffer, sheet?: string): Promise<{
 
 type MappedField = keyof ImportMapping;
 
-/** Header words seen on English bank, card and Bangladeshi bank / bKash statements. */
+/** Header words seen on English, Arabic and Bangladeshi bank, card and bKash statements. */
 const SYNONYMS: Record<MappedField, string[]> = {
   date: [
     "date",
@@ -102,6 +103,10 @@ const SYNONYMS: Record<MappedField, string[]> = {
     "date & time",
     "created at",
     "তারিখ",
+    "التاريخ",
+    "تاريخ المعاملة",
+    "تاريخ الحركة",
+    "تاريخ القيمة",
   ],
   debit: [
     "debit",
@@ -117,6 +122,9 @@ const SYNONYMS: Record<MappedField, string[]> = {
     "out",
     "outflow",
     "debit amt",
+    "مدين",
+    "سحب",
+    "المسحوبات",
   ],
   credit: [
     "credit",
@@ -132,9 +140,13 @@ const SYNONYMS: Record<MappedField, string[]> = {
     "in",
     "inflow",
     "credit amt",
+    "دائن",
+    "إيداع",
+    "ايداع",
+    "الإيداعات",
   ],
-  amount: ["amount", "transaction amount", "txn amount", "amt", "net amount", "value", "টাকা", "পরিমাণ"],
-  balance: ["balance", "running balance", "closing balance", "available balance", "ledger balance", "balance amount", "ব্যালেন্স"],
+  amount: ["amount", "transaction amount", "txn amount", "amt", "net amount", "value", "টাকা", "পরিমাণ", "المبلغ", "القيمة"],
+  balance: ["balance", "running balance", "closing balance", "available balance", "ledger balance", "balance amount", "ব্যালেন্স", "الرصيد"],
   reference: [
     "ref",
     "reference",
@@ -156,6 +168,10 @@ const SYNONYMS: Record<MappedField, string[]> = {
     "cheque/ref no",
     "chq/ref no",
     "utr",
+    "المرجع",
+    "رقم المرجع",
+    "رقم المعاملة",
+    "رقم الشيك",
   ],
   description: [
     "description",
@@ -171,11 +187,31 @@ const SYNONYMS: Record<MappedField, string[]> = {
     "note",
     "notes",
     "বিবরণ",
+    "الوصف",
+    "البيان",
+    "التفاصيل",
+    "ملاحظات",
   ],
-  merchant: ["merchant", "payee", "vendor", "counterparty", "beneficiary", "to/from", "from/to", "recipient", "receiver", "sender", "party", "name", "payer"],
-  currency: ["currency", "ccy", "cur", "curr"],
-  category: ["category", "categories", "expense category"],
-  type: ["type", "dr/cr", "cr/dr", "debit/credit", "txn type", "transaction type", "d/c", "c/d"],
+  merchant: [
+    "merchant",
+    "payee",
+    "vendor",
+    "counterparty",
+    "beneficiary",
+    "to/from",
+    "from/to",
+    "recipient",
+    "receiver",
+    "sender",
+    "party",
+    "name",
+    "payer",
+    "التاجر",
+    "المستفيد",
+  ],
+  currency: ["currency", "ccy", "cur", "curr", "العملة"],
+  category: ["category", "categories", "expense category", "الفئة"],
+  type: ["type", "dr/cr", "cr/dr", "debit/credit", "txn type", "transaction type", "d/c", "c/d", "النوع"],
 };
 const FIELD_ORDER: MappedField[] = ["date", "debit", "credit", "amount", "balance", "reference", "description", "merchant", "currency", "category", "type"];
 
@@ -224,7 +260,7 @@ export function guessOptions(rows: ParsedSheet["rows"], mapping: ImportMapping):
   let separator = "/";
   if (mapping.date) {
     for (const row of rows.slice(0, 500)) {
-      const value = row.raw[mapping.date] ?? "";
+      const value = latinDigits(row.raw[mapping.date] ?? "");
       if (/^\d{4}-\d{1,2}-\d{1,2}/.test(value)) iso++;
       const match = value.match(/^(\d{1,2})([/.-])(\d{1,2})\2(\d{2,4})/);
       if (!match) continue;

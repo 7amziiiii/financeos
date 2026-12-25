@@ -6,8 +6,8 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { authAccounts, authRateLimits, sessions, twoFactors, userSettings, users, verifications } from "../db/schema/index.js";
 import { env, requireEmailVerification } from "../env.js";
-import { localeForUser, pick } from "../i18n/locale.js";
-import { appLink, type EmailMessage, sendEmail } from "../modules/system/email.service.js";
+import { type Locale, localeForUser, localeFromCookieHeader, pick } from "../i18n/locale.js";
+import { appLink, type EmailMessage, isolateIn, sendEmail } from "../modules/system/email.service.js";
 import { PlatformAuditService } from "../modules/system/platform-audit.service.js";
 import { provisionUser } from "../modules/workspaces/provisioning.js";
 
@@ -24,7 +24,25 @@ export const authMail = { send: (message: EmailMessage) => sendEmail(message) };
 const VERIFICATION_TTL_SECONDS = 60 * 60 * 24;
 const RESET_TTL_SECONDS = 60 * 60;
 
-const firstName = (name: string | null | undefined) => (name ?? "").trim().split(/\s+/)[0] || "there";
+function greeting(locale: Locale, name: string | null | undefined) {
+  const first = (name ?? "").trim().split(/\s+/)[0];
+  return pick(locale, { en: `Hi ${first || "there"},`, ar: first ? `مرحباً ${first}،` : "مرحباً،" });
+}
+
+/**
+ * The language of an email to someone at the other end of this request: the
+ * one they saved, or else the one on their screen. At sign-up nothing is
+ * saved yet (Better Auth sends the link before the account is provisioned).
+ */
+export async function mailLocale(userId: string, request: Request | undefined): Promise<Locale> {
+  const [row] = await db
+    .select({ preferences: userSettings.preferences })
+    .from(userSettings)
+    .where(eq(userSettings.userId, userId))
+    .catch(() => []);
+  return row?.preferences?.locale ?? localeFromCookieHeader(request?.headers.get("cookie"));
+}
+
 const isSafePath = (path: string | null | undefined): path is string => Boolean(path?.startsWith("/") && !path.startsWith("//"));
 
 /** The claims of a Better Auth email token (a JWT): which kind of link it is. */
@@ -117,10 +135,12 @@ async function recordAdminAction(input: {
 }
 
 /** New accounts see the first-run setup; accounts from before it existed are never sent there. */
-async function markOnboardingPending(userId: string) {
+async function markOnboardingPending(userId: string, locale: Locale) {
+  // English is the default and needs no record; the web app saves a later choice.
+  const start = { onboarded: false, ...(locale === "en" ? {} : { locale }) };
   await db
     .update(userSettings)
-    .set({ preferences: sql`${userSettings.preferences} || '{"onboarded": false}'::jsonb` })
+    .set({ preferences: sql`${userSettings.preferences} || ${JSON.stringify(start)}::jsonb` })
     .where(eq(userSettings.userId, userId));
 }
 
@@ -155,8 +175,8 @@ export const auth = betterAuth({
     requireEmailVerification,
     resetPasswordTokenExpiresIn: RESET_TTL_SECONDS,
     revokeSessionsOnPasswordReset: true,
-    sendResetPassword: async ({ user, token }) => {
-      const locale = await localeForUser(user.id);
+    sendResetPassword: async ({ user, token }, request) => {
+      const locale = await mailLocale(user.id, request);
       await authMail.send({
         to: user.email,
         locale,
@@ -164,7 +184,7 @@ export const auth = betterAuth({
         preview: pick(locale, { en: "Choose a new password for your account.", ar: "اختر كلمة مرور جديدة لحسابك." }),
         heading: pick(locale, { en: "Reset your password", ar: "إعادة تعيين كلمة المرور" }),
         paragraphs: [
-          pick(locale, { en: `Hi ${firstName(user.name)},`, ar: `مرحباً ${firstName(user.name)}،` }),
+          greeting(locale, user.name),
           pick(locale, {
             en: "We got a request to reset the password of your FinanceOS account. Choose a new one with the button below.",
             ar: "وصلنا طلب لإعادة تعيين كلمة مرور حسابك في FinanceOS. اختر كلمة مرور جديدة بالزر أدناه.",
@@ -180,15 +200,15 @@ export const auth = betterAuth({
         }),
       });
     },
-    onPasswordReset: async ({ user }) => {
-      const locale = await localeForUser(user.id);
+    onPasswordReset: async ({ user }, request) => {
+      const locale = await mailLocale(user.id, request);
       await authMail.send({
         to: user.email,
         locale,
         subject: pick(locale, { en: "Your FinanceOS password was changed", ar: "تم تغيير كلمة مرور FinanceOS الخاصة بك" }),
         heading: pick(locale, { en: "Your password was changed", ar: "تم تغيير كلمة المرور" }),
         paragraphs: [
-          pick(locale, { en: `Hi ${firstName(user.name)},`, ar: `مرحباً ${firstName(user.name)}،` }),
+          greeting(locale, user.name),
           pick(locale, {
             en: "The password of your FinanceOS account was just reset, and every device was signed out.",
             ar: "أُعيد تعيين كلمة مرور حسابك في FinanceOS للتو، وتم تسجيل الخروج من كل الأجهزة.",
@@ -211,11 +231,11 @@ export const auth = betterAuth({
       await authMail.send({
         to: user.email,
         locale,
-        subject: pick(locale, { en: "You already have an FinanceOS account", ar: "لديك حساب FinanceOS بالفعل" }),
+        subject: pick(locale, { en: "You already have a FinanceOS account", ar: "لديك حساب FinanceOS بالفعل" }),
         heading: pick(locale, { en: "You already have an account", ar: "لديك حساب بالفعل" }),
         paragraphs: [
           pick(locale, {
-            en: "Someone tried to create an FinanceOS account with this email address, but it already has one.",
+            en: "Someone tried to create a FinanceOS account with this email address, but it already has one.",
             ar: "حاول أحد إنشاء حساب FinanceOS بعنوان البريد هذا، لكن لديه حساب بالفعل.",
           }),
           pick(locale, {
@@ -235,9 +255,9 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
     expiresIn: VERIFICATION_TTL_SECONDS,
-    sendVerificationEmail: async ({ user, url, token }) => {
+    sendVerificationEmail: async ({ user, url, token }, request) => {
       const claims = tokenClaims(token);
-      const locale = await localeForUser(user.id);
+      const locale = await mailLocale(user.id, request);
       if (claims.updateTo && claims.requestType === "change-email-verification") {
         await authMail.send({
           to: claims.updateTo,
@@ -247,7 +267,7 @@ export const auth = betterAuth({
           paragraphs: [
             pick(locale, {
               en: `Confirm ${claims.updateTo} as the new sign-in address of your FinanceOS account.`,
-              ar: `أكّد أن ${claims.updateTo} هو عنوان تسجيل الدخول الجديد لحسابك في FinanceOS.`,
+              ar: `أكّد أن ${isolateIn(locale, claims.updateTo)} هو عنوان تسجيل الدخول الجديد لحسابك في FinanceOS.`,
             }),
           ],
           action: { label: pick(locale, { en: "Confirm new email", ar: "أكّد البريد الجديد" }), url: landOn(url, "email-changed") },
@@ -265,7 +285,7 @@ export const auth = betterAuth({
         preview: pick(locale, { en: "One click to finish setting up your account.", ar: "نقرة واحدة لإكمال إعداد حسابك." }),
         heading: pick(locale, { en: "Confirm your email address", ar: "أكّد عنوان بريدك الإلكتروني" }),
         paragraphs: [
-          pick(locale, { en: `Hi ${firstName(user.name)},`, ar: `مرحباً ${firstName(user.name)}،` }),
+          greeting(locale, user.name),
           pick(locale, {
             en: "Confirm this is your email address to finish setting up FinanceOS.",
             ar: "أكّد أن هذا عنوان بريدك الإلكتروني لإكمال إعداد FinanceOS.",
@@ -273,7 +293,7 @@ export const auth = betterAuth({
         ],
         action: { label: pick(locale, { en: "Verify email", ar: "تحقق من البريد" }), url: landOn(url, "verified") },
         footnote: pick(locale, {
-          en: "This link expires in 24 hours. If you did not create an FinanceOS account, you can ignore this email.",
+          en: "This link expires in 24 hours. If you did not create a FinanceOS account, you can ignore this email.",
           ar: "تنتهي صلاحية هذا الرابط خلال 24 ساعة. إن لم تنشئ حساب FinanceOS، فيمكنك تجاهل هذه الرسالة.",
         }),
       });
@@ -283,15 +303,15 @@ export const auth = betterAuth({
     changeEmail: {
       enabled: true,
       // A verified address approves the change first; the new address then confirms it.
-      sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
-        const locale = await localeForUser(user.id);
+      sendChangeEmailConfirmation: async ({ user, newEmail, url }, request) => {
+        const locale = await mailLocale(user.id, request);
         await authMail.send({
           to: user.email,
           locale,
           subject: pick(locale, { en: "Approve your email change", ar: "وافق على تغيير بريدك الإلكتروني" }),
           heading: pick(locale, { en: "Approve your email change", ar: "وافق على تغيير بريدك الإلكتروني" }),
           paragraphs: [
-            pick(locale, { en: `Hi ${firstName(user.name)},`, ar: `مرحباً ${firstName(user.name)}،` }),
+            greeting(locale, user.name),
             pick(locale, {
               en: "Someone, hopefully you, asked to change the sign-in email of your FinanceOS account. If this was you, approve it below and we will send a last link to the new address.",
               ar: "طلب شخص ما، نأمل أن يكون أنت، تغيير بريد تسجيل الدخول في حساب FinanceOS. إن كنت أنت، فوافق بالزر أدناه وسنرسل رابطاً أخيراً إلى البريد الجديد.",
@@ -371,9 +391,12 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        after: async (user) => {
+        after: async (user, context) => {
           await provisionUser({ id: user.id, email: user.email, name: user.name });
-          await markOnboardingPending(user.id);
+          // An account an admin creates is not in the language of the admin's screen.
+          const own = !context?.path?.startsWith("/admin/");
+          const cookie = (context?.headers ?? context?.request?.headers)?.get("cookie");
+          await markOnboardingPending(user.id, localeFromCookieHeader(own ? cookie : null));
         },
       },
     },

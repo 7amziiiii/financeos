@@ -1,6 +1,8 @@
+import { COMMITMENT_KIND_LABELS, FREQUENCY_LABELS, SUBSCRIPTION_STATUS_LABELS } from "@financeos/core";
+import { StreamableFile } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { anomalyArabic } from "../../src/i18n/anomaly.ar.js";
-import { localizeResponse } from "../../src/i18n/response.ar.js";
+import { arabicLabel, localizeResponse } from "../../src/i18n/response.ar.js";
 
 describe("Arabic responses", () => {
   it("translates derived labels and stored alert text, leaving other fields alone", () => {
@@ -13,6 +15,19 @@ describe("Arabic responses", () => {
       items: [{ title: "Rent", statusLabel: "التجديد مستحق", frequencyLabel: "كل أسبوعين", name: "Monthly", at }],
       finding: { title: "ارتفاع", body: "b" },
     });
+  });
+
+  it("has Arabic for every label the services derive", () => {
+    const labels = [FREQUENCY_LABELS, COMMITMENT_KIND_LABELS, SUBSCRIPTION_STATUS_LABELS].flatMap((map) => Object.values(map));
+    expect(labels.filter((label) => arabicLabel(label) === label)).toEqual([]);
+  });
+
+  it("hands downloads through untouched and leaves the service's own objects alone", () => {
+    const file = new StreamableFile(Buffer.from('{"statusLabel":"Active"}'));
+    expect(localizeResponse(file)).toBe(file);
+    const row = { statusLabel: "Active" };
+    localizeResponse(row);
+    expect(row.statusLabel).toBe("Active");
   });
 
   it("words the engine's spending alerts in Arabic", () => {

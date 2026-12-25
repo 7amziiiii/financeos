@@ -18,14 +18,17 @@ import {
   transactionQuery,
   transactionUpdate,
 } from "@financeos/core";
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Put, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseInterceptors } from "@nestjs/common";
 import { z } from "zod";
 import type { WorkspaceContext } from "../../common/context.js";
 import { Ctx, RequireManage, WorkspaceScoped } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
+import { translateErrorMessage } from "../../i18n/errors.ar.js";
+import { localeFromCookieHeader } from "../../i18n/locale.js";
 import { AccountsService } from "./accounts.service.js";
 import { CategoriesService, CounterpartiesService, ProjectsService, RulesService } from "./catalog.service.js";
 import { FxService } from "./fx.service.js";
+import { LocalizeReviewReason } from "./review-reason.ar.js";
 import { TransactionsService } from "./transactions.service.js";
 
 const uuidParam = new ParseUUIDPipe({ version: "7" });
@@ -33,6 +36,7 @@ const voidBody = z.object({ reason: z.string().max(200).optional() });
 
 @Controller("transactions")
 @WorkspaceScoped()
+@UseInterceptors(LocalizeReviewReason)
 export class TransactionsController {
   constructor(@Inject(TransactionsService) private readonly service: TransactionsService) {}
 
@@ -68,8 +72,10 @@ export class TransactionsController {
 
   @Post("bulk")
   @HttpCode(200)
-  bulk(@Ctx() ctx: WorkspaceContext, @Body(zod(bulkTransactionAction)) input: z.input<typeof bulkTransactionAction>) {
-    return this.service.bulk(ctx, input);
+  async bulk(@Ctx() ctx: WorkspaceContext, @Body(zod(bulkTransactionAction)) input: z.input<typeof bulkTransactionAction>, @Headers("cookie") cookie?: string) {
+    const result = await this.service.bulk(ctx, input);
+    const locale = localeFromCookieHeader(cookie);
+    return { ...result, failures: result.failures.map((failure) => ({ ...failure, message: translateErrorMessage(failure.message, locale) })) };
   }
 
   @Get(":id/duplicates")

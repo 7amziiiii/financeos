@@ -40,6 +40,8 @@ describe("money", () => {
     expect(parseMoneyInput("40,000.50")).toBe(4_000_050);
     expect(parseMoneyInput("1,00,000")).toBe(10_000_000);
     expect(parseMoneyInput("১৫০০০")).toBe(1_500_000);
+    expect(parseMoneyInput("١٬٥٠٠٫٢٥")).toBe(150_025);
+    expect(parseMoneyInput("۵۰۰")).toBe(50_000);
     expect(parseMoneyInput("12.345")).toBeNull();
     expect(parseMoneyInput("-5")).toBeNull();
     expect(parseMoneyInput("abc")).toBeNull();

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient, safeNext } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
+import { isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { AuthHeader, ResendVerification } from "../auth-form";
 
@@ -53,7 +54,7 @@ function ResendForAddress({ next, initial = "" }: { next: string; initial?: stri
     <div className="space-y-3">
       <div className="space-y-1">
         <Label htmlFor={`${id}-email`}>{t("public.auth.yourEmail")}</Label>
-        <Input id={`${id}-email`} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} />
+        <Input id={`${id}-email`} type="email" dir="ltr" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} />
       </div>
       {valid ? (
         <ResendVerification key={email} email={email} next={next} label={t("public.auth.newVerification")} />
@@ -137,7 +138,13 @@ export function VerifyEmailView() {
         icon={MailCheck}
         tone="info"
         title={params.get("email") ? t("public.auth.checkInbox") : t("public.auth.verifyEmail")}
-        description={params.get("email") ? <>{t("public.auth.verifyToContinue", { email })}</> : <>{t("public.auth.confirmWithLink", { email })}</>}
+        description={
+          params.get("email") ? (
+            <>{t("public.auth.verifyToContinue", { email: isolateText(email) })}</>
+          ) : (
+            <>{t("public.auth.confirmWithLink", { email: isolateText(email) })}</>
+          )
+        }
       >
         <ResendVerification email={email} next={next} label={params.get("email") ? t("public.auth.resend") : t("public.auth.sendLink")} />
       </Frame>

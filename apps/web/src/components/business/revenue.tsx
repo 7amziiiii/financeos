@@ -56,11 +56,11 @@ function ShareList({ rows, empty }: { rows: ShareRow[]; empty: string }) {
 }
 
 export function RevenueView({ data, preset }: { data: RevenueAnalytics; preset: string }) {
-  const { money, isBusiness } = useApp();
+  const { money, isBusiness, locale: numberLocale, dateLocale } = useApp();
   const { t, locale } = useLocale();
   const number = new Intl.NumberFormat(locale);
   const shortMonth = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
-  const day = (value: string) => formatDay(value, "short", locale);
+  const day = (value: string) => formatDay(value, "short", dateLocale);
   const sourceLabel = (value: string, fallback: string) => {
     const source = TRANSACTION_SOURCES.find((source) => source === value);
     return source ? t(`business.revenue.sources.${source}`) : fallback;
@@ -70,7 +70,7 @@ export function RevenueView({ data, preset }: { data: RevenueAnalytics; preset: 
     return frequency ? t(`planning.schedule.${frequency}`) : value.replace(/_/g, "-");
   };
   const { totals } = data;
-  const compact = (v: number) => formatMoney(v, data.currency, { locale, compact: true });
+  const compact = (v: number) => formatMoney(v, data.currency, { locale: numberLocale, compact: true });
   const hasRevenue = totals.gross !== 0 || totals.refunds !== 0 || totals.previous !== 0;
 
   return (
@@ -136,7 +136,7 @@ export function RevenueView({ data, preset }: { data: RevenueAnalytics; preset: 
               format={(v) => money(v)}
               axisFormat={compact}
               tickFormat={(label) => shortMonth.format(new Date(`${label}-01T00:00:00Z`))}
-              labelFormat={(label) => formatMonth(label, locale)}
+              labelFormat={(label) => formatMonth(label, dateLocale)}
             />
           </Section>
           <div className="grid gap-4 lg:grid-cols-2">

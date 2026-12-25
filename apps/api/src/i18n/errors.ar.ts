@@ -33,6 +33,30 @@ export const ERROR_MESSAGES_AR: Readonly<Record<string, string>> = {
   "Platform administrators only": "لمديري المنصة فقط",
   "You are not a member of that workspace": "لست عضواً في مساحة العمل هذه",
 
+  "This request did not come from the app. Reload the page and try again.": "لم يصدر هذا الطلب من التطبيق. أعد تحميل الصفحة وحاول مرة أخرى.",
+  "Type the email address of your account exactly to confirm": "اكتب البريد الإلكتروني لحسابك كما هو للتأكيد",
+  "Delete your own account from Settings → Data & account": "احذف حسابك من الإعدادات ← البيانات والحساب",
+  "Unknown timezone": "منطقة زمنية غير معروفة",
+  "Currency must be a three-letter ISO code": "يجب أن تكون العملة رمز ISO من ثلاثة أحرف",
+  "Expected income needs an income category": "اختر تصنيف دخل للمال الذي تنتظر استلامه",
+  "That is an income category; choose an expense category": "هذا تصنيف دخل، اختر تصنيف مصروف",
+  "Admins can change members and viewers, and only to member or viewer": "المدير يقدر يغيّر دور العضو أو المشاهد فقط، وإلى عضو أو مشاهد فقط",
+  "You can't change this person's role": "لا يمكنك تغيير دور هذا الشخص",
+  "You can't leave your only workspace. Create another one first.": "هذا دفترك الوحيد ولا يمكنك الخروج منه. أنشئ دفترًا آخر أولًا.",
+  "Admins can invite members and viewers. Only the owner can add admins.": "المدير يقدر يدعو أعضاء ومشاهدين. المالك فقط يضيف المديرين.",
+  "You can't invite people with that role": "لا يمكنك دعوة أشخاص بهذا الدور",
+  "This connection has no webhook secret; rotate the webhook to create one": "لا توجد كلمة سر لهذا الربط. أنشئ كلمة سر جديدة.",
+  "Webhook runs are retried by the sender; sync the integration instead": "هذه البيانات يعيد إرسالها المصدر. اضغط «تحديث» على الربط.",
+  "This import is already running": "هذا الملف يُضاف الآن",
+  "Attach a file in the `file` field": "أرفق ملفًا",
+  "Attach the statement in the `file` field": "أرفق كشف الحساب",
+  "Attach a screenshot, photo or PDF in the `file` field": "أرفق لقطة شاشة أو صورة أو ملف PDF",
+  "The file isn't in the bucket any more.": "الملف لم يعد موجودًا في مكان التخزين.",
+  "This file is in the bucket named in the server's .env (S3_BUCKET), which is no longer set":
+    "هذا الملف محفوظ في مكان تخزين محدد في إعدادات الخادم (S3_BUCKET) ولم يعد موجودًا",
+  "This file is in the bucket that was set up in Admin → Storage, which has since been removed. Save those settings again to open it":
+    "هذا الملف محفوظ في مكان تخزين تم حذفه من الإدارة ← التخزين. احفظ إعداداته من جديد لتفتحه",
+
   // Workspaces, roles and teams
   "Viewers can't make changes": "المشاهدون لا يمكنهم إجراء تغييرات",
   "Viewers can look but not change anything": "المشاهد يمكنه الاطلاع فقط دون تغيير أي شيء",
@@ -142,7 +166,7 @@ export const ERROR_MESSAGES_AR: Readonly<Record<string, string>> = {
   "Metadata must be at most 8 KB of JSON": "يجب ألا تتجاوز البيانات الوصفية 8 كيلوبايت",
   "Write what to remember": "اكتب ما تريد تذكّره",
   "Attach the payment screenshot": "أرفق لقطة شاشة الدفع",
-  "Enter a number of credits": "أدخل عدد الرصيد",
+  "Enter a number of credits": "أدخل عدد الوحدات",
   "Bucket names are at least 3 characters": "أسماء الحاويات 3 أحرف على الأقل",
   "The account ID is 32 characters (0-9, a-f): Cloudflare dashboard → R2 → Account details":
     "معرّف الحساب 32 حرفاً (0-9، a-f): لوحة Cloudflare ← R2 ← تفاصيل الحساب",
@@ -174,16 +198,131 @@ export const ERROR_MESSAGES_AR: Readonly<Record<string, string>> = {
   "Un-post the run before deleting it": "ألغِ ترحيل المسير قبل حذفه",
   "This run is already posted": "تم ترحيل هذا المسير بالفعل",
   "This run is not posted": "هذا المسير غير مُرحّل",
-  "Only failed or partial runs can be retried": "يمكن إعادة المحاولة للمسيرات الفاشلة أو الجزئية فقط",
+  "Only failed or partial runs can be retried": "يمكن إعادة محاولة عمليات المزامنة الفاشلة أو الجزئية فقط",
   "The run has no employees": "مسير الرواتب لا يحتوي على موظفين",
   "Someone in this run is already paid. Undo their salary payment first.": "تم دفع راتب أحد الأشخاص في هذا المسير بالفعل. ألغِ دفع راتبه أولاً.",
   "This salary is already paid. Undo the payment to change it.": "تم دفع هذا الراتب بالفعل. ألغِ الدفعة لتعديله.",
 
-  // Integrations, AI and rate limits
+  "This installation isn't billed; everything is already unlocked": "هذه النسخة غير مفوترة، وكل الميزات متاحة بالفعل",
+  "That credit pack is no longer offered": "لم تعد باقة الوحدات هذه متاحة",
+  "There's no paid plan to change": "لا توجد خطة مدفوعة لتغييرها",
+  "Could not start the payment; try again": "تعذّر بدء الدفع، حاول مرة أخرى",
+  "There is no card subscription to manage": "لا يوجد اشتراك بالبطاقة لإدارته",
+  "There is no card subscription to change": "لا يوجد اشتراك بالبطاقة لتغييره",
+
+  // Files, captures and imports
+  "The file is empty": "الملف فارغ",
+  "Files can be at most 12 MB": "الحد الأقصى لحجم الملف 12 ميغابايت",
+  "This file is not a valid PDF": "هذا الملف ليس ملف PDF صالحاً",
+  "This image could not be read. Upload a PNG, JPEG or WebP screenshot or photo.": "تعذّرت قراءة هذه الصورة. ارفع لقطة شاشة أو صورة بصيغة PNG أو JPEG أو WebP.",
+  "This HEIC photo could not be converted. Upload a screenshot or a JPEG instead (on iPhone: Settings → Camera → Formats → Most Compatible).":
+    "تعذّر تحويل صورة HEIC هذه. ارفع لقطة شاشة أو صورة JPEG بدلاً منها (على iPhone: الإعدادات ← الكاميرا ← التنسيقات ← الأكثر توافقاً).",
+  "This capture has no file": "لا يوجد ملف لهذا الالتقاط",
+  "The billing cycle or next renewal date is missing": "دورة الفوترة أو تاريخ التجديد القادم غير محدد",
+  "A transaction in this capture was deleted": "حُذفت معاملة من هذا الالتقاط",
+  "This looks like a transaction that is already recorded. Confirm again with allowDuplicates to post it anyway.":
+    "تبدو هذه معاملة مسجلة بالفعل. أكّد مرة أخرى إن أردت ترحيلها على أي حال.",
+  "Posted captures cannot be discarded; void their transactions instead": "لا يمكن تجاهل الالتقاطات المرحّلة؛ ألغِ معاملاتها بدلاً من ذلك",
+  "This item is not a possible duplicate": "هذا البند ليس تكراراً محتملاً",
+  "Only recurring or subscription candidates can be tracked": "يمكن تتبّع البنود المتكررة أو الاشتراكات المقترحة فقط",
+  "That suggestion was already confirmed or discarded": "تم تأكيد هذا الاقتراح أو تجاهله بالفعل",
+  "Map the date column": "حدّد عمود التاريخ",
+  "Map an amount column, or the debit and credit columns": "حدّد عمود المبلغ، أو عمودي المدين والدائن",
+  "This import is still running; wait for it to finish": "ما زال هذا الاستيراد جارياً، انتظر حتى ينتهي",
+  "This integration is disconnected. Reconnect it with new credentials.": "هذا التكامل مقطوع. أعد ربطه ببيانات اعتماد جديدة.",
+  "The stored credentials cannot be decrypted. Reconnect this integration.": "تعذّر فك تشفير بيانات الاعتماد المحفوظة. أعد ربط هذا التكامل.",
+
+  // Ledger rules the forms can reach
+  "A transfer needs a destination account": "التحويل يحتاج إلى حساب وجهة",
+  "That is an income category": "هذه فئة دخل",
+  "That is an expense category": "هذه فئة مصروفات",
+  "Required to post": "مطلوب للترحيل",
+  "Expected a period as YYYY-MM": "متوقع فترة بصيغة YYYY-MM",
+};
+
+/** "<Record> not found": the adjective agrees with the noun, so each record is written out. */
+const NOT_FOUND_AR: Readonly<Record<string, string>> = {
+  "API key": "مفتاح الـ API غير موجود",
+  Account: "الحساب غير موجود",
+  Asset: "الأصل غير موجود",
+  Attachment: "المرفق غير موجود",
+  Budget: "الميزانية غير موجودة",
+  Capture: "الالتقاط غير موجود",
+  Category: "الفئة غير موجودة",
+  Commitment: "الالتزام غير موجود",
+  Contribution: "المساهمة غير موجودة",
+  Conversation: "المحادثة غير موجودة",
+  Counterparty: "الطرف المقابل غير موجود",
+  Employee: "الموظف غير موجود",
+  File: "الملف غير موجود",
+  Goal: "الهدف غير موجود",
+  Image: "الصورة غير موجودة",
+  Import: "عملية الاستيراد غير موجودة",
+  "Inbox item": "البند غير موجود في الصندوق",
+  Integration: "التكامل غير موجود",
+  Investment: "الاستثمار غير موجود",
+  Invitation: "الدعوة غير موجودة",
+  Liability: "الالتزام المالي غير موجود",
+  "Linked transaction": "المعاملة المرتبطة غير موجودة",
+  Member: "العضو غير موجود",
+  Membership: "العضوية غير موجودة",
+  Memory: "الملاحظة غير موجودة",
+  Message: "الرسالة غير موجودة",
+  Occurrence: "الدفعة المجدولة غير موجودة",
+  "Parent category": "الفئة الرئيسية غير موجودة",
+  "Payroll item": "بند الراتب غير موجود",
+  "Payroll run": "مسير الرواتب غير موجود",
+  Project: "المشروع غير موجود",
+  Receivable: "المستحق غير موجود",
+  Report: "التقرير غير موجود",
+  Rule: "القاعدة غير موجودة",
+  Subscription: "الاشتراك غير موجود",
+  Suggestion: "الاقتراح غير موجود",
+  "Support request": "طلب الدعم غير موجود",
+  "Sync run": "عملية المزامنة غير موجودة",
+  Transaction: "المعاملة غير موجودة",
+  User: "المستخدم غير موجود",
+  Valuation: "التقييم غير موجود",
+  Webhook: "الـ webhook غير موجود",
+  Workspace: "مساحة العمل غير موجودة",
+};
+
+/** "A loan cannot be money in": the transaction type as a definite noun, with its verb. */
+const TYPE_CANNOT_BE_AR: Readonly<Record<string, string>> = {
+  expense: "لا يمكن أن يكون المصروف",
+  income: "لا يمكن أن يكون الدخل",
+  transfer: "لا يمكن أن يكون التحويل",
+  refund: "لا يمكن أن يكون الاسترداد",
+  adjustment: "لا يمكن أن تكون التسوية",
+  investment: "لا يمكن أن يكون الاستثمار",
+  "asset purchase": "لا يمكن أن يكون شراء الأصل",
+  "debt payment": "لا يمكن أن يكون سداد الدين",
+  loan: "لا يمكن أن يكون القرض",
+  equity: "لا يمكن أن تكون حركة حقوق الملكية",
 };
 
 /** Interpolated messages: `$1`, `$2` are the captured values, kept as they are. */
 export const ERROR_PATTERNS_AR: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^Paying with (?:card \(Stripe\)|SSLCommerz) isn't available$/, "طريقة الدفع هذه غير متاحة"],
+  [/^No monthly price in (\S+) is set for (.+)$/, "لا يوجد سعر شهري بعملة $1 لباقة $2"],
+  [/^No yearly price in (\S+) is set for (.+)$/, "لا يوجد سعر سنوي بعملة $1 لباقة $2"],
+  [/^Two credit packs are called "(.+)"$/, 'يوجد حزمتان باسم "$1"'],
+  [
+    /^Your card subscription couldn't be cancelled \((.+)\)\. Try again, or cancel it in Plan & billing first\.$/s,
+    "تعذّر إلغاء الاشتراك المدفوع بالبطاقة ($1). حاول مرة أخرى، أو ألغِه أولًا من «الباقة والدفع».",
+  ],
+  [/^Could not connect to (.+?): (.+)$/s, "تعذّر الاتصال بـ $1: $2"],
+  [/^(.+) does not sync; it receives webhooks$/, "$1 يرسل البيانات بنفسه ولا يحتاج إلى تحديث"],
+  [/^This import is (?:\w+); its mapping can no longer change$/, "لا يمكن تغيير ترتيب الأعمدة الآن"],
+  [/^Preview the import before committing it \(it is \w+\)$/, "راجع البيانات قبل إضافتها"],
+  [/^File storage isn't working: (.+)$/s, "تعذّر حفظ الملفات: $1"],
+  [/^Couldn't save the file: (.+)$/s, "تعذّر حفظ الملف: $1"],
+  [
+    /^([\d,]+) files are stored in this bucket and won't open without these settings\..+$/,
+    "يوجد $1 ملف في مكان التخزين هذا، ولن تفتح بدون هذه الإعدادات. انسخها إلى تخزين الخادم أولًا، أو احذف الإعدادات على أي حال.",
+  ],
+  [/^Invalid credentials: (.+)$/s, "بيانات الدخول غير صحيحة: $1"],
+  [/^Invalid config: (.+)$/s, "الإعدادات غير صحيحة: $1"],
   [/^Unsupported file type (.+)$/, "نوع الملف $1 غير مدعوم"],
   [/^Unknown integration provider "(.+)"$/, 'مزوّد التكامل "$1" غير معروف'],
   [/^(.+) is coming soon and cannot be connected yet$/, "$1 قادم قريباً ولا يمكن ربطه الآن"],
@@ -191,8 +330,53 @@ export const ERROR_PATTERNS_AR: ReadonlyArray<readonly [RegExp, string]> = [
   [/^(.+) cannot send test events$/, "$1 لا يمكنه إرسال أحداث تجريبية"],
   [/^"(.+)" \(mapped to (.+)\) is not a column in this file$/, 'العمود "$1" (المطابَق مع $2) غير موجود في هذا الملف'],
   [/^Choose the account (.+) records land in$/, "اختر الحساب الذي تُسجَّل فيه سجلات $1"],
+  [/^Choose the account to pay (.+) from$/, "اختر الحساب الذي سيُدفع منه إلى $1"],
   [/^Choose the account (.+) was paid from$/, "اختر الحساب الذي دُفع منه راتب $1"],
   [/^Enter the amount paid in (.+)$/, "أدخل المبلغ المدفوع بعملة $1"],
+  [/^No (\S+)→(\S+) exchange rate for (.+)\. Add one in Settings → Currency\.$/, "لا يوجد سعر صرف من $1 إلى $2 بتاريخ $3. أضفه من الإعدادات ← العملة."],
+  [
+    /^No (\S+)→(\S+) exchange rate for (.+)\. Add one in Settings → Currency, or enter the converted amount\.$/,
+    "لا يوجد سعر صرف من $1 إلى $2 بتاريخ $3. أضفه من الإعدادات ← العملة، أو أدخل المبلغ بعد التحويل.",
+  ],
+  [
+    /^(.+) has (\d+) linked transactions?\. Void them too, or mark it as sold or disposed instead\.$/,
+    "عدد المعاملات المرتبطة بـ $1: $2. ألغِها أيضاً، أو سجّله كمباع أو مستبعد بدلاً من ذلك.",
+  ],
+  [
+    /^(.+) has (\d+) linked transactions?\. Void them too, or close the investment instead\.$/,
+    "عدد المعاملات المرتبطة بـ $1: $2. ألغِها أيضاً، أو أغلق الاستثمار بدلاً من ذلك.",
+  ],
+  [
+    /^(.+) has (\d+) linked transactions?\. Void them too, or cancel the liability instead\.$/,
+    "عدد المعاملات المرتبطة بـ $1: $2. ألغِها أيضاً، أو ألغِ الالتزام المالي بدلاً من ذلك.",
+  ],
+  [
+    /^(.+) has (\d+) linked transactions?\. Void them too, or cancel it instead\.$/,
+    "عدد المعاملات المرتبطة بـ $1: $2. ألغِها أيضاً، أو ألغِ المستحق بدلاً من ذلك.",
+  ],
+  [
+    /^The principal part \((.+)\) is more than the outstanding (.+)\. Record the difference as interest or pay less\.$/,
+    "الجزء المسدد من أصل الدين ($1) أكبر من المتبقي $2. سجّل الفرق كفائدة أو ادفع أقل.",
+  ],
+  [/^The cost basis released \((.+)\) is more than what is still invested \((.+)\)$/, "أساس التكلفة المحرَّر ($1) أكبر من المبلغ المستثمر المتبقي ($2)"],
+  [/^That is more than the (.+) this goal holds$/, "هذا أكبر من المبلغ الموجود في هذا الهدف $1"],
+  [/^(.+) has already been received; the amount cannot be less$/, "تم استلام $1 بالفعل، ولا يمكن أن يكون المبلغ أقل من ذلك"],
+  [/^(.+) is already sold$/, "$1 مباع بالفعل"],
+  [/^(.+) is already disposed$/, "$1 مستبعد بالفعل"],
+  [/^This capture is already posted$/, "تم ترحيل هذا الالتقاط بالفعل"],
+  [/^This capture is already confirmed$/, "تم تأكيد هذا الالتقاط بالفعل"],
+  [/^This capture is already discarded$/, "تم تجاهل هذا الالتقاط بالفعل"],
+  [/^This capture is already failed$/, "فشلت قراءة هذا الالتقاط"],
+  [/^This invitation was already accepted$/, "قُبلت هذه الدعوة بالفعل"],
+  [/^This invitation was already revoked$/, "سُحبت هذه الدعوة بالفعل"],
+  [/^This invitation was already expired$/, "انتهت صلاحية هذه الدعوة بالفعل"],
+  [
+    /^This invitation is for (.+), but you are signed in as (.+)\. Sign in with the invited address to accept it\.$/,
+    "هذه الدعوة موجهة إلى $1، لكنك مسجّل الدخول باسم $2. سجّل الدخول بالعنوان المدعو لقبولها.",
+  ],
+  [/^There is no sheet called "(.+)"\. Sheets: (.+)$/, 'لا توجد ورقة باسم "$1". الأوراق: $2'],
+  [/^This file has more than (.+) rows\. Split it and import the parts\.$/, "يحتوي هذا الملف على أكثر من $1 صف. قسّمه واستورد الأجزاء."],
+  [/^This pack has no price in (.+)$/, "لا يوجد سعر لهذه الباقة بعملة $1"],
   [/^(.+) is archived$/, "$1 مؤرشف"],
   [/^(.+) is cancelled$/, "$1 ملغى"],
   [/^(.+) is already paid$/, "$1 مدفوع بالفعل"],
@@ -210,7 +394,15 @@ export const ERROR_PATTERNS_AR: ReadonlyArray<readonly [RegExp, string]> = [
     /^The assistant can keep (\d+) notes\. Remove some in Settings → AI first\.$/,
     "يمكن للمساعد الاحتفاظ بـ $1 ملاحظة كحد أقصى. أزل بعضها من الإعدادات ← الذكاء الاصطناعي أولاً.",
   ],
-  [/^Your (.+) plan includes (.+)\. Upgrade your plan to create more\.$/, "تتضمن خطة $1 $2. رقِّ خطتك لإنشاء المزيد."],
+  [/^Your (.+) plan includes ([\d,]+) workspaces?\. Upgrade your plan to create more\.$/, "عدد مساحات العمل في خطة $1: $2. رقِّ خطتك لإنشاء المزيد."],
+  [
+    /^The (.+) plan allows ([\d,]+) (?:person|people) per workspace, open invitations included \(([\d,]+) now\)\. The workspace owner can upgrade to add more\.$/,
+    "الحد الأقصى للأشخاص في كل مساحة عمل ضمن خطة $1 هو $2، بما في ذلك الدعوات المفتوحة (العدد الآن $3). يمكن لمالك مساحة العمل ترقية الخطة لإضافة المزيد.",
+  ],
+  [
+    /^This file would go over the (.+) of storage on the (.+) plan \((.+) used\)\. Upgrade the plan or delete files you no longer need\.$/,
+    "يتجاوز هذا الملف مساحة التخزين $1 في خطة $2 (المستخدم $3). رقِّ الخطة أو احذف الملفات التي لم تعد بحاجة إليها.",
+  ],
   [
     /^API keys and AI agents \(MCP\) aren't included in the (.+) plan\. Upgrade to Pro to use them\.$/,
     "مفاتيح الـ API ووكلاء الذكاء الاصطناعي (MCP) غير مشمولة في خطة $1. رقِّ إلى Pro لاستخدامها.",
@@ -230,6 +422,13 @@ export const ERROR_PATTERNS_AR: ReadonlyArray<readonly [RegExp, string]> = [
 export function translateErrorMessage(message: string, locale: Locale = DEFAULT_LOCALE): string {
   if (locale !== "ar-PS" || !message) return message;
   if (Object.hasOwn(ERROR_MESSAGES_AR, message)) return ERROR_MESSAGES_AR[message] as string;
+  const missing = /^(.+?) not found(?: in this workspace)?$/.exec(message);
+  if (missing && Object.hasOwn(NOT_FOUND_AR, missing[1] as string)) {
+    return `${NOT_FOUND_AR[missing[1] as string]}${message.endsWith("in this workspace") ? " في مساحة العمل هذه" : ""}`;
+  }
+  const direction = /^An? (.+) cannot be money (in|out)$/.exec(message);
+  const type = direction?.[1]?.replaceAll("_", " ");
+  if (type && Object.hasOwn(TYPE_CANNOT_BE_AR, type)) return `${TYPE_CANNOT_BE_AR[type]} ${direction?.[2] === "in" ? "مالاً وارداً" : "مالاً صادراً"}`;
   for (const [pattern, replacement] of ERROR_PATTERNS_AR) {
     if (pattern.test(message)) return message.replace(pattern, replacement);
   }

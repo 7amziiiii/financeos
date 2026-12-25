@@ -16,6 +16,7 @@ import { AuditService } from "../system/audit.service.js";
 import { EventsService } from "../system/events.service.js";
 import { InboxService, NotificationsService } from "../system/notify.service.js";
 import { linkedTransactionColumns } from "./assets.service.js";
+import { daysAr } from "./copy.ar.js";
 import { LiabilitiesService } from "./liabilities.service.js";
 import { mapSeries, RateBook, restate } from "./support.js";
 
@@ -344,7 +345,7 @@ export class ReceivablesService {
         if (used) throw conflict("The currency of a receivable with payments cannot change", "currency_locked");
       }
       if (input.amount !== undefined && current && input.amount < current.paid) {
-        throw unprocessable(`${current.paid} has already been received; the amount cannot be less`, "amount_below_paid");
+        throw unprocessable(`${formatMoney(current.paid, before.currency)} has already been received; the amount cannot be less`, "amount_below_paid");
       }
       const issueDate = input.issueDate ?? before.issueDate;
       const dueDate = input.dueDate === undefined ? before.dueDate : input.dueDate;
@@ -410,7 +411,7 @@ export class ReceivablesService {
       const remaining = before?.remaining ?? 0;
       if (remaining <= 0) throw conflict(`${receivable.title} is already paid`, "already_paid");
       if (input.amount > remaining) {
-        throw unprocessable(`That is more than the ${remaining} still owed`, "payment_exceeds_remaining");
+        throw unprocessable(`That is more than the ${formatMoney(remaining, receivable.currency)} still owed`, "payment_exceeds_remaining");
       }
       const invoice = receivable.kind === "invoice";
       const { transaction } = await this.transactions.create(
@@ -491,7 +492,7 @@ export class ReceivablesService {
         const what = item.kind === "invoice" ? `${item.title}${item.reference ? ` (${item.reference})` : ""}` : item.title;
         const title = `${what} is ${item.daysOverdue} day${item.daysOverdue === 1 ? "" : "s"} overdue`;
         const body = `${item.counterpartyName} still owes ${owed}, due ${item.dueDate}.`;
-        const titleAr = `${what} متأخر ${item.daysOverdue === 1 ? "يوماً واحداً" : item.daysOverdue === 2 ? "يومين" : `${item.daysOverdue} أيام`}`;
+        const titleAr = `${what} متأخر ${daysAr(item.daysOverdue)}`;
         const bodyAr = `ما زال ${item.counterpartyName} مديناً بمبلغ ${owed}، والاستحقاق في ${item.dueDate}.`;
         const severity = milestone >= 30 ? ("critical" as const) : ("warning" as const);
         const href = `/wealth/receivables?focus=${item.id}`;

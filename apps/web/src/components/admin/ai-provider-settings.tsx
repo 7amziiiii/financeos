@@ -34,6 +34,7 @@ import { timeAgo } from "@/lib/format";
 import { formatNumber } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+import { typedDigits } from "../billing/labels";
 
 type Tri = "auto" | "yes" | "no";
 type Form = {
@@ -88,7 +89,11 @@ function formFor(view: AiModelConfigView | null, presets: AiProviderPreset[], fa
 function toInput(form: Form): AiModelConfigInput {
   const prices =
     form.priceInput.trim() && form.priceOutput.trim()
-      ? { input: Number(form.priceInput), output: Number(form.priceOutput), cacheRead: form.priceCache.trim() ? Number(form.priceCache) : null }
+      ? {
+          input: Number(typedDigits(form.priceInput)),
+          output: Number(typedDigits(form.priceOutput)),
+          cacheRead: form.priceCache.trim() ? Number(typedDigits(form.priceCache)) : null,
+        }
       : null;
   return {
     provider: form.provider,
@@ -263,7 +268,8 @@ export function AiProviderSettings({ view }: { view: AiConfigView }) {
 
 function ActiveStatus({ view }: { view: AiConfigView }) {
   const { t, locale } = useLocale();
-  const n = (value: number) => formatNumber(value, locale);
+  // Prices per million tokens go below a tenth of a cent; the default of three decimals would round them.
+  const price = (value: number) => formatNumber(value, locale, { maximumFractionDigits: 6 });
   const primary = view.primary;
   const source =
     view.source === "admin"
@@ -303,7 +309,7 @@ function ActiveStatus({ view }: { view: AiConfigView }) {
             />
           </div>
           <p className="ms-auto text-xs text-muted-foreground tabular-nums">
-            {t("adminUi.aiProvider.prices", { input: n(primary.prices.input), output: n(primary.prices.output) })}
+            {t("adminUi.aiProvider.prices", { input: price(primary.prices.input), output: price(primary.prices.output) })}
             {primary.prices.source === "unknown" && ` ${t("adminUi.aiProvider.priceUnknown")}`}
             {primary.prices.source === "free" && ` ${t("adminUi.aiProvider.priceFree")}`}
           </p>

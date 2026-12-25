@@ -585,3 +585,8 @@ input:-webkit-autofill:active {
     background: white;
   }
 }
+
+/* Spacing between letters breaks joined Arabic script. */
+[dir="rtl"] :is(.tracking-wide, .tracking-wider, .tracking-widest, .tracking-tight, .tracking-tighter, h1, h2, h3) {
+  letter-spacing: 0;
+}

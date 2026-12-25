@@ -58,10 +58,10 @@ const FREQUENCY_MESSAGE_KEYS: Record<Frequency, MessageKey> = {
   custom: "planning.schedule.custom",
 };
 const UNIT_MESSAGE_KEYS: Record<IntervalUnit, MessageKey> = {
-  day: "planning.schedule.day",
-  week: "planning.schedule.week",
-  month: "planning.schedule.month",
-  year: "planning.schedule.year",
+  day: "subscriptionsUi.form.unit.day",
+  week: "subscriptionsUi.form.unit.week",
+  month: "subscriptionsUi.form.unit.month",
+  year: "subscriptionsUi.form.unit.year",
 };
 
 function defaultDirection(kind: CommitmentKind, business: boolean): "in" | "out" {

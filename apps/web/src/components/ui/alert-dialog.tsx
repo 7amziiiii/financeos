@@ -64,7 +64,7 @@ function AlertDialogPopup({
 }
 
 function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("flex flex-col gap-2 p-6 text-center max-sm:pb-4 sm:text-left", className)} data-slot="alert-dialog-header" {...props} />;
+  return <div className={cn("flex flex-col gap-2 p-6 text-center max-sm:pb-4 sm:text-start", className)} data-slot="alert-dialog-header" {...props} />;
 }
 
 function AlertDialogFooter({

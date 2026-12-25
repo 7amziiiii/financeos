@@ -63,7 +63,7 @@ export function WorkspaceSwitcher() {
         <DropdownMenu>
           <DropdownMenuTrigger render={<SidebarMenuButton className="group h-9 w-full gap-2 rounded-lg px-1.5 text-sidebar-foreground" />}>
             <WorkspaceMark workspace={workspace} />
-            <span className="min-w-0 flex-1 truncate text-left">
+            <span className="min-w-0 flex-1 truncate text-start">
               <span className="block truncate font-medium text-foreground text-sm leading-tight">{workspace.name}</span>
               <span className="block truncate text-[11px] text-muted-foreground leading-tight">
                 {t(workspace.kind === "business" ? "shell.workspace.business" : "shell.workspace.personal")} · {workspace.baseCurrency}

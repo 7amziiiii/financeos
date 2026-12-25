@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useApp } from "@/components/app/app-context";
+import { latinDigits } from "@/components/settings/digits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,10 +18,11 @@ import { ApiError } from "@/lib/api/shared";
 import type { Account, Project } from "@/lib/api/types";
 import type { CatalogEntry, Connection, ConnectResult, FieldSpec, SyncFrequency, TrustLevel, UpdateResult, WebhookReveal } from "@/lib/api/types/integrations";
 import { cn } from "@/lib/cn";
+import { isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
-import { CopyField, FREQUENCY_LABEL, ProviderTile } from "./shared";
+import { CopyField, FREQUENCY_LABEL, ProviderTile, useProviderName } from "./shared";
 
 const AUTO = "__auto__";
 const NONE = "__none__";
@@ -71,7 +73,7 @@ function toPayload(
         errors[`${section}.${field.key}`] = t("integrations.connectionForm.thisIsNotValidJson");
       }
     } else if (field.type === "number") {
-      const number = Number(text);
+      const number = Number(latinDigits(text));
       if (!Number.isFinite(number)) errors[`${section}.${field.key}`] = t("integrations.connectionForm.enterANumber");
       else out[field.key] = number;
     } else out[field.key] = text;
@@ -218,7 +220,7 @@ function TrustChoice({ value, onChange }: { value: TrustLevel; onChange: (value:
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "rounded-lg border px-3 py-2 text-left text-sm transition-colors",
+            "rounded-lg border px-3 py-2 text-start text-sm transition-colors",
             value === option.value ? "border-primary bg-primary/5" : "border-border hover:bg-accent/40",
           )}
         >
@@ -350,7 +352,7 @@ export function WebhookRevealPanel({ reveal, providerName }: { reveal: WebhookRe
         <p className="text-xs text-muted-foreground">
           {t("integrations.connectionForm.addThisUrlAsAWebhook")} {providerName}
           {t("integrations.connectionForm.thenPasteTheSigningSecret")} {providerName} {t("integrations.connectionForm.givesYouIntoThisConnectionS")}
-          {reveal.signatureHeader ? ` (${reveal.signatureHeader} header)` : ""}.
+          {reveal.signatureHeader ? t("integrations.connectionForm.headerNote", { header: isolateText(reveal.signatureHeader) }) : ""}.
         </p>
       </div>
     );
@@ -390,6 +392,7 @@ export function ConnectDialog({
   const router = useRouter();
   const { isBusiness } = useApp();
   const nameId = useId();
+  const providerName = useProviderName();
   const [name, setName] = useState("");
   const [credentials, setCredentials] = useState<Values>({});
   const [config, setConfig] = useState<Values>({});
@@ -472,7 +475,9 @@ export function ConnectDialog({
                 <CircleCheck className="size-5 text-emerald-600 dark:text-emerald-400" />
                 {result.connection.name} {t("integrations.connectionForm.isConnected")}
               </DialogTitle>
-              <DialogDescription>{result.validation?.message ?? t("integrations.connectionForm.providerReady", { name: entry.displayName })}</DialogDescription>
+              <DialogDescription>
+                {result.validation?.message ?? t("integrations.connectionForm.providerReady", { name: providerName(entry) })}
+              </DialogDescription>
             </DialogHeader>
             <DialogPanel className="space-y-3">
               {result.createdAccount && (
@@ -495,7 +500,7 @@ export function ConnectDialog({
                   </Link>
                 </p>
               )}
-              {result.webhook && <WebhookRevealPanel reveal={result.webhook} providerName={entry.displayName} />}
+              {result.webhook && <WebhookRevealPanel reveal={result.webhook} providerName={providerName(entry)} />}
               {result.connection.trustLevel === "review" && (
                 <p className="text-xs text-muted-foreground">{t("integrations.connectionForm.importedRecordsArriveAsDraftsTo")}</p>
               )}
@@ -516,7 +521,7 @@ export function ConnectDialog({
                 <ProviderTile icon={entry.icon} category={entry.category} size="lg" />
                 <div className="min-w-0">
                   <DialogTitle>
-                    {t("integrations.connectionForm.connect")} {entry.displayName}
+                    {t("integrations.connectionForm.connect")} {providerName(entry)}
                   </DialogTitle>
                   <DialogDescription className="line-clamp-2">{entry.description}</DialogDescription>
                 </div>
@@ -613,6 +618,7 @@ export function EditConnectionDialog({
   const router = useRouter();
   const { isBusiness } = useApp();
   const nameId = useId();
+  const providerName = useProviderName();
   const credentialFields = entry?.credentialFields ?? [];
   const configFields = entry?.configFields ?? [];
   const [name, setName] = useState(connection.name);
@@ -694,7 +700,7 @@ export function EditConnectionDialog({
             <DialogDescription>
               {reconnect
                 ? t("integrations.connectionForm.enterTheCredentialsAgainHistoryAnd")
-                : t("integrations.connectionForm.settingsApplyNextSync", { name: connection.displayName })}
+                : t("integrations.connectionForm.settingsApplyNextSync", { name: providerName(connection) })}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel className="space-y-3">
@@ -716,7 +722,7 @@ export function EditConnectionDialog({
                           ? t("integrations.connectionForm.savedCredentials", {
                               fields: connection.credentials
                                 .filter((c) => c.set)
-                                .map((c) => `${c.label} ${c.masked ?? ""}`)
+                                .map((c) => `${credentialFields.find((field) => field.key === c.key)?.label ?? c.label} ${isolateText(c.masked ?? "")}`)
                                 .join(", "),
                             })
                           : t("integrations.connectionForm.noCredentialsSaved")}
@@ -738,7 +744,7 @@ export function EditConnectionDialog({
                   ))}
                 {replaceCredentials && credentialFields.length === 0 && (
                   <p className="text-xs text-muted-foreground">
-                    {connection.displayName} {t("integrations.connectionForm.needsNoCredentialsSavingReconnectsIt")}
+                    {providerName(connection)} {t("integrations.connectionForm.needsNoCredentialsSavingReconnectsIt")}
                   </p>
                 )}
               </>
@@ -778,7 +784,7 @@ export function EditConnectionDialog({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
               >
-                {entry.displayName} {t("integrations.connectionForm.website")} <ExternalLink className="size-3" />
+                {providerName(entry)} {t("integrations.connectionForm.website")} <ExternalLink className="size-3" />
               </a>
             )}
             {error && <ErrorNote>{error}</ErrorNote>}

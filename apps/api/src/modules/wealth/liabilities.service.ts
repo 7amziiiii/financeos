@@ -1,4 +1,15 @@
-import { addDays, type Day, type DebtFlow, diffDays, type LiabilityKind, liabilityInput, liabilityOutstanding, liabilityUpdate, uuidv7 } from "@financeos/core";
+import {
+  addDays,
+  type Day,
+  type DebtFlow,
+  diffDays,
+  formatMoney,
+  type LiabilityKind,
+  liabilityInput,
+  liabilityOutstanding,
+  liabilityUpdate,
+  uuidv7,
+} from "@financeos/core";
 import {
   type LiabilityPaymentRequest,
   type LiabilityQuery,
@@ -514,6 +525,9 @@ export class LiabilitiesService {
       if (fields.counterpartyName && fields.counterpartyId === undefined && fields.counterpartyName !== before.counterpartyName) {
         fields.counterpartyId =
           (await this.counterparties.findOrCreate(tx, ctx.workspaceId, fields.counterpartyName, COUNTERPARTY_KIND[fields.kind ?? before.kind]))?.id ?? null;
+      } else if (fields.counterpartyName === null && fields.counterpartyId === undefined) {
+        // The linked counterparty's name wins on display, so clearing the name clears the link too.
+        fields.counterpartyId = null;
       }
       // Only cancelling is stored as a decision; any other status un-cancels
       // and is then recomputed from the numbers.
@@ -567,7 +581,7 @@ export class LiabilitiesService {
       const principal = input.amount - input.interest;
       if (principal > outstanding) {
         throw unprocessable(
-          `The principal part (${principal}) is more than the outstanding ${outstanding}. Record the difference as interest or pay less.`,
+          `The principal part (${formatMoney(principal, liability.currency)}) is more than the outstanding ${formatMoney(outstanding, liability.currency)}. Record the difference as interest or pay less.`,
           "payment_exceeds_outstanding",
         );
       }

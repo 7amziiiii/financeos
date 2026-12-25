@@ -1,5 +1,6 @@
 "use client";
 
+import type { TransactionType } from "@financeos/core";
 import { Archive, FlaskConical, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
@@ -20,6 +21,7 @@ import type { en } from "@/lib/i18n/messages/en";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
+import { latinDigits } from "./digits";
 import { SettingsCard } from "./settings-page";
 
 const NONE = "__none__";
@@ -164,6 +166,8 @@ function CategoryDialog({
   const [initialised, setInitialised] = useState<string | null>(null);
 
   const key = `${open}:${category?.id ?? kind}`;
+  // Closing forgets the draft, so the next "new" starts empty.
+  if (!open && initialised !== null) setInitialised(null);
   if (open && initialised !== key) {
     setInitialised(key);
     setName(category?.name ?? "");
@@ -292,6 +296,14 @@ const NUMBER_OPERATORS = [
   { value: "equals", label: "settingsDetail.equals" as const },
 ];
 
+/** Operators the API and MCP accept but this form does not offer. */
+const OTHER_OPERATORS = [
+  { value: "not_equals", label: "settingsDetail.isNot" as const },
+  { value: "ends_with", label: "settingsDetail.endsWith" as const },
+  { value: "lte", label: "settingsDetail.atMost" as const },
+  { value: "between", label: "settingsDetail.between" as const },
+];
+
 type Condition = { field: string; operator: string; value: string };
 
 export function RuleSettings({ rules, categories, projects, accounts }: { rules: Rule[]; categories: Category[]; projects: Project[]; accounts: Account[] }) {
@@ -306,7 +318,7 @@ export function RuleSettings({ rules, categories, projects, accounts }: { rules:
       .map((c) => {
         const fieldLabel = FIELDS.find((f) => f.value === c.field)?.label;
         const field = fieldLabel ? t(fieldLabel) : c.field;
-        const operatorLabel = [...TEXT_OPERATORS, ...NUMBER_OPERATORS].find((o) => o.value === c.operator)?.label;
+        const operatorLabel = [...TEXT_OPERATORS, ...NUMBER_OPERATORS, ...OTHER_OPERATORS].find((o) => o.value === c.operator)?.label;
         const operator = operatorLabel ? t(operatorLabel) : c.operator;
         const value =
           c.field === "amount" ? money(Number(c.value)) : c.field === "account" ? (accounts.find((a) => a.id === c.value)?.name ?? c.value) : `“${c.value}”`;
@@ -321,7 +333,7 @@ export function RuleSettings({ rules, categories, projects, accounts }: { rules:
           type:
             rule.actions.type === "expense" || rule.actions.type === "income" || rule.actions.type === "transfer"
               ? t(`settingsDetail.transactionKinds.${rule.actions.type}`)
-              : isolateText(rule.actions.type),
+              : t(`money.transactions.typeLabels.${rule.actions.type as TransactionType}`),
         }),
       rule.actions.requireReview && t("settingsDetail.ruleConfirm"),
       rule.actions.ignore && t("settingsDetail.ruleSkip"),
@@ -450,6 +462,8 @@ function RuleDialog({
   const [initialised, setInitialised] = useState<string | null>(null);
 
   const key = `${open}:${rule?.id ?? "new"}`;
+  // Closing forgets the draft, so the next "new" starts empty.
+  if (!open && initialised !== null) setInitialised(null);
   if (open && initialised !== key) {
     setInitialised(key);
     setName(rule?.name ?? "");
@@ -485,10 +499,14 @@ function RuleDialog({
       .map((c) => ({
         field: c.field,
         operator: c.operator,
-        value: c.field === "amount" ? Math.round(Number(c.value.replace(/,/g, "")) * 100) : c.value.trim(),
+        value: c.field === "amount" ? Math.round(Number(latinDigits(c.value).replace(/,/g, "")) * 100) : c.value.trim(),
       }));
     if (!payloadConditions.length) return toast.error(t("settingsDetail.conditionRequired"));
+    if (payloadConditions.some((c) => Number.isNaN(c.value))) return toast.error(t("integrations.connectionForm.enterANumber"));
+    // Actions this form has no field for (type, account, note…) stay as they are.
+    const { categoryId: _category, projectId: _project, requireReview: _review, ignore: _ignore, ...otherActions } = rule?.actions ?? {};
     const actions = {
+      ...otherActions,
       ...(categoryId !== NONE ? { categoryId } : {}),
       ...(projectId !== NONE ? { projectId } : {}),
       ...(requireReview ? { requireReview: true } : {}),
@@ -498,12 +516,12 @@ function RuleDialog({
     try {
       const body = {
         name: name.trim() || "Untitled rule",
-        priority: Number(priority) || 100,
+        priority: Number(latinDigits(priority)) || 100,
         match,
         conditions: payloadConditions,
         actions,
         stopProcessing: stop,
-        enabled: true,
+        enabled: rule?.enabled ?? true,
       };
       if (rule) await clientApi(`/rules/${rule.id}`, { method: "PUT", body });
       else await clientApi("/rules", { method: "POST", body });
@@ -694,6 +712,8 @@ function RuleTestDialog({
   const [result, setResult] = useState<{ matchedRuleIds: string[] } | null>(null);
 
   const run = async () => {
+    const minor = amount.trim() ? Math.round(Number(latinDigits(amount).replace(/,/g, "")) * 100) : undefined;
+    if (Number.isNaN(minor)) return toast.error(t("integrations.connectionForm.enterANumber"));
     try {
       setResult(
         await clientApi<{ matchedRuleIds: string[] }>("/rules/test", {
@@ -701,7 +721,7 @@ function RuleTestDialog({
           body: {
             merchant: merchant || undefined,
             description: merchant || undefined,
-            amount: amount ? Math.round(Number(amount.replace(/,/g, "")) * 100) : undefined,
+            amount: minor,
           },
         }),
       );
@@ -732,7 +752,9 @@ function RuleTestDialog({
                   return rule ? (
                     <li key={ruleId} className="rounded-lg bg-muted/50 px-3 py-2">
                       <span className="font-medium">{rule.name}</span>
-                      <span className="block text-xs text-muted-foreground">→ {describe(rule).actions}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        <span className="inline-block rtl:rotate-180">→</span> {describe(rule).actions}
+                      </span>
                     </li>
                   ) : null;
                 })}

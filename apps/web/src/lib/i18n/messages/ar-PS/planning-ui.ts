@@ -1,4 +1,33 @@
 export const planningUi = {
+  // Used after a preposition (قبل، خلال، بعد), so the dual is in the genitive.
+  days: {
+    zero: "أقل من يوم",
+    one: "يوم واحد",
+    two: "يومين",
+    few: "{count} أيام",
+    many: "{count} يومًا",
+    other: "{count} يوم",
+  },
+  months: {
+    zero: "0 أشهر",
+    one: "شهر واحد",
+    two: "شهرين",
+    few: "{count} أشهر",
+    many: "{count} شهرًا",
+    other: "{count} شهر",
+  },
+  duplicateReasons: {
+    externalId: "نفس معرّف السجل الخارجي",
+    transactionId: "نفس معرّف المعاملة ({id})",
+    sameAmount: "نفس المبلغ",
+    closeAmount: "فرق المبلغ ضمن 1%",
+    sameDay: "اليوم نفسه",
+    daysApart: "بفارق {days}",
+    sameMerchant: "نفس التاجر",
+    similarMerchant: "تاجر مشابه",
+    sameAccount: "نفس الحساب",
+    subscriptionPayment: "إحداهما مسجّلة بالفعل كدفعة اشتراك",
+  },
   budgetsScreen: {
     categoryBudgetOne: "ميزانية فئة واحدة",
     categoryBudgetMany: "ميزانيات فئات: {count}",
@@ -195,7 +224,7 @@ export const planningUi = {
     remembered: "تم التذكر: {text}",
     manage: "إدارة",
     openLabel: "فتح {label}",
-    moreCount: "+{count} أخرى",
+    moreCount: "و{count} أخرى",
     confirmAll: "تأكيد الكل ({count})",
     discardAll: "تجاهل الكل",
     confirm: "تأكيد",

@@ -31,23 +31,44 @@ const LABELS: Record<string, MessageKey> = {
   "user.password_set": "adminUi.platformAudit.actions.userPasswordSet",
   "user.updated": "adminUi.platformAudit.actions.userUpdated",
   "user.created": "adminUi.platformAudit.actions.userCreated",
+  "user.deleted_by_admin": "adminUi.platformAudit.actions.userDeletedByAdmin",
   "account.deleted": "adminUi.platformAudit.actions.accountDeleted",
   "workspace.deleted": "adminUi.platformAudit.actions.workspaceDeleted",
+  "billing.config_updated": "adminUi.platformAudit.actions.billingConfigUpdated",
+  "billing.plan_set": "adminUi.platformAudit.actions.billingPlanSet",
+  "billing.credits_added": "adminUi.platformAudit.actions.billingCreditsAdded",
+  "support.open": "adminUi.platformAudit.actions.supportReopened",
+  "support.closed": "adminUi.platformAudit.actions.supportClosed",
 };
+
+const TARGET_TYPES: Record<string, MessageKey> = {
+  user: "adminUi.platformAudit.targets.user",
+  workspace: "adminUi.platformAudit.targets.workspace",
+  billing: "adminUi.platformAudit.targets.billing",
+  support_request: "adminUi.platformAudit.targets.supportRequest",
+};
+
+const REASONS: Record<string, MessageKey> = {
+  workspace_deleted: "adminUi.platformAudit.reasons.workspaceDeleted",
+  account_deleted: "adminUi.platformAudit.reasons.accountDeleted",
+  admin: "adminUi.platformAudit.reasons.admin",
+};
+
+const ROLES: Record<string, MessageKey> = { admin: "adminUi.users.roles.admin", user: "adminUi.users.roles.user" };
 
 function labelFor(map: Record<string, MessageKey>, value: string, t: (key: MessageKey) => string): string {
   const key = map[value];
   return key ? t(key) : value;
 }
 
-const DANGER = new Set(["user.banned", "user.removed", "account.deleted", "workspace.deleted", "user.password_set"]);
+const DANGER = new Set(["user.banned", "user.removed", "user.deleted_by_admin", "account.deleted", "workspace.deleted", "user.password_set"]);
 
 const text = (value: unknown) => (typeof value === "string" || typeof value === "number" ? String(value) : null);
 
 function target(row: PlatformAuditRow) {
   const d = row.details;
   if (row.targetType === "workspace") return text(d.name) ?? row.targetId?.slice(0, 8) ?? "—";
-  return text(d.targetEmail) ?? row.targetId?.slice(0, 12) ?? "—";
+  return text(d.targetEmail) ?? text(d.email) ?? row.targetId?.slice(0, 12) ?? "—";
 }
 
 function summary(row: PlatformAuditRow, t: ReturnType<typeof useLocale>["t"], n: (value: number) => string) {
@@ -61,18 +82,19 @@ function summary(row: PlatformAuditRow, t: ReturnType<typeof useLocale>["t"], n:
       );
     case "user.role_changed":
     case "user.created":
-      return d.role ? t("adminUi.platformAudit.summary.role", { role: text(d.role) ?? "" }) : null;
+      return d.role ? t("adminUi.platformAudit.summary.role", { role: labelFor(ROLES, text(d.role) ?? "", t) }) : null;
     case "user.updated":
       return Array.isArray(d.fields) ? t("adminUi.platformAudit.summary.fields", { fields: d.fields.join(", ") }) : null;
     case "workspace.deleted":
       return [
-        text(d.reason)?.replace(/_/g, " "),
+        text(d.reason) ? labelFor(REASONS, text(d.reason) as string, t) : null,
         d.transactions !== undefined ? t("adminUi.platformAudit.summary.transactions", { count: n(Number(d.transactions)) }) : null,
         d.files ? t("adminUi.platformAudit.summary.files", { count: n(Number(d.files)) }) : null,
       ]
         .filter(Boolean)
         .join(" · ");
     case "account.deleted":
+    case "user.deleted_by_admin":
       return Array.isArray(d.workspacesDeleted) ? t("adminUi.platformAudit.summary.workspacesDeleted", { count: n(d.workspacesDeleted.length) }) : null;
     default:
       return null;
@@ -124,22 +146,22 @@ export function PlatformAuditSection({ items }: { items: PlatformAuditRow[] }) {
                     </Badge>
                   )}
                 </span>
-                <span dir="ltr" className="text-start font-mono text-[11px] text-muted-foreground">
+                <span dir="ltr" className="text-start font-mono rtl:text-right text-[11px] text-muted-foreground">
                   {row.action}
                 </span>
               </span>
             </td>
-            <td dir="ltr" className="max-w-48 truncate text-start text-xs">
+            <td dir="ltr" className="max-w-48 truncate text-start text-xs rtl:text-right">
               {row.actorEmail ?? row.actorId?.slice(0, 12) ?? systemLabel}
             </td>
             <td className="max-w-48 truncate text-xs">
               <Badge variant="outline" className="me-1 capitalize">
-                {row.targetType}
+                {labelFor(TARGET_TYPES, row.targetType, t)}
               </Badge>
               {target(row)}
             </td>
             <td className="max-w-64 truncate text-xs text-muted-foreground">{summary(row, t, n) ?? t("adminUi.common.dash")}</td>
-            <td dir="ltr" className="font-mono text-[11px] text-muted-foreground">
+            <td dir="ltr" className="font-mono rtl:text-right text-[11px] text-muted-foreground">
               {row.ip ?? t("adminUi.common.dash")}
             </td>
           </tr>

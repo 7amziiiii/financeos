@@ -129,7 +129,7 @@
           connectingTo: (url) => `جارٍ الاتصال بـ ${url}…`, unreachable: (url) => `تعذر الوصول إلى ${url}. تحقق من العنوان ومن تشغيل الخادم.`,
           errors: {
             invalid_address: "هذا لا يبدو كعنوان خادم.",
-            invalid_scheme: "استخدم عنواناً يبدأ بـ http:// أو https://.",
+            invalid_scheme: "استخدم عنواناً يبدأ بـ \u2066http://\u2069 أو \u2066https://\u2069.",
             not_allowed: "غير مسموح من هذه الصفحة.",
           },
         },
@@ -144,14 +144,19 @@
         language.setAttribute("aria-label", messages[locale].language);
         localStorage.setItem("financeos-desktop-locale", locale);
       }
-      language.addEventListener("change", applyLanguage);
-      applyLanguage();
-      statusEl.textContent = messages[language.value].connecting;
-
-      function setStatus(text, isError = false) {
-        statusEl.textContent = text;
+      // `status` builds the line from the current messages, so a change of language rewrites it too.
+      let status = (m) => m.connecting;
+      function setStatus(next, isError = false) {
+        status = next;
+        statusEl.textContent = status(messages[language.value]);
         statusEl.classList.toggle("error", isError);
       }
+      language.addEventListener("change", () => {
+        applyLanguage();
+        statusEl.textContent = status(messages[language.value]);
+      });
+      applyLanguage();
+      setStatus(status);
 
       function normalize(value) {
         const trimmed = value.trim().replace(/\/+$/, "");
@@ -175,11 +180,11 @@
       async function connect(value) {
         const url = normalize(value);
         submit.disabled = true;
-        setStatus(messages[language.value].connectingTo(url));
+        setStatus((m) => m.connectingTo(url));
         if (!(await reachable(url))) {
           form.hidden = false;
           submit.disabled = false;
-          setStatus(messages[language.value].unreachable(url), true);
+          setStatus((m) => m.unreachable(url), true);
           return;
         }
         try {
@@ -188,7 +193,7 @@
           form.hidden = false;
           submit.disabled = false;
           // Errors from the shell are codes; show them in the page's language.
-          setStatus(messages[language.value].errors[String(error)] ?? String(error), true);
+          setStatus((m) => m.errors[String(error)] ?? String(error), true);
         }
       }
 
@@ -203,7 +208,7 @@
         const changing = new URLSearchParams(location.search).has("change");
         if (changing) {
           form.hidden = false;
-          setStatus("");
+          setStatus(() => "");
           input.focus();
           input.select();
         } else {

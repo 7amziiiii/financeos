@@ -19,11 +19,12 @@ import { CommitmentFormDialog } from "./commitment-form";
 import { ConfirmDialog, OccurrenceTable } from "./occurrence-history";
 import { MarkPaidDialog, type PayTarget, SkipDialog, type SkipTarget, undoPayment } from "./payment-dialogs";
 import { DueDate, KindIcon } from "./shared";
+import { arrowFor, reminderList } from "./wording";
 
 /** One commitment: schedule, payment history, stats and every action on it. */
 export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const { money, canWrite, workspace, isBusiness, dateLocale } = useApp();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const router = useRouter();
   const day = today(workspace.timezone);
   const [detail, setDetail] = useState<CommitmentDetail | null>(null);
@@ -222,7 +223,7 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                     isBusiness ? { label: t("planning.commitmentDetail.project"), value: c.projectName ?? t("planning.shared.noProject") } : false,
                     {
                       label: t("planning.commitmentDetail.schedule"),
-                      value: `${formatDay(c.startDate, "medium", dateLocale)}${c.endDate ? ` → ${formatDay(c.endDate, "medium", dateLocale)}` : ""}`,
+                      value: `${formatDay(c.startDate, "medium", dateLocale)}${c.endDate ? ` ${arrowFor(locale)} ${formatDay(c.endDate, "medium", dateLocale)}` : ""}`,
                     },
                     {
                       label: t("planning.commitmentDetail.monthlyEquivalent"),
@@ -240,9 +241,7 @@ export function CommitmentDetailDrawer({ id, onClose }: { id: string | null; onC
                     },
                     {
                       label: t("planning.commitmentDetail.reminders"),
-                      value:
-                        c.effectiveReminderOffsets.map((o) => (o === 0 ? t("planning.commitmentDetail.onTheDay") : `${o}d`)).join(", ") ||
-                        t("planning.commitmentDetail.none"),
+                      value: reminderList(c.effectiveReminderOffsets, t, locale) || t("planning.commitmentDetail.none"),
                     },
                     {
                       label: t("planning.commitmentDetail.paidSoFar"),

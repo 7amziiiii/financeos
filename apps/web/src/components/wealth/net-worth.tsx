@@ -10,7 +10,6 @@ import { SERIES, TrendChart } from "@/components/charts/charts";
 import { Button } from "@/components/ui/button";
 import type { NetWorthCurrent, NetWorthHistory, NetWorthWarning } from "@/lib/api/types/wealth";
 import { cn } from "@/lib/cn";
-import { formatMoney } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import { useLocale } from "@/lib/locale-context";
 import { useWealthKindLabels } from "./shared";
@@ -89,7 +88,7 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
   const kinds = useWealthKindLabels();
   const [showAll, setShowAll] = useState(false);
   const { assets, liabilities, components } = current;
-  const compact = (v: number) => formatMoney(v, current.currency, { locale, compact: true });
+  const compact = (v: number) => money(v, current.currency, { compact: true });
 
   const empty =
     !components.accounts.some((a) => a.balance !== 0) &&
@@ -418,8 +417,8 @@ function ComponentList({
           <li key={row.id}>
             <Link href={row.href} className="flex items-center justify-between gap-3 py-1.5 hover:opacity-80">
               <span className="min-w-0">
-                <span dir="auto" className="block truncate text-sm">
-                  {row.name}
+                <span className="block truncate text-sm">
+                  <bdi>{row.name}</bdi>
                 </span>
                 {row.detail && <span className="block truncate text-xs text-muted-foreground">{row.detail}</span>}
               </span>

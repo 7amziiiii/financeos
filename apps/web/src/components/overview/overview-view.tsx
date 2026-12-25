@@ -1,6 +1,6 @@
 "use client";
 
-import { relativeDays } from "@financeos/core";
+import { relativeDays, type TransactionType } from "@financeos/core";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -26,13 +26,29 @@ import { useApp } from "@/components/app/app-context";
 import { CategoryTile, Delta, EmptyNote, Pill, ProgressBar, Section, StatCard, StatusBadge } from "@/components/app/blocks";
 import { openAddTransaction } from "@/components/app/global-actions";
 import { BarsChart, SERIES } from "@/components/charts/charts";
+import { monthTick } from "@/components/reports/format";
+import { transferLabel } from "@/components/transactions/labels";
 import { Button } from "@/components/ui/button";
 import type { Account, CurrentWorkspace, Me, TransactionPage } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { formatDay, formatMoney, timeAgo } from "@/lib/format";
+import { formatDay, formatMoney, percentText, timeAgo } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
+import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import type { OverviewData } from "./types";
+
+const TYPE_KEYS: Record<TransactionType, MessageKey> = {
+  expense: "shell.form.expense",
+  income: "shell.form.income",
+  transfer: "shell.form.transfer",
+  refund: "shell.form.refund",
+  adjustment: "shell.form.adjustment",
+  investment: "shell.form.investment",
+  asset_purchase: "shell.form.assetPurchase",
+  debt_payment: "shell.form.debtPayment",
+  loan: "shell.form.loan",
+  equity: "shell.form.equity",
+};
 
 export function OverviewView({
   me,
@@ -124,7 +140,7 @@ export function OverviewView({
           value={overview?.netWorth ? compact(overview.netWorth.value) : "—"}
           hint={
             overview?.netWorth ? (
-              <span className="inline-flex items-center gap-1.5">
+              <span className="flex flex-wrap items-center gap-x-1.5 whitespace-normal">
                 <Delta value={overview.netWorth.changePct} /> {t("shell.overview.vsLastMonth")}
                 {!overview.netWorth.complete && <CircleAlert className="size-3 text-amber-500" aria-label={t("shell.overview.incomplete")} />}
               </span>
@@ -162,7 +178,7 @@ export function OverviewView({
           value={formatMoney(net, workspace.baseCurrency, { locale, compact: true, signed: true })}
           hint={
             overview?.month.savingsRate !== null && overview?.month.savingsRate !== undefined
-              ? `${overview.month.savingsRate}% ${t(isBusiness ? "shell.overview.margin" : "shell.overview.saved")}`
+              ? `${percentText(overview.month.savingsRate)} ${t(isBusiness ? "shell.overview.margin" : "shell.overview.saved")}`
               : t("shell.overview.thisMonth")
           }
           tone={net < 0 ? "danger" : "default"}
@@ -247,7 +263,7 @@ export function OverviewView({
               ]}
               format={(v) => money(v)}
               axisFormat={compact}
-              tickFormat={(label) => formatMonth(label, dateLocale, true).split(" ")[0] ?? label}
+              tickFormat={(label) => monthTick(label, dateLocale)}
               labelFormat={(label) => formatMonth(label, dateLocale)}
               height={200}
             />
@@ -265,12 +281,12 @@ export function OverviewView({
                     <CategoryTile icon={category.icon} color={category.color} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-sm font-medium">{category.name}</span>
+                        <span className="truncate text-sm font-medium">{category.categoryId === null ? t("shell.form.uncategorized") : category.name}</span>
                         <span className="shrink-0 text-sm tabular-nums">{money(category.amount)}</span>
                       </span>
                       <span className="mt-1 flex items-center gap-2">
                         <ProgressBar value={category.share} className="h-1" />
-                        <span className="w-20 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">
+                        <span className="w-20 shrink-0 text-end text-[11px] text-muted-foreground tabular-nums">
                           {category.count} · {category.share}%
                         </span>
                       </span>
@@ -480,7 +496,9 @@ export function OverviewView({
                     <span className="w-14 shrink-0 text-xs tabular-nums text-muted-foreground">{formatDay(tx.date, "short", dateLocale)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm">
-                        {tx.type === "transfer" ? `${tx.accountName} → ${tx.toAccountName}` : (tx.counterpartyName ?? tx.merchant ?? tx.description ?? tx.type)}
+                        {tx.type === "transfer"
+                          ? transferLabel(tx.accountName ?? "—", tx.toAccountName ?? "—", uiLocale)
+                          : (tx.counterpartyName ?? tx.merchant ?? tx.description ?? t(TYPE_KEYS[tx.type]))}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">{tx.categoryName ?? tx.accountName}</span>
                     </span>

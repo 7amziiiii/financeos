@@ -33,6 +33,12 @@ describe("copilot questions", () => {
     expect(parseQuestion("Is ClipMesh profitable?", today).intent).toBe("projects");
   });
 
+  it("compares the month named first, not the one it is compared with", () => {
+    expect(parseQuestion("How does this month compare with last month?", today).range).toEqual({ from: "2026-09-01", to: today });
+    expect(parseQuestion("this month compared with last month", today).range).toEqual({ from: "2026-09-01", to: today });
+    expect(parseQuestion("Compare last month", today).range).toEqual({ from: "2026-08-01", to: "2026-08-31" });
+  });
+
   it("resolves a month name to the latest one that has started", () => {
     expect(parseQuestion("spending in March", today).range).toEqual({ from: "2026-03-01", to: "2026-03-31" });
     expect(parseQuestion("spending in December", today).range).toEqual({ from: "2025-12-01", to: "2025-12-31" });

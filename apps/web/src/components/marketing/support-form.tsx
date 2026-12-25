@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { clientApi } from "@/lib/api/client";
+import { clientApi, errorMessage } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/shared";
+import { isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 
 /**
@@ -46,7 +48,9 @@ export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { d
       setSent(result.reference);
       onSent?.();
     } catch (err) {
-      setError(t("public.support.sendError"));
+      // The API answers in the reader's language about too many messages; its validation messages are English.
+      const status = err instanceof ApiError ? err.status : 0;
+      setError(status === 429 ? errorMessage(err) : t(status === 400 ? "public.support.checkFields" : "public.support.sendError"));
     } finally {
       setBusy(false);
     }
@@ -57,7 +61,7 @@ export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { d
       <div className="flex flex-col items-center gap-3 py-8 text-center" role="status">
         <CheckCircle2 className="size-10 text-emerald-600" aria-hidden />
         <p className="font-semibold">{t("public.support.sent")}</p>
-        <p className="max-w-sm text-sm text-muted-foreground">{t("public.support.reply", { email, reference: sent })}</p>
+        <p className="max-w-sm text-sm text-muted-foreground">{t("public.support.reply", { email: isolateText(email), reference: isolateText(sent) })}</p>
       </div>
     );
   }
@@ -71,7 +75,16 @@ export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { d
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-email`}>{t("public.support.email")}</Label>
-          <Input id={`${id}-email`} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" maxLength={254} />
+          <Input
+            id={`${id}-email`}
+            type="email"
+            dir="ltr"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            maxLength={254}
+          />
         </div>
       </div>
       <div className="space-y-1.5">

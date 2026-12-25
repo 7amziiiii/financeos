@@ -11,6 +11,7 @@ export const billingUi = {
     pending: "Pending",
     failed: "Failed",
     refunded: "Refunded",
+    canceled: "Canceled",
   },
   provider: {
     stripe: "Card (Stripe)",
@@ -185,6 +186,7 @@ export const billingUi = {
     offDefault: "Off by default: a self-hosted installation isn't billed and everyone is unlimited.",
     billingOn: "Billing on",
     billingOff: "Billing off",
+    chargingTitle: "Charging",
     chargeTitle: "Charge for this installation",
     chargeHint:
       "On: every user is on a plan (a plan covers every workspace they own) and AI is paid for in credits. Off: everything is unlimited, as for a self-hosted install.",

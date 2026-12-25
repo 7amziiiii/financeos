@@ -84,7 +84,7 @@ export class BillingJobs implements OnModuleInit {
         paragraphs: [
           pick(locale, {
             en: `After ${endDate} your account moves to the Free plan. Nothing is deleted, but Free has lower limits on workspaces, people, storage and AI credits.`,
-            ar: `بعد ${endDate} ينتقل حسابك إلى الخطة المجانية. لا يُحذف أي شيء، لكن الخطة المجانية لها حدود أقل للمساحات والأشخاص والتخزين ورصيد الذكاء الاصطناعي.`,
+            ar: `بعد ${endDate} ينتقل حسابك إلى الخطة المجانية. لا يُحذف أي شيء، لكن الخطة المجانية لها حدود أقل لمساحات العمل والأشخاص والتخزين ووحدات الذكاء الاصطناعي.`,
           }),
           pick(locale, {
             en: `Choose a plan to keep everything in ${planName}.`,
@@ -176,23 +176,23 @@ export class BillingJobs implements OnModuleInit {
         locale,
         subject: pick(locale, {
           en: remaining > 0 ? "Your AI credits are running low" : "Your AI credits are used up",
-          ar: remaining > 0 ? "رصيد الذكاء الاصطناعي لديك يقارب على النفاد" : "نفد رصيد الذكاء الاصطناعي لديك",
+          ar: remaining > 0 ? "وحدات الذكاء الاصطناعي لديك توشك على النفاد" : "نفدت وحدات الذكاء الاصطناعي لديك",
         }),
         heading: pick(locale, {
           en: remaining > 0 ? `${remaining.toLocaleString("en-US")} AI credits left` : "You're out of AI credits",
-          ar: remaining > 0 ? `بقي ${remaining.toLocaleString("en-US")} رصيداً للذكاء الاصطناعي` : "نفد رصيدك من الذكاء الاصطناعي",
+          ar: remaining > 0 ? `وحدات الذكاء الاصطناعي المتبقية: ${remaining.toLocaleString("en-US")}` : "نفدت وحدات الذكاء الاصطناعي لديك",
         }),
         paragraphs: [
           pick(locale, {
             en: `Your plan includes ${allowance} AI credits a month; they renew on ${renewal}.`,
-            ar: `تتضمن خطتك ${allowance} رصيداً للذكاء الاصطناعي شهرياً، يتجدد في ${renewal}.`,
+            ar: `وحدات الذكاء الاصطناعي الشهرية في خطتك: ${allowance}، وتتجدد في ${renewal}.`,
           }),
           pick(locale, {
             en: "Until then, reading receipts, suggestions and the AI copilot pause when the credits run out; everything else keeps working. Buy a credit pack (it never expires) or upgrade your plan to keep using AI.",
-            ar: "إلى ذلك الحين، تتوقف قراءة الإيصالات والاقتراحات والمساعد الذكي عند نفاد الرصيد، وتبقى كل الميزات الأخرى تعمل. اشترِ حزمة رصيد (لا تنتهي صلاحيتها) أو رقّ خطتك للاستمرار في استخدام الذكاء الاصطناعي.",
+            ar: "إلى ذلك الحين، تتوقف قراءة الإيصالات والاقتراحات والمساعد الذكي عند نفاد الوحدات، وتبقى كل الميزات الأخرى تعمل. اشترِ حزمة وحدات (لا تنتهي صلاحيتها) أو رقّ خطتك للاستمرار في استخدام الذكاء الاصطناعي.",
           }),
         ],
-        action: { label: pick(locale, { en: "Get more credits", ar: "احصل على رصيد إضافي" }), url: appLink("/settings/billing") },
+        action: { label: pick(locale, { en: "Get more credits", ar: "احصل على وحدات إضافية" }), url: appLink("/settings/billing") },
       });
       if (row) await this.payments.upsertSubscription(userId, { metadataPatch: { lowCreditsNotifiedFor: summary.periodStart } });
       else await this.payments.upsertSubscription(userId, { plan: "free", status: "active", metadataPatch: { lowCreditsNotifiedFor: summary.periodStart } });

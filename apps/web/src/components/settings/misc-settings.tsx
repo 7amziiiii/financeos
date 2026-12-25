@@ -15,9 +15,11 @@ import { Switch } from "@/components/ui/switch";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { ExchangeRate } from "@/lib/api/types";
 import { formatDateTime, formatDay, titleFromKind } from "@/lib/format";
-import { formatDate, formatNumber, isolateText } from "@/lib/i18n";
+import { formatDate, formatNumber, isolateText, type Locale } from "@/lib/i18n";
+import { en } from "@/lib/i18n/messages/en";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+import { latinDigits } from "./digits";
 import { SettingsCard } from "./settings-page";
 
 export function CurrencySettings({ rates }: { rates: ExchangeRate[] }) {
@@ -41,7 +43,10 @@ export function CurrencySettings({ rates }: { rates: ExchangeRate[] }) {
   const add = async () => {
     setBusy(true);
     try {
-      await clientApi("/exchange-rates", { method: "POST", body: { fromCurrency: from, toCurrency: workspace.baseCurrency, rate, date } });
+      await clientApi("/exchange-rates", {
+        method: "POST",
+        body: { fromCurrency: from, toCurrency: workspace.baseCurrency, rate: latinDigits(rate).trim(), date },
+      });
       toast.success(
         t("settingsDetail.rateSaved", {
           from: isolateText(from),
@@ -206,6 +211,9 @@ export function AiSettings({
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
+    const cap = budget.trim() ? Number(latinDigits(budget).replace(/,/g, "")) : null;
+    // An unreadable cap would be sent as "no cap".
+    if (cap !== null && !Number.isFinite(cap)) return toast.error(t("integrations.connectionForm.enterANumber"));
     setBusy(true);
     try {
       await clientApi("/workspaces/current", {
@@ -215,7 +223,7 @@ export function AiSettings({
             aiEnabled: enabled,
             autoPostHighConfidence: autoPost,
             autoCreateDetectedSubscriptions: autoSubs,
-            aiMonthlyBudgetUsd: budget.trim() ? Number(budget) : null,
+            aiMonthlyBudgetUsd: cap,
           },
         },
       });
@@ -337,6 +345,18 @@ export function AiSettings({
   );
 }
 
+/** "account.updated" → "Account updated"; other languages name the record and the action from the catalog. */
+function auditLabel(action: string, locale: Locale, t: ReturnType<typeof useLocale>["t"]) {
+  const [entity = "", verb = ""] = action.split(".");
+  if (locale !== "en" && Object.hasOwn(en.settingsDetail.auditEntities, entity) && Object.hasOwn(en.settingsDetail.auditActions, verb)) {
+    return t("settingsDetail.auditEntry", {
+      entity: t(`settingsDetail.auditEntities.${entity as keyof typeof en.settingsDetail.auditEntities}`),
+      action: t(`settingsDetail.auditActions.${verb as keyof typeof en.settingsDetail.auditActions}`),
+    });
+  }
+  return titleFromKind(action.replace(".", " "));
+}
+
 type AuditRow = {
   id: string;
   action: string;
@@ -376,7 +396,7 @@ export function AuditLog({ page }: { page: { items: AuditRow[]; total: number; p
                   : formatDate(new Date(row.createdAt), locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
               </span>
               <span className="min-w-0 flex-1 truncate text-sm">
-                {titleFromKind(row.action.replace(".", " "))}
+                {auditLabel(row.action, locale, t)}
                 {row.entityType === "transaction" && row.entityId && (
                   <a
                     href={`/transactions?ids=${row.entityId}&period=all_time`}
@@ -395,8 +415,12 @@ export function AuditLog({ page }: { page: { items: AuditRow[]; total: number; p
             </button>
             {open === row.id && (
               <div className="mt-2 grid gap-2 text-[11px] sm:grid-cols-2">
-                <pre className="max-h-56 overflow-auto rounded-lg bg-muted/50 p-2">{JSON.stringify(row.before, null, 2) ?? "—"}</pre>
-                <pre className="max-h-56 overflow-auto rounded-lg bg-muted/50 p-2">{JSON.stringify(row.after, null, 2) ?? "—"}</pre>
+                <pre dir="ltr" className="max-h-56 overflow-auto rounded-lg bg-muted/50 p-2">
+                  {JSON.stringify(row.before, null, 2) ?? "—"}
+                </pre>
+                <pre dir="ltr" className="max-h-56 overflow-auto rounded-lg bg-muted/50 p-2">
+                  {JSON.stringify(row.after, null, 2) ?? "—"}
+                </pre>
               </div>
             )}
           </li>
@@ -405,13 +429,13 @@ export function AuditLog({ page }: { page: { items: AuditRow[]; total: number; p
       {pages > 1 && (
         <div className="flex items-center justify-end gap-1">
           <Button size="xs" variant="outline" aria-label={t("settingsDetail.previousPage")} disabled={page.page <= 1} onClick={() => go(page.page - 1)}>
-            <ChevronLeft className="size-3.5" />
+            <ChevronLeft className="size-3.5 rtl:rotate-180" />
           </Button>
           <span className="px-2 text-xs text-muted-foreground tabular-nums">
             {page.page} / {pages}
           </span>
           <Button size="xs" variant="outline" aria-label={t("settingsDetail.nextPage")} disabled={page.page >= pages} onClick={() => go(page.page + 1)}>
-            <ChevronRight className="size-3.5" />
+            <ChevronRight className="size-3.5 rtl:rotate-180" />
           </Button>
         </div>
       )}

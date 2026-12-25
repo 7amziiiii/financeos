@@ -3,7 +3,7 @@
 import { Building2, Check, CreditCard, ExternalLink, HardDrive, Receipt, Sparkles, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Callout, Segmented } from "@/components/ai/shared";
 import { useApp } from "@/components/app/app-context";
 import { EmptyNote, ProgressBar, type Tone } from "@/components/app/blocks";
@@ -28,12 +28,10 @@ import type { Locale } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { serverCopy } from "@/lib/server-copy";
 import { toast } from "@/lib/toast";
+import { dateText, intlLocale, paymentStatusLabel } from "./labels";
 
 type CheckoutProvider = "stripe" | "sslcommerz";
 type T = ReturnType<typeof useLocale>["t"];
-
-/** Intl locale for dates and counts: English keeps the existing en-GB dates. */
-export const intlLocale = (locale: Locale) => (locale === "en" ? "en-GB" : "ar-PS");
 
 const STATUS_VARIANT: Record<string, "success" | "info" | "warning" | "error" | "secondary"> = {
   active: "success",
@@ -73,24 +71,6 @@ export function providerLabel(provider: string, t: T): string | null {
   }
 }
 
-function paymentStatusLabel(status: string, t: T): string {
-  switch (status) {
-    case "paid":
-      return t("billingUi.paymentStatus.paid");
-    case "pending":
-      return t("billingUi.paymentStatus.pending");
-    case "failed":
-      return t("billingUi.paymentStatus.failed");
-    case "refunded":
-      return t("billingUi.paymentStatus.refunded");
-    default:
-      return status;
-  }
-}
-
-export const dateText = (iso: string | null | undefined, locale: Locale) =>
-  iso ? new Date(iso).toLocaleDateString(intlLocale(locale), { day: "numeric", month: "short", year: "numeric" }) : "—";
-
 function Meter({
   icon: Icon,
   label,
@@ -119,8 +99,8 @@ function Meter({
           {label}
         </span>
         <span className="font-medium tabular-nums">
-          {format(used)}
-          <span className="font-normal text-muted-foreground"> / {limit === null ? t("billingUi.view.unlimited") : format(limit)}</span>
+          <bdi>{format(used)}</bdi>
+          <span className="font-normal text-muted-foreground"> / {limit === null ? t("billingUi.view.unlimited") : <bdi>{format(limit)}</bdi>}</span>
         </span>
       </div>
       {limit !== null && <ProgressBar value={pct} tone={tone} className="mt-2" />}
@@ -137,8 +117,8 @@ function Meter({
   );
 }
 
-function paymentItem(payment: BillingPaymentView, plans: PublicPlan[], t: T) {
-  if (payment.purpose === "credits") return t("billingUi.view.creditsItem", { count: (payment.credits ?? 0).toLocaleString() });
+function paymentItem(payment: BillingPaymentView, plans: PublicPlan[], t: T, locale: Locale) {
+  if (payment.purpose === "credits") return t("billingUi.view.creditsItem", { count: (payment.credits ?? 0).toLocaleString(intlLocale(locale)) });
   const name = plans.find((p) => p.id === payment.plan)?.name ?? payment.plan ?? t("billingUi.view.planFallback");
   if (!payment.interval) return name;
   return t("billingUi.view.planPeriod", { plan: name, period: payment.interval === "year" ? t("billingUi.period.yearly") : t("billingUi.period.monthly") });
@@ -166,6 +146,8 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
   const [confirmCancel, setConfirmCancel] = useState(false);
   const numbers = intlLocale(locale);
 
+  const refreshTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
   // Coming back from a checkout page.
   useEffect(() => {
     if (!checkout) return;
@@ -173,11 +155,10 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
     else if (checkout === "failed") toast.error(t("billingUi.view.checkoutFailed"), { description: t("billingUi.view.checkoutFailedHint") });
     else if (checkout === "canceled") toast.info(t("billingUi.view.checkoutCanceled"));
     router.replace(pathname);
-    if (checkout === "success") {
-      const timer = setTimeout(() => router.refresh(), 3000);
-      return () => clearTimeout(timer);
-    }
+    // Not cleared by this effect's cleanup: the replace above changes `checkout`, which would cancel the refresh.
+    if (checkout === "success") refreshTimer.current = setTimeout(() => router.refresh(), 3000);
   }, [checkout, pathname, router, t]);
+  useEffect(() => () => clearTimeout(refreshTimer.current), []);
 
   const start = async (key: string, input: CheckoutInput) => {
     setBusy(key);
@@ -574,7 +555,7 @@ function Payments({ payments, plans, money }: { payments: BillingPaymentView[]; 
               {payments.map((payment) => (
                 <tr key={payment.id}>
                   <td className="whitespace-nowrap">{dateText(payment.paidAt ?? payment.createdAt, locale)}</td>
-                  <td>{paymentItem(payment, plans, t)}</td>
+                  <td>{paymentItem(payment, plans, t, locale)}</td>
                   <td className="text-muted-foreground">
                     {payment.provider === "manual"
                       ? t("billingUi.provider.transfer")

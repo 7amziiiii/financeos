@@ -23,6 +23,9 @@ const ARABIC: Record<string, string> = {
   // Notes FinanceOS writes on records it creates.
   Purchase: "الشراء",
   "Initial value": "القيمة الأولية",
+  Sold: "تم البيع",
+  Disposed: "تم التخلص منه",
+  "Currency changed": "تغيّرت العملة",
   // Forecast assumptions, returned by the finance engine.
   "Starts from the current balance of cash, bank and wallet accounts.": "يبدأ من الرصيد الحالي لحسابات النقد والبنوك والمحافظ.",
   "Adds scheduled commitments, receivables and payables on their due dates.": "يضيف الالتزامات المجدولة والمستحقات لك وعليك في تواريخ استحقاقها.",

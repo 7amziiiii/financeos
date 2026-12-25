@@ -96,7 +96,6 @@ export const subscriptionsUi = {
     noProject: "No project",
     uncategorized: "Uncategorized",
     defaultReminders: "{reminders} (default)",
-    daysBefore: "{count}d",
     onTheDay: "on the day",
     details: "Details",
     facts: {

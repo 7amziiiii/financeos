@@ -8,15 +8,18 @@ import type { CurrentWorkspace } from "@/lib/api/types";
 import { translate } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/locale-server";
 
+const PERIODS: PeriodPreset[] = ["this_month", "last_month", "this_quarter", "last_quarter", "this_year", "last_12_months"];
+
 export async function generateMetadata() {
   return { title: translate(await getRequestLocale(), "routes.reports") };
 }
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string; period?: string }> }) {
   const locale = await getRequestLocale();
-  const { tab = "summary", period = "this_month" } = await searchParams;
+  const { tab = "summary", period: rawPeriod } = await searchParams;
+  const period = PERIODS.find((value) => value === rawPeriod) ?? "this_month";
   const workspace = await api<CurrentWorkspace>("/workspaces/current");
-  const range = presetRange(period as PeriodPreset, today(workspace.timezone), workspace.fiscalYearStartMonth);
+  const range = presetRange(period, today(workspace.timezone), workspace.fiscalYearStartMonth);
   const query = { from: range.from, to: range.to };
 
   let body: React.ReactNode;

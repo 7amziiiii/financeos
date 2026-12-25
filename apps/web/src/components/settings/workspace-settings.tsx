@@ -17,6 +17,7 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import { formatDate, isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+import { latinDigits } from "./digits";
 import { SettingsCard } from "./settings-page";
 
 const TIMEZONES = [
@@ -55,7 +56,7 @@ export function WorkspaceSettings({ members, invitations }: { members: TeamMembe
   }, [params]);
 
   const save = async () => {
-    const reviewThreshold = threshold.trim() ? parseMoneyInput(threshold, baseCurrency) : null;
+    const reviewThreshold = threshold.trim() ? parseMoneyInput(latinDigits(threshold), baseCurrency) : null;
     if (threshold.trim() && reviewThreshold === null) return toast.error(t("settingsDetail.invalidThreshold"));
     setSaving(true);
     try {

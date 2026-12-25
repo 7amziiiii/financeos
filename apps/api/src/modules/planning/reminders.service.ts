@@ -5,7 +5,7 @@ import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { db } from "../../db/index.js";
 import { commitments, subscriptions } from "../../db/schema/index.js";
 import { pick } from "../../i18n/locale.js";
-import { inDaysAr, renewalCopyAr } from "../../i18n/renewal.js";
+import { dayAr, inDaysAr, renewalCopyAr } from "../../i18n/renewal.js";
 import { InboxService, NotificationsService } from "../system/notify.service.js";
 import { CommitmentsService } from "./commitments.service.js";
 import { GoalsService } from "./goals.service.js";
@@ -216,7 +216,7 @@ export class RemindersService {
         body: (locale) =>
           pick(locale, {
             en: `${commitment.name} was cancelled; access ends ${inDays(alert.days)} (${formatDay(expiry)}).`,
-            ar: `أُلغي ${commitment.name}؛ ينتهي الوصول ${inDaysAr(alert.days)} (${formatDay(expiry)}).`,
+            ar: `أُلغي ${commitment.name}؛ ينتهي الوصول ${inDaysAr(alert.days)} (${dayAr(expiry)}).`,
           }),
         link: links.subscription(subscription.id),
         entityType: "subscription",

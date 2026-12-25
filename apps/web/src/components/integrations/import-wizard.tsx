@@ -21,6 +21,7 @@ import { useRouter } from "next/navigation";
 import { type ChangeEvent, type DragEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useApp } from "@/components/app/app-context";
 import { EmptyNote, StatusBadge } from "@/components/app/blocks";
+import { latinDigits } from "@/components/settings/digits";
 import { TransactionDetailDrawer } from "@/components/transactions/transaction-detail";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -50,7 +51,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { Pager } from "./detail-tabs";
-import { ConfirmDialog } from "./shared";
+import { ConfirmDialog, fromTo } from "./shared";
 
 const NONE = "__none__";
 const ZERO: ImportCounts = { valid: 0, invalid: 0, duplicate: 0, imported: 0, skipped: 0 };
@@ -147,6 +148,7 @@ export function ImportWizard({
   projects: Project[];
 }) {
   const { t } = useLocale();
+  const { locale: numberLocale } = useApp();
   const router = useRouter();
   const [detail, setDetail] = useState<ImportDetail | null>(initial);
   const [detected, setDetected] = useState<ImportUpload["detected"] | null>(null);
@@ -217,7 +219,7 @@ export function ImportWizard({
               <span className="truncate">{batch.filename}</span>
             )}
             <span className="tabular-nums">
-              · {batch.totalRows.toLocaleString()} {t("integrations.importWizard.rows")}
+              · {batch.totalRows.toLocaleString(numberLocale)} {t("integrations.importWizard.rows")}
             </span>
           </span>
         )}
@@ -374,7 +376,7 @@ function MapStep({
   onCancelled: () => void;
 }) {
   const { t } = useLocale();
-  const { isBusiness, workspace } = useApp();
+  const { isBusiness, workspace, locale: numberLocale } = useApp();
   const id = useId();
   const { batch } = detail;
   const hasSavedMapping = Object.keys(batch.mapping ?? {}).length > 0;
@@ -632,7 +634,7 @@ function MapStep({
                     .map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         <span className={cn(c.parentId && "ps-3")}>{c.name}</span>
-                        <span className="text-[11px] text-muted-foreground"> · {c.kind}</span>
+                        <span className="text-[11px] text-muted-foreground"> · {t(`settingsDetail.transactionKinds.${c.kind}`).toLowerCase()}</span>
                       </SelectItem>
                     ))}
                 </SelectContent>
@@ -662,7 +664,13 @@ function MapStep({
             )}
             <div className="space-y-1">
               <Label htmlFor={`${id}-skip`}>{t("integrations.importWizard.skipFirstRows")}</Label>
-              <Input id={`${id}-skip`} size="sm" inputMode="numeric" value={skipRows} onChange={(e) => setSkipRows(e.target.value.replace(/\D/g, ""))} />
+              <Input
+                id={`${id}-skip`}
+                size="sm"
+                inputMode="numeric"
+                value={skipRows}
+                onChange={(e) => setSkipRows(latinDigits(e.target.value).replace(/\D/g, ""))}
+              />
             </div>
           </div>
           <p className="text-[11px] text-muted-foreground">{t("integrations.importWizard.yourRulesStillRunWhenYou")}</p>
@@ -679,8 +687,8 @@ function MapStep({
             <Trash2 className="size-3.5" /> {t("integrations.importWizard.cancelImport")}
           </Button>
           <Button size="sm" loading={saving} onClick={() => void preview()}>
-            {t("integrations.importWizard.preview")} {batch.totalRows.toLocaleString()} {t("integrations.importWizard.rows")}{" "}
-            <ArrowRight className="size-3.5" />
+            {t("integrations.importWizard.preview")} {batch.totalRows.toLocaleString(numberLocale)} {t("integrations.importWizard.rows")}{" "}
+            <ArrowRight className="size-3.5 rtl:rotate-180" />
           </Button>
         </div>
       </div>
@@ -690,7 +698,7 @@ function MapStep({
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-xs">
             <thead className="bg-muted/40 text-muted-foreground">
-              <tr className="[&>th]:px-2.5 [&>th]:py-2 [&>th]:text-left [&>th]:align-bottom [&>th]:font-medium">
+              <tr className="[&>th]:px-2.5 [&>th]:py-2 [&>th]:text-start [&>th]:align-bottom [&>th]:font-medium">
                 <th className="w-10">{t("integrations.importWizard.row")}</th>
                 {headers.map((header) => {
                   const field = fieldFor(header);
@@ -752,12 +760,12 @@ function RowsTable({
     <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-sm">
         <thead className="bg-muted/40 text-xs text-muted-foreground">
-          <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+          <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
             {status === "duplicate" && <th className="w-10">{t("integrations.importWizard.import")}</th>}
             <th className="w-12">{t("integrations.importWizard.row")}</th>
             <th className="hidden w-28 sm:table-cell">{t("integrations.importWizard.date")}</th>
             <th>{t("integrations.importWizard.description")}</th>
-            <th className="w-32 text-right!">{t("integrations.importWizard.amount")}</th>
+            <th className="w-32 text-end!">{t("integrations.importWizard.amount")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -807,7 +815,7 @@ function RowsTable({
                     </button>
                   )}
                 </td>
-                <td className="text-right">
+                <td className="text-end">
                   {n ? (
                     <span className={cn("font-medium tabular-nums", n.direction === "in" && "text-money-in")}>
                       {money(n.signedAmount, n.currency, { signed: n.direction === "in" })}
@@ -971,7 +979,7 @@ function PreviewStep({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={onBack}>
-            <ArrowLeft className="size-3.5" /> {t("integrations.importWizard.backToMapping")}
+            <ArrowLeft className="size-3.5 rtl:rotate-180" /> {t("integrations.importWizard.backToMapping")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setConfirmCancel(true)}>
             <Trash2 className="size-3.5" /> {t("integrations.importWizard.cancel")}
@@ -1008,7 +1016,7 @@ function DoneStep({
   onReload: () => Promise<void>;
   onStartOver: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale: uiLocale } = useLocale();
   const { locale, dateLocale } = useApp();
   const router = useRouter();
   const { batch, counts } = detail;
@@ -1074,7 +1082,7 @@ function DoneStep({
           <div>
             <p className="font-medium">
               {cancelled
-                ? batch.error?.startsWith(t("integrations.importWizard.reverted"))
+                ? batch.error && ["Reverted", t("integrations.importWizard.reverted")].some((word) => batch.error?.startsWith(word))
                   ? t("integrations.importWizard.thisImportWasReverted")
                   : t("integrations.importWizard.thisImportWasCancelled")
                 : t("integrations.importWizard.importComplete")}
@@ -1082,7 +1090,7 @@ function DoneStep({
             <p className="text-xs text-muted-foreground">
               {cancelled
                 ? (batch.error ?? t("integrations.importWizard.nothingFromItIsInYour"))
-                : `${batch.filename} → ${batch.accountName ?? t("integrations.importWizard.theAccount")}${batch.completedAt ? ` · ${timeAgo(batch.completedAt, dateLocale)}` : ""}`}
+                : `${fromTo(batch.filename, batch.accountName ?? t("integrations.importWizard.theAccount"), uiLocale)}${batch.completedAt ? ` · ${timeAgo(batch.completedAt, dateLocale)}` : ""}`}
             </p>
           </div>
         </div>
@@ -1159,12 +1167,12 @@ export function RecentImports({ batches }: { batches: ImportBatch[] }) {
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs text-muted-foreground">
-            <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+            <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
               <th>{t("integrations.importWizard.file")}</th>
               <th className="hidden md:table-cell">{t("integrations.importWizard.account")}</th>
               <th>{t("integrations.importWizard.status")}</th>
-              <th className="text-right!">{t("integrations.importWizard.rowsDetail")}</th>
-              <th className="hidden text-right! sm:table-cell">{t("integrations.importWizard.imported")}</th>
+              <th className="text-end!">{t("integrations.importWizard.rowsDetail")}</th>
+              <th className="hidden text-end! sm:table-cell">{t("integrations.importWizard.imported")}</th>
               <th className="hidden md:table-cell">{t("integrations.importWizard.uploaded")}</th>
             </tr>
           </thead>
@@ -1196,12 +1204,12 @@ export function RecentImports({ batches }: { batches: ImportBatch[] }) {
                         ? t("integrations.importWizard.needsMapping")
                         : batch.status === "previewed"
                           ? t("integrations.importWizard.readyToImport")
-                          : batch.status
+                          : t(`integrations.importWizard.batchStatus.${batch.status}`)
                     }
                   />
                 </td>
-                <td className="text-right text-xs tabular-nums">{batch.totalRows.toLocaleString(locale)}</td>
-                <td className="hidden text-right text-xs tabular-nums sm:table-cell">{batch.importedRows.toLocaleString(locale)}</td>
+                <td className="text-end text-xs tabular-nums">{batch.totalRows.toLocaleString(locale)}</td>
+                <td className="hidden text-end text-xs tabular-nums sm:table-cell">{batch.importedRows.toLocaleString(locale)}</td>
                 <td className="hidden text-xs text-muted-foreground md:table-cell">{timeAgo(batch.createdAt, dateLocale)}</td>
               </tr>
             ))}

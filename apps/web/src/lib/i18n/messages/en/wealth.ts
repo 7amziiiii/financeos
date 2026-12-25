@@ -98,6 +98,7 @@ export const wealth = {
     missingRatesMany: "{names} have no exchange rate and are left out of the totals. Add a rate.",
     valuedOn: "valued {date}",
     soldOn: "sold {date}",
+    disposedOn: "disposed {date}",
     lastValued: "Last valued {date}",
     valuationDue: " — due for an update",
     editName: "Edit {name}",

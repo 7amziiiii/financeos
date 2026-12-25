@@ -4,23 +4,26 @@
  * stay in copilot.service.ts. Glossary: docs/arabic-glossary.md.
  */
 
+import { TYPE_LABELS } from "@financeos/core";
+import { translateErrorMessage } from "../../i18n/errors.ar.js";
+
 /** Modern Standard Arabic in Arabic script, with Palestinian-friendly wording. */
 export const AR_REPLY_RULE =
   "- Reply in Arabic (Arabic script, Modern Standard Arabic) when the user writes in Arabic or their saved language is Arabic (ar-PS), even if they wrote in English. Keep money amounts and names exactly as the tools give them.";
 
 const MONTHS: Array<[string, string]> = [
-  ["january", "يناير"],
-  ["february", "فبراير"],
-  ["march", "مارس"],
-  ["april", "أبريل"],
-  ["may", "مايو"],
-  ["june", "يونيو"],
-  ["july", "يوليو"],
-  ["august", "أغسطس"],
-  ["september", "سبتمبر"],
-  ["october", "أكتوبر"],
-  ["november", "نوفمبر"],
-  ["december", "ديسمبر"],
+  ["january", "كانون الثاني"],
+  ["february", "شباط"],
+  ["march", "آذار"],
+  ["april", "نيسان"],
+  ["may", "أيار"],
+  ["june", "حزيران"],
+  ["july", "تموز"],
+  ["august", "آب"],
+  ["september", "أيلول"],
+  ["october", "تشرين الأول"],
+  ["november", "تشرين الثاني"],
+  ["december", "كانون الأول"],
 ];
 
 const FIXED_PERIODS: Record<string, string> = {
@@ -34,18 +37,23 @@ const FIXED_PERIODS: Record<string, string> = {
   "this year": "هذا العام",
 };
 
-/** A period label in Arabic: "this month" → "هذا الشهر", "March 2026" → "مارس 2026". */
+/** "7 أيام", "30 يوماً": the noun that follows a number of days. */
+const dayUnit = (days: number) => (days >= 3 && days <= 10 ? "أيام" : "يوماً");
+
+/** A period label in Arabic: "this month" → "هذا الشهر", "March 2026" → "في آذار 2026". */
 export function arPeriod(label: string): string {
   const fixed = FIXED_PERIODS[label];
   if (fixed) return fixed;
   const last = label.match(/^the last (\d+) (days|weeks|months)$/);
   if (last) {
-    const unit = last[2] === "days" ? "يوماً" : last[2] === "weeks" ? "أسابيع" : "أشهر";
-    return `خلال آخر ${last[1]} ${unit}`;
+    const count = Number(last[1]);
+    const few = count >= 3 && count <= 10;
+    const unit = last[2] === "days" ? dayUnit(count) : last[2] === "weeks" ? (few ? "أسابيع" : "أسبوعاً") : few ? "أشهر" : "شهراً";
+    return `خلال آخر ${count} ${unit}`;
   }
-  const month = label.match(/^([a-z]+) (\d{4})$/);
+  const month = label.toLowerCase().match(/^([a-z]+) (\d{4})$/);
   const name = MONTHS.find(([en]) => en === month?.[1])?.[1];
-  if (month && name) return `${name} ${month[2]}`;
+  if (month && name) return `في ${name} ${month[2]}`;
   return label;
 }
 
@@ -79,7 +87,7 @@ export const AR = {
     compare: ["إلى أين تذهب أموالي؟", "هل تجاوزتُ الميزانية؟"],
     balance: ["هل سيكون لدي نقد كافٍ هذا الشهر؟", "ما صافي ثروتي؟"],
     net_worth: ["ما ديوني؟", "من يدين لي بالمال؟"],
-    upcoming: ["هل سيكون لدي نقد كافٍ هذا الشهر؟", "كم ينفق على الاشتراكات؟"],
+    upcoming: ["هل سيكون لدي نقد كافٍ هذا الشهر؟", "كم أنفق على الاشتراكات؟"],
     subscriptions: ["ما التجديدات القريبة؟", "إلى أين تذهب أموالي؟"],
     budgets: ["إلى أين تذهب أموالي؟", "قارن بالشهر الماضي"],
     forecast: ["ما الفواتير القادمة؟", "ما أرصدتي؟"],
@@ -91,8 +99,9 @@ export const AR = {
   } as Record<string, string[]>,
 
   /** Words that answer yes / no to suggestions, in Arabic. */
-  yes: ["نعم", "أكِّد", "أكد", "تأكيد", "موافق", "تمام", "احفظ"],
-  no: ["لا", "إلغاء", "ألغِ", "الغِ", "دعه"],
+  yes: ["نعم", "أكِّد", "أكدها", "تأكيد", "موافق", "أوافق", "تمام", "احفظ", "احفظها", "احفظه"],
+  no: ["لا", "إلغاء", "ألغِ", "ألغها", "تجاهل", "تجاهلها", "دعه", "دعها"],
+  filler: ["من", "فضلك", "شكراً", "حسناً", "الآن", "كلها", "الكل", "كل", "شيء"],
 
   cardFallback: 'هذا ما جهّزته. أكِّد أدناه، أو اكتب "نعم" للحفظ.',
   entrySaved: (title: string, summary: string) => `${title}: ${summary}. أكِّد أدناه، أو اكتب "نعم" للحفظ.`,
@@ -130,8 +139,8 @@ export const AR = {
   netWorthChange: (change: string) => ` (${change} منذ الشهر الماضي)`,
   netWorthIncomplete: (count: number) => ` البيانات غير مكتملة: ${count} تحذير (راجع صفحة صافي الثروة).`,
 
-  noUpcoming: (days: number) => `لا توجد مدفوعات مستحقة خلال الـ${days} يوماً القادمة.`,
-  upcoming: (count: number, days: number, total: string) => `${count} مدفوعات مستحقة خلال الـ${days} يوماً القادمة، بإجمالي ${total}.`,
+  noUpcoming: (days: number) => `لا توجد مدفوعات مستحقة خلال الـ${days} ${dayUnit(days)} القادمة.`,
+  upcoming: (count: number, days: number, total: string) => `${count} مدفوعات مستحقة خلال الـ${days} ${dayUnit(days)} القادمة، بإجمالي ${total}.`,
   upcomingNext: (list: string) => ` التالي: ${list}.`,
   upcomingOverdue: (count: number, names: string) => ` ${count} متأخرة ولم تُسجَّل كمدفوعة: ${names}.`,
 
@@ -146,13 +155,13 @@ export const AR = {
   budgetsClose: (list: string) => ` قريبة: ${list}.`,
 
   forecast: (start: string, end: string, days: number, lowest: string, date: string) =>
-    `هذا تقدير. لديك ${start} الآن، ويُتوقع أن يصبح حوالي ${end} خلال ${days} يوماً، وأدنى نقطة تقريباً ${lowest} في ${date}.`,
+    `هذا تقدير. لديك ${start} الآن، ويُتوقع أن يصبح حوالي ${end} خلال ${days} ${dayUnit(days)}، وأدنى نقطة تقريباً ${lowest} في ${date}.`,
   forecastBelow: (threshold: string) => ` تحذير: قد ينخفض الرصيد دون حد النقد المنخفض (${threshold}).`,
 
   noReceivables: "لا أحد يدين لك بشيء حالياً.",
   receivables: (outstanding: string, overdueAmount: string, overdueCount: number, list: string) =>
     `إجمالي ما لك من مستحقات ${outstanding}${overdueCount ? `، منها ${overdueAmount} متأخرة (${overdueCount})` : ""}: ${list}.`,
-  overdueDays: (days: number) => ` (متأخر ${days} يوماً)`,
+  overdueDays: (days: number) => ` (متأخر ${days} ${dayUnit(days)})`,
 
   noLiabilities: "لا تتابع أي ديون.",
   liabilities: (outstanding: string, list: string) => `إجمالي ديونك ${outstanding}: ${list}.`,
@@ -213,6 +222,7 @@ export const AR_CARD = {
   cycles: { monthly: "شهر", quarterly: "ربع سنة", half_yearly: "6 أشهر", yearly: "سنة" } as Record<string, string>,
   periods: { monthly: "شهرياً", quarterly: "ربع سنوياً", yearly: "سنوياً", total: "إجمالاً" } as Record<string, string>,
   fields: { merchant: "التاجر", description: "الوصف", reference: "المرجع" } as Record<string, string>,
+  operators: { contains: "يحتوي على", equals: "يساوي", starts_with: "يبدأ بـ" } as Record<string, string>,
   yes: "نعم",
   no: "لا",
   none: "لا يوجد",
@@ -293,11 +303,63 @@ export function arQueryLabel(label: string): string {
     .replace(/^Spending /, "الإنفاق ")
     .replace(/^Income /, "الدخل ")
     .replace(/^Transactions /, "المعاملات ")
-    .replace(/^Due in (\d+) days$/, "مستحق خلال $1 يوماً")
-    .replace(/^In (\d+) days$/, "خلال $1 يوماً")
+    .replace(/^Due in (\d+) days$/, (_, n: string) => `مستحق خلال ${n} ${dayUnit(Number(n))}`)
+    .replace(/^In (\d+) days$/, (_, n: string) => `خلال ${n} ${dayUnit(Number(n))}`)
+    .replace(/(^|· )All spending(?=$|, )/, "$1كل الإنفاق")
+    .replace(/(^|· )All income(?=$|, )/, "$1كل الدخل")
     .replace(/^Overdue \((\d+)\)$/, "متأخر ($1)")
     .replace(/^Lowest \((.+)\)$/, "الأدنى ($1)")
     .replace(/ · net$/, " · صافي")
     .replace(/ matching transactions$/, " معاملة مطابقة");
   return text;
+}
+
+/** A leading sign has no direction of its own, so right-to-left text would move it behind the number. */
+const keepSigns = (text: string) => text.replace(/(^|[\s(])([+\-−])(?=[^\s\d]{0,4}\d)/g, "$1\u200E$2");
+const noRate = (text: string) => text.replaceAll("unknown (no exchange rate)", "غير معروف (لا يوجد سعر صرف)");
+
+/** The value beside a label: amounts as they are, the few English words around them in Arabic. */
+export function arFactValue(value: string): string {
+  return keepSigns(
+    noRate(value)
+      .replace(/^(.+) of (.+ · -?[\d.]+%)$/, "$1 من $2")
+      .replace(/\/mo$/, " شهرياً")
+      .replace(/^(\d+) warnings?$/, "التحذيرات: $1"),
+  );
+}
+
+/** Text of a finished built-in answer: amounts keep their signs, missing rates are said in Arabic. */
+export const arAnswer = (text: string) => keepSigns(noRate(text));
+
+export function arWarning(text: string): string {
+  return text.replace(/^No exchange rate for: (.+); not included in totals\.$/, "لا يوجد سعر صرف لـ: $1؛ لم تدخل في الإجمالي.");
+}
+
+/** Why a suggestion could not be prepared or saved. The English is written for the model; a person reads this. */
+export function arActionError(text: string): string {
+  const names = (list: string) => (list === "none yet" || list === "none" ? "لا يوجد بعد" : list);
+  const rules: Array<[RegExp, (m: string[]) => string]> = [
+    [/^Which \w+\? The accounts are: (.+)\. Ask the user if it isn't clear\.$/s, (m) => `من أي حساب؟ حساباتك: ${names(m[1] as string)}.`],
+    [/^"(.+)" matches several accounts \((.+)\)\. Ask which one\.$/s, (m) => `«${m[1]}» يطابق أكثر من حساب (${m[2]}). حدّد أيها.`],
+    [
+      /^No account called "(.+)"\. The accounts are: (.+)\. Propose create_account if the user wants a new one\.$/s,
+      (m) => `لا يوجد حساب باسم «${m[1]}». حساباتك: ${names(m[2] as string)}.`,
+    ],
+    [/^Needs “(.+)” first, which wasn't saved$/s, (m) => `يحتاج أولاً إلى «${m[1]}» الذي لم يُحفظ`],
+  ];
+  for (const [pattern, render] of rules) {
+    const match = pattern.exec(text);
+    if (match) return render(match as unknown as string[]);
+  }
+  return translateErrorMessage(text, "ar-PS");
+}
+
+/** The link on a saved card: "Expense ৳250.00" → "مصروف ৳250.00". Other labels are the record's own name. */
+export function arResultLabel(kind: string, label: string): string {
+  if (!/^(record|update|void)_transaction$/.test(kind)) return label;
+  const voided = label.startsWith("Voided ");
+  const rest = voided ? label.slice(7) : label;
+  const type = Object.entries(TYPE_LABELS).find(([, name]) => rest.startsWith(`${name} `));
+  const text = type ? `${AR_CARD.types[type[0]] ?? type[1]}${rest.slice(type[1].length)}` : rest;
+  return voided ? `أُبطلت: ${text}` : text;
 }

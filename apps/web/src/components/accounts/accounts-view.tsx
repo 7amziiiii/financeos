@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { formatDay } from "@/lib/format";
+import { isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { AccountFormDialog } from "./account-form";
 import { relativeTime } from "./relative-time";
@@ -25,7 +26,7 @@ const KIND_ICON: Partial<Record<AccountKind, typeof Wallet>> = {
 const ORDER: AccountKind[] = ["bank", "mobile_wallet", "cash", "digital_wallet", "payment_processor", "crypto_wallet", "savings", "card", "loan", "other"];
 
 export function AccountsView({ accounts }: { accounts: Account[] }) {
-  const { money, canWrite, locale, dateLocale } = useApp();
+  const { money, canWrite, dateLocale } = useApp();
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
 
@@ -106,7 +107,7 @@ export function AccountsView({ accounts }: { accounts: Account[] }) {
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{account.name}</p>
                         <p className="truncate text-xs text-muted-foreground">
-                          {[account.institution, account.mask ? `•••• ${account.mask}` : null, account.currency].filter(Boolean).join(" · ")}
+                          {[account.institution, account.mask ? isolateText(`•••• ${account.mask}`) : null, account.currency].filter(Boolean).join(" · ")}
                         </p>
                       </div>
                     </div>
@@ -119,7 +120,7 @@ export function AccountsView({ accounts }: { accounts: Account[] }) {
                     <span className="truncate">
                       {account.baseBalance !== null && account.balance !== account.baseBalance
                         ? `≈ ${money(account.baseBalance)}`
-                        : `${account.entryCount} ${t(account.entryCount === 1 ? "money.accounts.transaction" : "money.accounts.transactions")}`}
+                        : t(account.entryCount === 1 ? "money.accounts.transaction" : "money.accounts.transactions", { count: account.entryCount })}
                     </span>
                     <span className="shrink-0">
                       {account.lastReconciledAt

@@ -1,8 +1,10 @@
 import { pagination } from "@financeos/core";
-import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { z } from "zod";
+import type { AppRequest } from "../../common/context.js";
 import { AdminGuard } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
+import { localeFromCookieHeader } from "../../i18n/locale.js";
 import { AdminService } from "./admin.service.js";
 
 const listQuery = pagination.extend({ q: z.string().trim().max(120).optional() });
@@ -19,8 +21,10 @@ export class AdminController {
   constructor(@Inject(AdminService) private readonly admin: AdminService) {}
 
   @Get("overview")
-  overview() {
-    return this.admin.overview();
+  async overview(@Req() request: AppRequest) {
+    const overview = await this.admin.overview();
+    if (localeFromCookieHeader(request.headers.cookie) !== "ar-PS") return overview;
+    return { ...overview, storage: overview.storage.replace(/^Server disk /, "قرص الخادم ").replace(/ \(not working\)$/, " (لا يعمل)") };
   }
 
   @Get("users")

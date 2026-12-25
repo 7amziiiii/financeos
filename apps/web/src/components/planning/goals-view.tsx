@@ -16,6 +16,7 @@ import { formatMoney } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import { useLocale } from "@/lib/locale-context";
 import { ContributionDialog, GOAL_KIND_MESSAGE_KEYS, GoalFormDialog } from "./goal-form";
+import { countText } from "./wording";
 
 export type GoalsVariant = "all" | "dream" | "savings";
 
@@ -218,7 +219,7 @@ function DreamCard({ goal, onAdd }: { goal: GoalView; onAdd: (goal: GoalView) =>
 /** A savings plan: planned vs actual per month. */
 function SavingsPlanCard({ goal, onAdd }: { goal: GoalDetail; onAdd: (goal: GoalView) => void }) {
   const { money, locale, canWrite, dateLocale } = useApp();
-  const { t } = useLocale();
+  const { t, locale: uiLocale } = useLocale();
   const months = goal.monthly.slice(-12);
   const met = months.filter((m) => m.metPlan).length;
   return (
@@ -242,15 +243,14 @@ function SavingsPlanCard({ goal, onAdd }: { goal: GoalDetail; onAdd: (goal: Goal
     >
       <ProgressBar value={goal.progress.progress} tone={goal.progress.onTrack === false ? "warn" : "default"} />
       <p className="text-xs text-muted-foreground">
-        {paceStatement(goal, money, t, dateLocale)} ·{" "}
-        {t("planning.goalView.planMet", { met, count: months.length, unit: t(months.length === 1 ? "planning.goalView.month" : "planning.goalView.months") })}
+        {paceStatement(goal, money, t, dateLocale)} · {t("planning.goalView.planMet", { met, months: countText("months", months.length, t, uiLocale) })}
       </p>
       {months.length > 0 ? (
         <BarsChart
           data={months.map((m) => ({ label: m.month, planned: m.planned ?? 0, actual: m.actual }))}
           series={[
             { key: "planned", label: t("planning.goalView.planned"), color: SERIES.secondary },
-            { key: "actual", label: t("planning.goalView.saved"), color: SERIES.primary },
+            { key: "actual", label: t("planning.goalDetail.saved"), color: SERIES.primary },
           ]}
           format={(v) => money(v, goal.currency)}
           axisFormat={(v) => formatMoney(v, goal.currency, { locale, compact: true })}
@@ -330,7 +330,7 @@ export function GoalsView({ list, variant, details = [] }: { list: GoalList; var
         />
         <StatCard
           icon={PiggyBank}
-          label={t("planning.goalView.saved")}
+          label={t("planning.goalDetail.saved")}
           value={money(list.summary.currentBase)}
           hint={
             list.summary.targetBase
@@ -391,10 +391,7 @@ export function GoalsView({ list, variant, details = [] }: { list: GoalList; var
       )}
       {archived.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          {t("planning.goalView.archivedCount", {
-            count: archived.length,
-            unit: t(archived.length === 1 ? "planning.goalView.goal" : "planning.goalView.goals"),
-          })}{" "}
+          {t(archived.length === 1 ? "planning.goalView.archivedOne" : "planning.goalView.archivedMany", { count: archived.length })}{" "}
           {archived.map((g, index) => (
             <span key={g.id}>
               {index > 0 && ", "}

@@ -295,11 +295,6 @@ function SubscriptionRow({ subscription: s, today, onPay }: { subscription: Subs
   const { money } = useApp();
   const { locale, t } = useLocale();
   const dateLocale = locale === "en" ? undefined : locale;
-  const intervalUnit = s.intervalUnit ?? "month";
-  const billingLabel =
-    s.billingCycle === "custom"
-      ? t(`planning.subscriptionsView.${s.intervalCount === 1 ? "intervalOne" : "intervalMany"}.${intervalUnit}`, { count: s.intervalCount })
-      : t(`planning.subscriptionsView.cycles.${s.billingCycle}`);
   const statement = renewalStatement(s, money, t, dateLocale);
   const ended = s.derivedStatus === "cancellation_pending" || s.derivedStatus === "cancelled" || s.derivedStatus === "expired" || s.derivedStatus === "paused";
   const tone = statusTone(s.derivedStatus);
@@ -346,7 +341,7 @@ function SubscriptionRow({ subscription: s, today, onPay }: { subscription: Subs
         <div className="text-end md:order-last">
           <div className="font-semibold tabular-nums">{money(s.amount, s.currency)}</div>
           <div className="text-xs text-muted-foreground">
-            {billingLabel}
+            {s.billingLabel}
             {s.currency !== s.baseCurrency && s.baseAmount !== null && (
               <span className="block tabular-nums">{t("subscriptionsUi.detail.converted", { amount: money(s.baseAmount) })}</span>
             )}

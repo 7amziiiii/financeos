@@ -6,6 +6,7 @@ import { auth } from "../../auth/auth.js";
 import type { AppRequest, SessionUser } from "../../common/context.js";
 import { AdminGuard, CurrentUser, Public, readCookie, resolveWorkspace, WORKSPACE_COOKIE } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
+import { localeFromCookieHeader } from "../../i18n/locale.js";
 import { RateLimit } from "../system/rate-limit.js";
 import { SupportService } from "./support.service.js";
 
@@ -38,7 +39,7 @@ export class SupportController {
       }
     }
     const { website: _trap, ...input } = body;
-    return this.support.create(input, { userId, workspaceId, ip: request.ip ?? null });
+    return this.support.create(input, { userId, workspaceId, ip: request.ip ?? null, locale: localeFromCookieHeader(request.headers.cookie) });
   }
 }
 

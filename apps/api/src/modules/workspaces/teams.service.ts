@@ -560,7 +560,7 @@ export class TeamsService {
             body: (locale) =>
               pick(locale, {
                 en: `They accepted your invitation as ${article(role)} ${role}.`,
-                ar: `قبلوا دعوتك بصفة ${ROLE_NAME_AR[role]}.`,
+                ar: `قُبلت دعوتك بصفة ${ROLE_NAME_AR[role]}.`,
               }),
             link: "/settings/workspace",
             entityType: "member",
@@ -644,7 +644,7 @@ export class TeamsService {
     const kind = ctx.workspaceKind === "business" ? "business" : "personal";
     // The invitee may have no account yet, so the inviter's language is the one to use.
     const locale = await localeForUser(actor.id);
-    const kindAr = ctx.workspaceKind === "business" ? "عمل تجاري" : "شخصية";
+    const kindAr = ctx.workspaceKind === "business" ? "التجارية" : "الشخصية";
     const result = await this.email.send({
       to: invitation.email,
       locale,

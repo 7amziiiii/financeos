@@ -49,10 +49,18 @@ export function PageShell({ title, crumbs = [], actions, mobileActions, mobileMe
   // A sub-page of a parent page (Wealth → Assets) shows the parent's tabs and crumb.
   const section = sectionFor(pathname, workspace.kind);
   const settingsFrame = frame === "settings";
+  // The page already names its section: by the same words, by a link to it, or by being its first page.
+  // Links and paths are checked too because the page and the menu can word a name differently.
+  const home = section?.tabs[0];
+  const namesSection =
+    section &&
+    ((home?.title === section.title && home.href === pathname) ||
+      crumbs.some((crumb) => crumb.href !== undefined && crumb.href === home?.href) ||
+      [section.title, translateNavLabel(section.title, t)].some((name) => name === title || crumbs.some((crumb) => crumb.label === name)));
   const trail: Crumb[] = settingsFrame
     ? [{ label: t("shell.nav.settings"), href: "/settings" }, ...crumbs.filter((crumb) => crumb.label !== "Settings")]
-    : section && ![section.title, translateNavLabel(section.title, t)].some((name) => name === title || crumbs.some((crumb) => crumb.label === name))
-      ? [{ label: translateNavLabel(section.title, t), href: section.tabs[0]?.href }, ...crumbs]
+    : section && !namesSection
+      ? [{ label: translateNavLabel(section.title, t), href: home?.href }, ...crumbs]
       : crumbs;
 
   return (
@@ -61,7 +69,7 @@ export function PageShell({ title, crumbs = [], actions, mobileActions, mobileMe
         <div className="flex h-(--app-bar-height) items-center gap-1 px-bar">
           {backHref ? (
             <Button aria-label={t("shell.actions.back")} className="size-10 shrink-0" size="icon" variant="ghost" onClick={() => router.push(backHref)}>
-              <ChevronLeft className="size-5" />
+              <ChevronLeft className="size-5 rtl:rotate-180" />
             </Button>
           ) : (
             <SidebarTrigger className="size-10" />
@@ -89,7 +97,7 @@ export function PageShell({ title, crumbs = [], actions, mobileActions, mobileMe
 
       <header className="sticky top-0 z-20 hidden h-10 shrink-0 items-center gap-2 border-border border-b bg-card p-2 md:flex">
         <div className="flex w-full min-w-0 items-center gap-1">
-          <SidebarTrigger className="-ml-1 h-6 w-6" />
+          <SidebarTrigger className="-ms-1 h-6 w-6" />
           <div className="mx-1.5 h-4 w-px shrink-0 bg-border/80" />
           <nav aria-label={t("shell.breadcrumb")} className="flex min-w-0 items-center gap-1.5 text-xs">
             <Link href="/" className="truncate text-card-foreground hover:text-foreground">

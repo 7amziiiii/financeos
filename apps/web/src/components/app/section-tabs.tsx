@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { useLocale } from "@/lib/locale-context";
-import type { SectionTab } from "./nav";
+import { type SectionTab, translateNavLabel } from "./nav";
 
 /**
  * The tabs of a parent page (Wealth: Net worth · Assets · …). Each tab is its own route,
@@ -24,36 +24,7 @@ export function SectionTabs({
   width?: "default" | "wide" | "full";
 }) {
   const { t } = useLocale();
-  const translated = (value: string) => {
-    const key: Record<string, string> = {
-      Planning: "planning",
-      Business: "business",
-      Wealth: "wealth",
-      Goals: "goals",
-      Insights: "insights",
-      Integrations: "integrations",
-      Subscriptions: "subscriptions",
-      Commitments: "commitments",
-      Budgets: "budgets",
-      Projects: "projects",
-      Revenue: "revenue",
-      "Net worth": "netWorth",
-      Assets: "assets",
-      Investments: "investments",
-      Liabilities: "liabilities",
-      Receivables: "receivables",
-      "Dream assets": "dreamAssets",
-      "Savings plans": "savingsPlans",
-      Copilot: "copilot",
-      Forecast: "forecast",
-      Reports: "reports",
-      "Connected apps": "connectedApps",
-      Import: "import",
-      "Sync history": "syncHistory",
-      "API & webhooks": "apiWebhooks",
-    };
-    return key[value] ? t(`shell.nav.${key[value]}` as never) : value;
-  };
+  const translated = (value: string) => translateNavLabel(value, t);
   const list = (
     <div className="no-scrollbar -mx-2.5 flex gap-0.5 overflow-x-auto">
       {tabs.map((tab) => {

@@ -207,6 +207,7 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
                 <div className="flex gap-1.5">
                   <dt className="text-muted-foreground">{t("ai.inboxItems.change")}</dt>
                   <dd
+                    dir="ltr"
                     className={cn(
                       "font-medium tabular-nums",
                       data.percentChange > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400",
@@ -218,10 +219,7 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
                 </div>
               )}
               {data.transactionIds?.length ? (
-                <span className="text-muted-foreground">
-                  {data.transactionIds.length}
-                  {t("ai.inboxItems.transactionsBehindIt")}
-                </span>
+                <span className="text-muted-foreground">{t("ai.inboxItems.transactionsBehindIt", { count: data.transactionIds.length })}</span>
               ) : null}
             </dl>
           )}
@@ -232,12 +230,7 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
               {typeof data.amount === "number" && data.currency && (
                 <span className="tabular-nums">{t("ai.inboxItems.aboutAmount", { amount: money(data.amount, data.currency) })}</span>
               )}
-              {typeof data.occurrences === "number" && (
-                <span>
-                  {data.occurrences}
-                  {t("ai.inboxItems.paymentsSeen")}
-                </span>
-              )}
+              {typeof data.occurrences === "number" && <span>{t("ai.inboxItems.paymentsSeen", { count: data.occurrences })}</span>}
               {data.nextExpected && <span>{t("ai.inboxItems.estimatedNext", { date: formatDay(data.nextExpected, "medium", locale) })}</span>}
             </p>
           )}
@@ -249,7 +242,7 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
               {data.resolution === "both"
                 ? t("ai.inboxItems.keptBoth")
                 : t("ai.inboxItems.keptTheChoiceOneTheOtherWas", {
-                    choice: data.resolution === "first" ? t("ai.inboxItems.first") : t("ai.inboxItems.second"),
+                    choice: data.resolution === "first" ? t("ai.inboxItems.keptFirst") : t("ai.inboxItems.keptSecond"),
                   })}
             </p>
           )}
@@ -275,7 +268,7 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
             {href && (
               <Button size="xs" variant="outline" render={<Link href={href} />}>
                 {t("ai.inboxItems.viewTransactions")}
-                <ArrowRight className="size-3" />
+                <ArrowRight className="size-3 rtl:rotate-180" />
               </Button>
             )}
             {otherHref && (
@@ -300,7 +293,7 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
                 <DropdownMenuContent align="end">
                   {[1, 7, 30].map((days) => (
                     <DropdownMenuItem key={days} onClick={() => void act("snooze", days)}>
-                      {days === 1 ? t("ai.inboxItems.untilTomorrow") : t("ai.inboxItems.forDaysDays", { days: days })}
+                      {days === 1 ? t("ai.inboxItems.untilTomorrow") : t(days > 10 ? "ai.inboxItems.forManyDays" : "ai.inboxItems.forDaysDays", { days })}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>

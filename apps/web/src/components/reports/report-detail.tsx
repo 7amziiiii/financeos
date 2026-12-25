@@ -5,21 +5,25 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/app/app-context";
 import { CategoryTile, Delta, EmptyNote, ProgressBar, Section, StatCard } from "@/components/app/blocks";
+import { categoryName } from "@/components/business/server-text";
 import { Button } from "@/components/ui/button";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatDay } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+import { reportTitle } from "./format";
 import type { Report } from "./types";
 
 const pct = (current: number, previous: number) => (previous ? Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10 : null);
 
 export function ReportDetail({ report }: { report: Report }) {
-  const { money, isBusiness, locale, dateLocale } = useApp();
-  const { t } = useLocale();
+  const { money, isBusiness, dateLocale } = useApp();
+  const { t, locale } = useLocale();
   const router = useRouter();
   const d = report.data;
+  // The copy carries the % sign, so a loss needs its minus held on the left here.
+  const rate = d.rate !== null && d.rate < 0 ? `\u200E${d.rate}` : d.rate;
 
   const remove = async () => {
     try {
@@ -35,7 +39,7 @@ export function ReportDetail({ report }: { report: Report }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">{report.title}</h1>
+          <h1 className="text-xl font-semibold">{reportTitle(report, locale)}</h1>
           <p className="text-sm text-muted-foreground">
             {formatDay(d.range.from, "medium", dateLocale)} – {formatDay(d.range.to, "medium", dateLocale)} ·{" "}
             {t("planningUi.reportsScreen.generated", { when: formatDateTime(report.createdAt, dateLocale) })}
@@ -81,10 +85,10 @@ export function ReportDetail({ report }: { report: Report }) {
           label={t("planningUi.reportsScreen.net")}
           value={money(d.net, undefined, { signed: true })}
           hint={
-            d.rate !== null
+            rate !== null
               ? isBusiness
-                ? t("planningUi.reportDetailScreen.marginRate", { rate: d.rate })
-                : t("planningUi.reportDetailScreen.savedRate", { rate: d.rate })
+                ? t("planningUi.reportDetailScreen.marginRate", { rate })
+                : t("planningUi.reportDetailScreen.savedRate", { rate })
               : undefined
           }
           tone={d.net < 0 ? "danger" : "good"}
@@ -119,7 +123,7 @@ export function ReportDetail({ report }: { report: Report }) {
                     <CategoryTile icon={c.icon} color={c.color} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className="flex justify-between gap-2 text-sm">
-                        <span className="truncate">{c.name}</span>
+                        <span className="truncate">{categoryName(c, t)}</span>
                         <span className="tabular-nums">{money(c.amount)}</span>
                       </span>
                       <ProgressBar value={c.share} className="mt-1 h-1" />
@@ -139,7 +143,7 @@ export function ReportDetail({ report }: { report: Report }) {
                 {d.categoryChanges.map((c) => (
                   <li key={c.name}>
                     <Link href={c.href} className="flex items-center justify-between gap-3 py-2 hover:opacity-80">
-                      <span className="text-sm">{c.name}</span>
+                      <span className="text-sm">{c.href.includes("categoryId=none") ? t("shell.form.uncategorized") : c.name}</span>
                       <span className="text-end">
                         <span className={cn("block text-sm tabular-nums", c.change > 0 ? "text-red-600 dark:text-red-400" : "text-money-in")}>
                           {money(c.change, undefined, { signed: true })}

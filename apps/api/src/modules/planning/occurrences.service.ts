@@ -25,6 +25,7 @@ import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { assertFound, conflict, unprocessable } from "../../common/errors.js";
 import { db, type Executor } from "../../db/index.js";
 import { commitmentOccurrences, commitments, counterparties, financialAccounts, subscriptions, transactionAttachments } from "../../db/schema/index.js";
+import { dayAr } from "../../i18n/renewal.js";
 import { FxService } from "../ledger/fx.service.js";
 import { assertInWorkspace } from "../ledger/references.js";
 import { type TransactionRow, TransactionsService } from "../ledger/transactions.service.js";
@@ -357,7 +358,7 @@ export class OccurrencesService implements OnModuleInit {
               "ar-PS": {
                 title: `${priceChange.direction === "increase" ? "ارتفع" : "انخفض"} ${commitment.name}${priceChange.percent === null ? "" : ` بنسبة ${Math.abs(priceChange.percent)}%`}`,
                 body:
-                  `دُفع ${label(priceChange.current)} في ${paidOn}؛ وكانت الدفعة السابقة ${label(priceChange.previous)}. ` +
+                  `دُفع ${label(priceChange.current)} في ${dayAr(paidOn)}؛ وكانت الدفعة السابقة ${label(priceChange.previous)}. ` +
                   (amountUpdated
                     ? "ستُستخدم المبالغ الجديدة في الدفعات القادمة."
                     : `ما زالت الدفعات القادمة تتوقع ${label(commitment.amount)} إلى أن تحدّث المبلغ.`),
@@ -516,8 +517,10 @@ export class OccurrencesService implements OnModuleInit {
     await this.inbox.resolveByKey(ctx.workspaceId, priceChangeKey(before.id), ctx.userId, tx);
 
     let commitment = await this.commitments.get(ctx, before.commitmentId, tx);
-    if (commitment.status === "ended" && before.status === "paid") {
-      // A paid one-off (or final payment) ended the schedule; it is owed again.
+    // Skipping the last date ends the schedule just as paying it does.
+    const wasLast = followingDueDate(scheduleOf(commitment), before.dueDate) === null;
+    if (commitment.status === "ended" && (before.status === "paid" || wasLast)) {
+      // A settled one-off (or final payment) ended the schedule; it is owed again.
       const [reopened] = await tx
         .update(commitments)
         .set({ status: "active", nextDueDate: before.dueDate })

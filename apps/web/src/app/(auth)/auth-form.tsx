@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type AuthOptions, authClient, safeNext, signIn, signUp } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
+import { isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 
 const linkClass = "text-foreground underline-offset-4 hover:underline";
@@ -159,6 +160,13 @@ const SIGN_IN_NOTICES: Record<string, { tone: "info" | "success" | "error"; text
   reset: { tone: "success", textKey: "public.auth.resetNotice" },
 };
 
+// Google's and Better Auth's codes for the failures people actually meet; the rest show their code.
+const OAUTH_ERRORS = {
+  access_denied: "public.auth.googleCancelled",
+  signup_disabled: "public.auth.errorClosed",
+  banned: "public.auth.errorBanned",
+} as const;
+
 const DEFAULT_OPTIONS: AuthOptions = { signUpEnabled: true, googleEnabled: false, emailVerificationRequired: false };
 
 export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" | "sign-up"; options?: AuthOptions }) {
@@ -177,6 +185,7 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
   const destination = safeNext(params.get("next"));
   const notice = mode === "sign-in" ? Object.entries(SIGN_IN_NOTICES).find(([key]) => params.has(key))?.[1] : undefined;
   const oauthError = mode === "sign-in" ? params.get("error") : null;
+  const oauthErrorKey = oauthError ? OAUTH_ERRORS[oauthError.toLowerCase() as keyof typeof OAUTH_ERRORS] : undefined;
   const withNext = (path: string) => (destination === "/" ? path : `${path}?next=${encodeURIComponent(destination)}`);
 
   const submit = async (event: FormEvent) => {
@@ -216,7 +225,7 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
           description={
             <>
               {mode === "sign-up" ? `${t("public.auth.verificationSent")} ` : `${t("public.auth.confirmEmail")} `}
-              <span className="font-medium text-foreground">{pendingEmail}</span>.{" "}
+              <bdi className="font-medium text-foreground">{pendingEmail}</bdi>.{" "}
               {mode === "sign-up" ? t("public.auth.finishAccount") : t("public.auth.openLink")}
             </>
           }
@@ -258,7 +267,11 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
         description={mode === "sign-in" ? t("public.auth.books") : t("public.auth.workspaceIntro")}
       />
       {notice && <AuthNotice tone={notice.tone}>{t(notice.textKey)}</AuthNotice>}
-      {oauthError && <AuthNotice tone="error">{t("public.auth.googleError", { error: oauthError.replace(/_/g, " ").toLowerCase() })}</AuthNotice>}
+      {oauthError && (
+        <AuthNotice tone="error">
+          {oauthErrorKey ? t(oauthErrorKey) : t("public.auth.googleError", { error: isolateText(oauthError.replace(/_/g, " ").toLowerCase()) })}
+        </AuthNotice>
+      )}
       {options.googleEnabled && (
         <>
           <GoogleButton next={destination} label={mode === "sign-up" ? t("public.auth.googleSignUp") : t("public.auth.googleContinue")} />
@@ -273,7 +286,7 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
       )}
       <div className="space-y-1">
         <Label htmlFor={`${id}-email`}>{t("public.auth.email")}</Label>
-        <Input id={`${id}-email`} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input id={`${id}-email`} type="email" dir="ltr" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       <div className="space-y-1">
         <div className="flex items-baseline justify-between gap-2">

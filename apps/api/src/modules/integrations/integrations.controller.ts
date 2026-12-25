@@ -7,12 +7,14 @@ import { Ctx, Public, RequireManage, WorkspaceScoped } from "../../common/guards
 import { zod } from "../../common/zod.js";
 import { LocalizeCatalogInterceptor } from "../../i18n/catalog.ar.js";
 import { ConnectionsService } from "./connections.service.js";
+import { LocalizeIntegrationMessages } from "./messages.ar.js";
 import { SyncService } from "./sync.service.js";
 import { WebhooksService } from "./webhooks.service.js";
 
 const uuidParam = new ParseUUIDPipe({ version: "7" });
 
 @Controller("integrations")
+@UseInterceptors(LocalizeIntegrationMessages)
 @WorkspaceScoped()
 export class IntegrationsController {
   constructor(
@@ -106,6 +108,7 @@ export class IntegrationsController {
 }
 
 @Controller("sync-runs")
+@UseInterceptors(LocalizeIntegrationMessages)
 @WorkspaceScoped()
 export class SyncRunsController {
   constructor(@Inject(SyncService) private readonly sync: SyncService) {}

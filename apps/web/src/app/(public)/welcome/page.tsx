@@ -26,7 +26,7 @@ import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
-  return { title: translate(locale, "public.welcome.metadataTitle"), description: translate(locale, "public.welcome.metadataDescription") };
+  return { title: { absolute: translate(locale, "public.welcome.metadataTitle") }, description: translate(locale, "public.welcome.metadataDescription") };
 }
 
 const FEATURES: Array<{ icon: LucideIcon; tone: string }> = [
@@ -64,7 +64,7 @@ function ProductPreview({ t }: { t: (key: Parameters<typeof translate>[1]) => st
           </div>
         </div>
         <div className="space-y-2 rounded-xl bg-muted/40 p-3">
-          <p dir="auto" className="ms-auto w-fit rounded-2xl rounded-br-md bg-primary px-3 py-1.5 text-xs text-primary-foreground">
+          <p dir="auto" className="ms-auto w-fit rounded-2xl rounded-ee-md bg-primary px-3 py-1.5 text-xs text-primary-foreground">
             {t("public.welcome.captureExample")}
           </p>
           <div className="rounded-xl border border-violet-500/30 bg-card p-2.5">
@@ -115,7 +115,7 @@ export default async function WelcomePage() {
           <p className="max-w-xl text-lg text-muted-foreground">{t("public.welcome.intro")}</p>
           <div className="flex flex-wrap gap-3">
             <Button size="lg" render={<Link href="/sign-up" />}>
-              {t("public.welcome.startFree")} <ArrowRight aria-hidden />
+              {t("public.welcome.startFree")} <ArrowRight className="rtl:rotate-180" aria-hidden />
             </Button>
             <Button size="lg" variant="outline" render={<Link href="/pricing" />}>
               {t("public.welcome.seePricing")}
@@ -208,7 +208,7 @@ export default async function WelcomePage() {
             <p className="mt-1 text-primary-foreground/75">{t("public.welcome.finalBody")}</p>
           </div>
           <Button size="lg" variant="secondary" render={<Link href="/sign-up" />}>
-            {t("public.welcome.createYourAccount")} <ArrowRight aria-hidden />
+            {t("public.welcome.createYourAccount")} <ArrowRight className="rtl:rotate-180" aria-hidden />
           </Button>
         </div>
       </SiteSection>

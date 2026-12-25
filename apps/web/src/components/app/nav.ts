@@ -191,7 +191,7 @@ export function activeHref(pathname: string, groups: NavGroup[]): string | null 
 
 export { Briefcase };
 
-/** Section names stay English in the nav data (they are compared and keyed on); translate them where shown. */
+/** Page and section names stay English in the nav data (they are compared and keyed on); translate them where shown. */
 const SECTION_KEYS: Record<string, MessageKey> = {
   Home: "shell.nav.home",
   Overview: "shell.nav.overview",
@@ -205,6 +205,26 @@ const SECTION_KEYS: Record<string, MessageKey> = {
   Grow: "shell.nav.grow",
   Wealth: "shell.nav.wealth",
   Goals: "shell.nav.goals",
+  Integrations: "shell.nav.integrations",
+  Subscriptions: "shell.nav.subscriptions",
+  Commitments: "shell.nav.commitments",
+  Budgets: "shell.nav.budgets",
+  Projects: "shell.nav.projects",
+  Revenue: "shell.nav.revenue",
+  "Net worth": "shell.nav.netWorth",
+  Assets: "shell.nav.assets",
+  Investments: "shell.nav.investments",
+  Liabilities: "shell.nav.liabilities",
+  Receivables: "shell.nav.receivables",
+  "Dream assets": "shell.nav.dreamAssets",
+  "Savings plans": "shell.nav.savingsPlans",
+  Copilot: "shell.nav.copilot",
+  Forecast: "shell.nav.forecast",
+  Reports: "shell.nav.reports",
+  "Connected apps": "shell.nav.connectedApps",
+  Import: "shell.nav.import",
+  "Sync history": "shell.nav.syncHistory",
+  "API & webhooks": "shell.nav.apiWebhooks",
 };
 
 export const translateNavLabel = (value: string, t: (key: MessageKey) => string) => (SECTION_KEYS[value] ? t(SECTION_KEYS[value]) : value);

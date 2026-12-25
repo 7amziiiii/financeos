@@ -26,12 +26,14 @@ import type { TransactionDetail } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { formatBytes, formatDay } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
+import { isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+import { transferLabel } from "./labels";
 
 export function TransactionDetailDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const { money, canWrite, locale, dateLocale } = useApp();
-  const { t } = useLocale();
+  const { me, money, canWrite, dateLocale } = useApp();
+  const { t, locale } = useLocale();
   const router = useRouter();
   const [detail, setDetail] = useState<TransactionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +76,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
     setBusy(true);
     try {
       await clientApi(`/transactions/${detail.id}`, { method: "DELETE", body: { reason: "Deleted by user" } });
-      toast.success(t("money.transactions.detail.deleted"));
+      toast.success(t("money.transactions.detail.deletedToast"));
       setConfirmDelete(false);
       onClose();
       router.refresh();
@@ -157,7 +159,8 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                     {detail.possibleDuplicates.map((match) => (
                       <p key={match.id} className="text-xs text-muted-foreground">
                         {formatDay(match.transaction.date, "medium", dateLocale)} · {money(match.transaction.amount, match.transaction.currency)} ·{" "}
-                        {match.transaction.merchant ?? match.transaction.description ?? "—"} — {match.reasons.join(", ")} ({Math.round(match.score * 100)}%)
+                        {match.transaction.merchant ?? match.transaction.description ?? "—"} — {match.reasons.join(locale === "ar-PS" ? "\u060C " : ", ")} (
+                        {Math.round(match.score * 100)}%)
                       </p>
                     ))}
                   </div>
@@ -166,7 +169,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                 <Facts
                   items={[
                     detail.type === "transfer"
-                      ? { label: t("money.transactions.detail.fromTo"), value: `${detail.accountName ?? "—"} → ${detail.toAccountName ?? "—"}` }
+                      ? { label: t("money.transactions.detail.fromTo"), value: transferLabel(detail.accountName ?? "—", detail.toAccountName ?? "—", locale) }
                       : { label: t("money.transactions.detail.account"), value: detail.accountName ?? "—" },
                     detail.type !== "transfer" && {
                       label: t("money.transactions.detail.category"),
@@ -202,7 +205,9 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                         detail.fxRate
                           ? {
                               label: t("money.transactions.detail.rateUsed"),
-                              value: `1 ${detail.currency} = ${Number(detail.fxRate).toLocaleString("en", { maximumFractionDigits: 4 })} ${detail.baseCurrency}`,
+                              value: isolateText(
+                                `1 ${detail.currency} = ${Number(detail.fxRate).toLocaleString("en", { maximumFractionDigits: 4 })} ${detail.baseCurrency}`,
+                              ),
                             }
                           : false,
                       ]}
@@ -240,10 +245,10 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                           {detail.entries.map((entry) => (
                             <tr key={entry.id} className="[&>td]:px-3 [&>td]:py-1.5">
                               <td>{entry.accountName}</td>
-                              <td className={cn("text-right tabular-nums", entry.amount > 0 && "text-money-in")}>
+                              <td className={cn("text-end tabular-nums", entry.amount > 0 && "text-money-in")}>
                                 {money(entry.amount, entry.currency, { signed: true })}
                               </td>
-                              <td className="text-right text-muted-foreground tabular-nums">
+                              <td className="text-end text-muted-foreground tabular-nums">
                                 {money(entry.baseAmount, detail.baseCurrency ?? undefined, { signed: true })}
                               </td>
                             </tr>
@@ -277,7 +282,11 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                         </span>
                         <span className="text-muted-foreground">
                           {" "}
-                          · {event.actorType === "user" ? t("money.transactions.detail.you") : event.actorType} ·{" "}
+                          ·{" "}
+                          {event.actorType === "user" && event.actorId === me.user.id
+                            ? t("money.transactions.detail.you")
+                            : t(`settingsDetail.actors.${event.actorType}` as never)}{" "}
+                          ·{" "}
                           {new Date(event.createdAt).toLocaleString(dateLocale, {
                             day: "numeric",
                             month: "short",

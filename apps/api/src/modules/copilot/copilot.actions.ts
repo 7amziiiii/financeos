@@ -116,6 +116,12 @@ export class ProposalBook {
   }
 }
 
+/** Dates on a card, in the card's language (Latin digits, like the amounts beside them). */
+const dayTextIn = (lang: CardLang) => (value: string) => formatDay(value as Day, "medium", lang === "ar" ? "ar-PS-u-nu-latn" : undefined);
+/** "old → new". In Arabic the arrow points left, and isolates keep both sides in reading order. */
+const arrow = (from: string, to: string | undefined, lang: CardLang) =>
+  lang === "ar" ? `\u2067\u2068${from}\u2069 ← \u2068${to}\u2069\u2069` : `${from} → ${to}`;
+
 const day = z.string().describe("A date as YYYY-MM-DD");
 const money = z.number().positive().describe("In major units, as people say it: 500 for ৳500, 12.99 for $12.99");
 const currency = z.string().trim().length(3).nullish().describe("ISO code such as BDT or USD; defaults to the account's (or workspace's) currency");
@@ -407,7 +413,6 @@ export class CopilotActions {
 
   private build(): Spec[] {
     const detail = (label: string, value: string | null | undefined): Detail[] => (value ? [{ label, value }] : []);
-    const dayText = (value: string) => formatDay(value as Day, "medium");
     const specs: Spec[] = [];
     const add = <S extends z.ZodObject, P extends Record<string, unknown>>(spec: {
       kind: CopilotActionKind;
@@ -446,6 +451,7 @@ export class CopilotActions {
         reference: z.string().max(120).nullish().describe("bKash TrxID, invoice number…"),
       }),
       prepare: async (ctx, input, book, lang) => {
+        const dayText = dayTextIn(lang);
         const type = input.type as TransactionType;
         const rules = TYPE_RULES[type];
         const direction =
@@ -497,7 +503,7 @@ export class CopilotActions {
         const label = TYPE_LABELS[type];
         const where =
           type === "transfer"
-            ? `${from.name} → ${to?.name}`
+            ? arrow(from.name, to?.name, lang)
             : ar
               ? `${direction === "in" ? "إلى" : "من"} ${from.name}`
               : `${direction === "in" ? "into" : "from"} ${from.name}`;
@@ -581,13 +587,14 @@ export class CopilotActions {
         reason: z.string().max(200).nullish().describe("Why it changed, kept in the history"),
       }),
       prepare: async (ctx, input, book, lang) => {
+        const dayText = dayTextIn(lang);
         const before = await this.transactions.get(ctx, input.transactionId);
         if (before.status === "void") throw new Error("That transaction was voided and can't be changed");
         const changes: Record<string, unknown> = {};
         const details: Detail[] = [];
         const ar = lang === "ar";
         const L = (en: string) => (ar ? (AR_CARD.changeTitleAmountLabels[en] ?? en) : en);
-        const change = (label: string, from: string | null, to: string) => details.push({ label: L(label), value: `${from ?? "—"} → ${to}` });
+        const change = (label: string, from: string | null, to: string) => details.push({ label: L(label), value: arrow(from ?? "—", to, lang) });
         if (input.amount !== undefined && input.amount !== null) {
           const code = this.currencyFor(ctx, input.currency, before.currency);
           changes.amount = toMinor(input.amount, code);
@@ -651,6 +658,7 @@ export class CopilotActions {
         reason: z.string().max(120).nullish().describe('Why, kept in the history: "duplicate", "wrong amount, re-recorded"…'),
       }),
       prepare: async (ctx, input, _book, lang) => {
+        const dayText = dayTextIn(lang);
         const before = await this.transactions.get(ctx, input.transactionId);
         if (before.status === "void") throw new Error("That transaction is already voided");
 
@@ -734,6 +742,7 @@ export class CopilotActions {
         institution: z.string().max(120).nullish(),
       }),
       prepare: async (ctx, input, _book, lang) => {
+        const dayText = dayTextIn(lang);
         const existing = (await this.accounts.list(ctx, { includeArchived: true })).find((a) => normalizeName(a.name) === normalizeName(input.name));
         if (existing) throw new Error(`An account called "${existing.name}" already exists.`);
         const code = this.currencyFor(ctx, input.currency);
@@ -833,6 +842,7 @@ export class CopilotActions {
         notes: z.string().max(2000).nullish(),
       }),
       prepare: async (ctx, input, book, lang) => {
+        const dayText = dayTextIn(lang);
         const account = input.account ? await this.account(ctx, input.account, book) : null;
         const code = this.currencyFor(ctx, input.currency, account?.currency);
         const amount = toMinor(input.amount, code);
@@ -908,6 +918,7 @@ export class CopilotActions {
         autoPay: z.boolean().nullish().describe("Paid automatically (standing order, auto-debit)"),
       }),
       prepare: async (ctx, input, book, lang) => {
+        const dayText = dayTextIn(lang);
         const direction = input.kind === "salary" || input.kind === "income" ? "in" : "out";
         const account = input.account ? await this.account(ctx, input.account, book) : null;
         const code = this.currencyFor(ctx, input.currency, account?.currency);
@@ -983,6 +994,7 @@ export class CopilotActions {
         alertAtPercent: z.number().int().min(1).max(200).nullish(),
       }),
       prepare: async (ctx, input, book, lang) => {
+        const dayText = dayTextIn(lang);
         const category = await this.category(ctx, input.category, "expense", book);
         const project = await this.project(ctx, input.project, book);
         const amount = toMinor(input.amount, ctx.baseCurrency);
@@ -1049,6 +1061,7 @@ export class CopilotActions {
         linkedAccount: z.string().nullish().describe("A savings account whose balance is the progress"),
       }),
       prepare: async (ctx, input, book, lang) => {
+        const dayText = dayTextIn(lang);
         const code = this.currencyFor(ctx, input.currency);
         const linked = input.linkedAccount ? await this.account(ctx, input.linkedAccount, book) : null;
         const target = toMinor(input.targetAmount, code);
@@ -1135,6 +1148,7 @@ export class CopilotActions {
           .join(", ");
         const name = input.name ?? `${conditions[0]?.value} → ${category?.name ?? project?.name ?? account?.name ?? input.type}`;
         const ar = lang === "ar";
+        const whenAr = conditions.map((c) => `${AR_CARD.fields[c.field] ?? c.field} ${AR_CARD.operators[c.operator] ?? c.operator} "${c.value}"`).join(" و");
         const thenAr = [
           category && `${AR_CARD.rule.category} ${category.name}`,
           project && `${AR_CARD.rule.project} ${project.name}`,
@@ -1145,10 +1159,10 @@ export class CopilotActions {
           .join("، ");
         return {
           title: ar ? AR_CARD.ruleTitle : "Add a rule",
-          summary: ar ? `عندما ${when}، اضبط ${thenAr}` : `When ${when}, set ${then}`,
+          summary: ar ? `عندما ${whenAr}، اضبط ${thenAr}` : `When ${when}, set ${then}`,
           details: ar
             ? [
-                { label: "الشرط", value: when },
+                { label: "الشرط", value: whenAr },
                 { label: "الضبط", value: thenAr },
               ]
             : [
@@ -1192,6 +1206,7 @@ export class CopilotActions {
         notes: z.string().max(2000).nullish(),
       }),
       prepare: async (ctx, input, book, lang) => {
+        const dayText = dayTextIn(lang);
         const kind = input.kind ?? "loan";
         const from = input.lentFrom && kind === "loan" ? await this.account(ctx, input.lentFrom, book) : null;
         const code = this.currencyFor(ctx, input.currency, from?.currency);
@@ -1269,6 +1284,7 @@ export class CopilotActions {
         receivedInto: z.string().nullish().describe("The account the borrowed money arrived in, to record it"),
       }),
       prepare: async (ctx, input, book, lang) => {
+        const dayText = dayTextIn(lang);
         const into = input.receivedInto ? await this.account(ctx, input.receivedInto, book) : null;
         const code = this.currencyFor(ctx, input.currency, into?.currency);
         const principal = toMinor(input.principal, code);

@@ -66,7 +66,7 @@ export function formatDateTime(iso: string, locale = "en") {
 
 /** File sizes: 812 B, 48 KB, 3.4 MB. */
 export function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) return `\u200E${bytes} B`;
   const units = ["KB", "MB", "GB", "TB"];
   let value = bytes / 1024;
   let unit = 0;
@@ -74,5 +74,5 @@ export function formatBytes(bytes: number) {
     value /= 1024;
     unit++;
   }
-  return `${value >= 10 ? Math.round(value) : value.toFixed(1).replace(/\.0$/, "")} ${units[unit]}`;
+  return `\u200E${value >= 10 ? Math.round(value) : value.toFixed(1).replace(/\.0$/, "")} ${units[unit]}`;
 }

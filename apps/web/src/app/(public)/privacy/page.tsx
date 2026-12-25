@@ -1,5 +1,5 @@
 ﻿import type { Metadata } from "next";
-import { LegalPage, type LegalSection } from "@/components/marketing/legal-page";
+import { LabelledText, LegalPage, type LegalSection, LinkedText } from "@/components/marketing/legal-page";
 import { type MessageKey, translate } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/locale-server";
 
@@ -31,7 +31,9 @@ export default async function PrivacyPage() {
       body: (
         <ul>
           {items("public.legal.privacy.p0").map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item}>
+              <LabelledText text={item} />
+            </li>
           ))}
         </ul>
       ),
@@ -89,14 +91,24 @@ export default async function PrivacyPage() {
       body: (
         <ul>
           {items("public.legal.privacy.p7").map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item}>
+              <LabelledText text={item} />
+            </li>
           ))}
         </ul>
       ),
     },
     { id: "cookies", title: titles[7]!, body: <p>{t("public.legal.privacy.p8")}</p> },
     { id: "changes", title: titles[8]!, body: <p>{t("public.legal.privacy.p9")}</p> },
-    { id: "contact", title: titles[9]!, body: <p>{t("public.legal.privacy.p10")}</p> },
+    {
+      id: "contact",
+      title: titles[9]!,
+      body: (
+        <p>
+          <LinkedText text={t("public.legal.privacy.p10")} phrase={t("public.legal.contactPage")} href="/contact" />
+        </p>
+      ),
+    },
   ];
   return (
     <LegalPage

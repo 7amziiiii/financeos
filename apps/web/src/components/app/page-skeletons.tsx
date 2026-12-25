@@ -110,7 +110,7 @@ export async function SettingsPageSkeleton() {
         <Skeleton className="h-3 w-24" />
       </div>
       <div className="mx-auto flex w-full max-w-[96rem] flex-1 flex-col md:flex-row">
-        <div className="hidden w-56 shrink-0 space-y-2 border-border border-r p-4 md:block">
+        <div className="hidden w-56 shrink-0 space-y-2 border-border border-e p-4 md:block">
           {KEYS.map((key) => (
             <Skeleton key={key} className="h-7 w-full rounded-md" />
           ))}

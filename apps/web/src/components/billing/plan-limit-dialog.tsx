@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "@/components/ui/dialog";
 import { PLAN_LIMIT_EVENT, type PlanLimitEventDetail } from "@/lib/api/types/billing";
 import { formatBytes } from "@/lib/format";
+import { isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
-import { intlLocale } from "./billing-view";
+import { intlLocale } from "./labels";
 
 /** Keyed by the limit that was reached; anything else gets the generic title. */
 const TITLE_KEYS: Record<string, "workspaces" | "membersPerWorkspace" | "storageBytes" | "apiAccess" | "integrations" | "aiCredits"> = {
@@ -40,7 +41,7 @@ export function PlanLimitDialog() {
     const info = d.details;
     if (!info || info.used === undefined || info.allowed === undefined || info.allowed === null) return null;
     const format = info.limit === "storageBytes" ? formatBytes : (n: number) => n.toLocaleString(numbers);
-    return t("billingUi.limit.usage", { used: format(info.used), allowed: format(info.allowed) });
+    return t("billingUi.limit.usage", { used: isolateText(format(info.used)), allowed: isolateText(format(info.allowed)) });
   };
 
   const used = detail ? usage(detail) : null;

@@ -18,7 +18,8 @@ import { money } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { AdminTable } from "../admin/admin-page";
-import { dateText, intlLocale, providerLabel, statusLabel } from "./billing-view";
+import { providerLabel, statusLabel } from "./billing-view";
+import { dateText, intlLocale, paymentStatusLabel, typedDigits } from "./labels";
 
 type T = ReturnType<typeof useLocale>["t"];
 
@@ -135,7 +136,7 @@ function ManualPayment({
 function paymentFrom(on: boolean, amount: string, currency: string, reference: string, t: T) {
   if (!on) return null;
   const code = currency.trim().toUpperCase();
-  const minor = /^[A-Z]{3}$/.test(code) ? parseMoneyInput(amount, code) : null;
+  const minor = /^[A-Z]{3}$/.test(code) ? parseMoneyInput(typedDigits(amount), code) : null;
   if (minor === null || minor <= 0) throw new Error(t("billingUi.people.errAmount"));
   if (!reference.trim()) throw new Error(t("billingUi.people.errReference"));
   return { amount: minor, currency: code, reference: reference.trim() };
@@ -292,7 +293,7 @@ function CreditsDialog({ user, onClose }: { user: AdminBillingUser | null; onClo
     if (!user) return;
     setBusy(true);
     try {
-      const value = Number(credits.replace(/,/g, ""));
+      const value = Number(typedDigits(credits).replace(/,/g, ""));
       if (!Number.isInteger(value) || value === 0) throw new Error(t("billingUi.people.creditsWhole"));
       if (note.trim().length < 2) throw new Error(t("billingUi.people.creditsNoteMissing"));
       const body: AdminCreditsInput = { credits: value, note: note.trim(), payment: paymentFrom(paid, amount, currency, reference, t) };
@@ -374,7 +375,12 @@ export function AdminBillingPeople({
   const [creditsFor, setCreditsFor] = useState<AdminBillingUser | null>(null);
   const first = useRef(true);
 
-  useEffect(() => setUsers(initialUsers), [initialUsers]);
+  // A page refresh brings the unfiltered list; keep the results of a search that is still typed in.
+  const searching = useRef(false);
+  searching.current = q.trim() !== "";
+  useEffect(() => {
+    if (!searching.current) setUsers(initialUsers);
+  }, [initialUsers]);
 
   useEffect(() => {
     if (first.current) {
@@ -430,7 +436,7 @@ export function AdminBillingPeople({
             <tr key={user.id}>
               <td>
                 <p className="font-medium">{user.name}</p>
-                <p dir="ltr" className="text-xs text-muted-foreground text-start">
+                <p dir="ltr" className="text-start text-xs text-muted-foreground rtl:text-right">
                   {user.email}
                 </p>
               </td>
@@ -504,14 +510,10 @@ export function AdminBillingPeople({
               <td className="text-end tabular-nums">{money(payment.amount, payment.currency)}</td>
               <td>
                 <Badge variant={payment.status === "paid" ? "success" : payment.status === "pending" ? "info" : "secondary"}>
-                  {payment.status === "paid"
-                    ? t("billingUi.paymentStatus.paid")
-                    : payment.status === "pending"
-                      ? t("billingUi.paymentStatus.pending")
-                      : payment.status}
+                  {paymentStatusLabel(payment.status, t)}
                 </Badge>
               </td>
-              <td dir="ltr" className="max-w-40 truncate font-mono text-[11px] text-muted-foreground text-start">
+              <td dir="ltr" className="max-w-40 truncate font-mono text-[11px] text-muted-foreground text-start rtl:text-right">
                 {payment.receiptUrl ? (
                   <a href={payment.receiptUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
                     {payment.providerRef}

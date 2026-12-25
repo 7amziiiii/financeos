@@ -113,7 +113,7 @@ export const holdingsUi = {
     contributionsHint: "Investment transactions — kept out of income and spending",
     noMoves: "No money has moved in or out yet.",
     deleteTitle: "Delete {name}?",
-    deleteLinkedOne: "Its contribution and withdrawal are voided too, so account balances change back. To keep the history, close it instead.",
+    deleteLinkedOne: "Its linked transaction is voided too, so account balances change back. To keep the history, close it instead.",
     deleteLinkedMany: "Its {count} contributions and withdrawals are voided too, so account balances change back. To keep the history, close it instead.",
     deleteNoLinked: "It and its valuations are removed.",
   },

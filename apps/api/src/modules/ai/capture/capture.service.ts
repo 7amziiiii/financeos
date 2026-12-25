@@ -1,4 +1,4 @@
-import { type ParsedEntry, parseEntry, type SubscriptionInput, type TransactionSource } from "@financeos/core";
+import type { ParsedEntry, SubscriptionInput, TransactionSource } from "@financeos/core";
 import {
   type CaptureConfirmInput,
   type CaptureConfirmResult,
@@ -30,6 +30,7 @@ import { AuditService } from "../../system/audit.service.js";
 import { EventsService } from "../../system/events.service.js";
 import { JobsService } from "../../system/jobs.service.js";
 import { InboxService } from "../../system/notify.service.js";
+import { hasArabic, parseEntryText } from "../arabic.js";
 import { AiGateway } from "../gateway/ai.gateway.js";
 import type { ExtractionOutput } from "../gateway/schemas.js";
 import type { ExtractionHints, GatewayResult } from "../gateway/types.js";
@@ -487,7 +488,7 @@ export class CaptureService implements OnModuleInit {
 
     if (capture.kind === "text" || capture.kind === "voice" || capture.kind === "email") {
       const text = capture.inputText ?? "";
-      const parsed = parseEntry(text, {
+      const parsed = parseEntryText(text, {
         today,
         defaultCurrency: ctx.baseCurrency,
         projects: hints.projects,
@@ -495,7 +496,9 @@ export class CaptureService implements OnModuleInit {
       const fromParser = candidateFromParsed(parsed, text);
       // A clear note needs no model: amount, type and date are certain (a note
       // without any date means today, which the model could not improve on).
+      // Arabic notes still go to the model first: the parser cannot tell who was paid.
       const clear =
+        !hasArabic(text) &&
         parsed.amount !== null &&
         parsed.confidence.amount >= 0.8 &&
         parsed.confidence.type >= 0.8 &&
@@ -957,7 +960,7 @@ export class CaptureService implements OnModuleInit {
         i18n: {
           "ar-PS": {
             title: `هل تريد تتبّع ${suggestion.provider}${suggestion.planName ? ` ${suggestion.planName}` : ""} كاشتراك؟`,
-            body: `${cycleLabelAr(suggestion.billingCycle)}${suggestion.nextRenewalDate ? ` · التجديد القادم ${suggestion.renewalDateEstimated ? "حوالي " : ""}${suggestion.nextRenewalDate}` : ""}. رُصد من التقاط المستند.`,
+            body: `${cycleLabelAr(suggestion.billingCycle)}${suggestion.nextRenewalDate ? ` · التجديد القادم ${suggestion.renewalDateEstimated ? "حوالي " : ""}${suggestion.nextRenewalDate}` : ""}. رُصد من التقاط.`,
           },
         },
         data: {

@@ -1,5 +1,5 @@
 ﻿import type { Metadata } from "next";
-import { LegalPage, type LegalSection } from "@/components/marketing/legal-page";
+import { LegalPage, type LegalSection, LinkedText } from "@/components/marketing/legal-page";
 import { type MessageKey, translate } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/locale-server";
 
@@ -40,7 +40,9 @@ export default async function TermsPage() {
       title: titles[3]!,
       body: (
         <>
-          <p>{t("public.legal.terms.p3a")}</p>
+          <p>
+            <LinkedText text={t("public.legal.terms.p3a")} phrase={t("public.legal.privacyTitle")} href="/privacy" />
+          </p>
           <p>{t("public.legal.terms.p3b")}</p>
         </>
       ),
@@ -90,7 +92,15 @@ export default async function TermsPage() {
     },
     { id: "termination", title: titles[9]!, body: <p>{t("public.legal.terms.p9")}</p> },
     { id: "changes", title: titles[10]!, body: <p>{t("public.legal.terms.p10")}</p> },
-    { id: "contact", title: titles[11]!, body: <p>{t("public.legal.terms.p11")}</p> },
+    {
+      id: "contact",
+      title: titles[11]!,
+      body: (
+        <p>
+          <LinkedText text={t("public.legal.terms.p11")} phrase={t("public.legal.contactPage")} href="/contact" />
+        </p>
+      ),
+    },
   ];
   return (
     <LegalPage

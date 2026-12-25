@@ -39,7 +39,7 @@ const admin = {
     runs: "مرات التشغيل: {count}",
     minutes: "{count} د",
     hours: "{count} س",
-    days: "مدة بالأيام: {count}",
+    days: "{count} يوم",
   },
 } as const;
 

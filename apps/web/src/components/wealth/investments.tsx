@@ -115,7 +115,8 @@ export function InvestmentsView({ list, status }: { list: InvestmentList; status
     );
   }
 
-  const unvalued = totals.count - totals.valuedCount;
+  // Not `count - valuedCount`: that also counts valued holdings without an exchange rate.
+  const unvalued = list.items.filter((item) => item.valueSource === "cost_basis").length;
 
   return (
     <div className="space-y-4">
@@ -200,7 +201,11 @@ export function InvestmentsView({ list, status }: { list: InvestmentList; status
       )}
 
       {list.items.length === 0 ? (
-        <EmptyState icon={ChartLine} title={t("holdingsUi.investments.closedEmptyTitle")} description={t("holdingsUi.investments.closedEmptyDescription")} />
+        <EmptyState
+          icon={ChartLine}
+          title={t(status === "closed" ? "holdingsUi.investments.closedEmptyTitle" : "holdingsUi.investments.emptyTitle")}
+          description={t(status === "closed" ? "holdingsUi.investments.closedEmptyDescription" : "holdingsUi.investments.emptyDescription")}
+        />
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
@@ -600,7 +605,7 @@ export function FlowDialog({
                 />
               </Field>
             )}
-            {direction === "in" && minor && basis !== null && (
+            {direction === "in" && minor !== null && minor > 0 && basis !== null && (
               <p className="rounded-lg bg-muted px-3 py-2 text-sm">
                 {minor - basis >= 0
                   ? t("holdingsUi.investments.realisedGainLine", { amount: money(Math.abs(minor - basis), investment.currency) })

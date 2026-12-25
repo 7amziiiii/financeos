@@ -20,6 +20,12 @@ type OnboardingResult = {
   workspaces: Array<{ currencyApplied: boolean; name: string }>;
 };
 
+/** The server gives its reason as one of two fixed English sentences. */
+const KEPT_REASONS = {
+  "It already has records.": "public.onboarding.keptRecords",
+  "Other people use it.": "public.onboarding.keptPeople",
+} as const;
+
 const currencyName = (code: string, locale: string) => {
   try {
     return new Intl.DisplayNames([locale], { type: "currency" }).of(code) ?? code;
@@ -80,7 +86,7 @@ export function OnboardingForm({
   }, [defaultTimezone]);
 
   const currencies = useMemo(() => [...new Set([defaultCurrency, ...COMMON_CURRENCIES])], [defaultCurrency]);
-  const firstName = name.trim().split(/\s+/)[0] || "there";
+  const firstName = name.trim().split(/\s+/)[0] || t("public.onboarding.guest");
 
   const finish = async (body: { baseCurrency: string; timezone: string; keepBusiness: boolean; businessName: string | null }, kind: "save" | "skip") => {
     setBusy(kind);
@@ -88,7 +94,8 @@ export function OnboardingForm({
       const result = await clientApi<OnboardingResult>("/account/onboarding", { method: "POST", body });
       // A full load, so the app opens with the settings just saved.
       if (result.businessKeptReason) {
-        toast.info(t("public.onboarding.keptBusiness", { reason: result.businessKeptReason }));
+        const reasonKey = KEPT_REASONS[result.businessKeptReason as keyof typeof KEPT_REASONS];
+        toast.info(t("public.onboarding.keptBusiness", { reason: reasonKey ? t(reasonKey) : result.businessKeptReason }));
         setTimeout(() => window.location.assign("/"), 1500);
       } else window.location.assign("/");
     } catch (error) {

@@ -42,6 +42,7 @@ import { formatBytes, timeAgo } from "@/lib/format";
 import { formatNumber } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+import { isolateLtr } from "./isolate-ltr";
 
 type Form = {
   provider: StorageProvider;
@@ -215,13 +216,15 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
                     </span>
                   )}
                 </p>
-                <p dir="ltr" className="truncate text-start font-mono text-xs text-muted-foreground">
+                <p dir="ltr" className="truncate text-start font-mono text-xs rtl:text-right text-muted-foreground">
                   {row.location}
                 </p>
               </div>
               <p className="text-sm tabular-nums">
                 {t(row.count === 1 ? "adminUi.storage.fileOne" : "adminUi.storage.fileMany", { count: n(row.count) })}{" "}
-                <span className="text-muted-foreground">· {formatBytes(row.bytes)}</span>
+                <span className="text-muted-foreground">
+                  · <bdi>{formatBytes(row.bytes)}</bdi>
+                </span>
               </p>
             </li>
           ))}
@@ -442,7 +445,10 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
           <AlertDialogHeader>
             <AlertDialogTitle>{t("adminUi.storage.resetTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("adminUi.storage.resetNew", { label: view.env.label, location: view.env.location })}
+              {t("adminUi.storage.resetNew", {
+                label: locale === "en" ? view.env.label.toLowerCase() : view.env.label,
+                location: isolateLtr(view.env.location),
+              })}
               {adminFiles > 0 ? (
                 <>
                   {" "}
@@ -494,7 +500,7 @@ function ActiveStatus({ view }: { view: StorageConfigView }) {
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">{t("adminUi.storage.newUploadsTo", { source })}</p>
           <p className="font-semibold">{view.active.label}</p>
-          <p dir="ltr" className="truncate text-start font-mono text-xs text-muted-foreground">
+          <p dir="ltr" className="truncate text-start font-mono text-xs rtl:text-right text-muted-foreground">
             {view.active.location}
           </p>
         </div>

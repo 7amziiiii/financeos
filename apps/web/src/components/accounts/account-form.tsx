@@ -16,6 +16,7 @@ import type { Account } from "@/lib/api/types";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
+import { openingToInput, parseOpening } from "./opening-balance";
 
 /** Presets for the providers people in Bangladesh actually use. */
 export const PROVIDERS: Array<{ value: string; label: string; kind: AccountKind; currency?: string }> = [
@@ -61,7 +62,7 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
     setProvider(account?.provider ?? "bkash");
     setKind(account?.kind ?? "mobile_wallet");
     setCurrency(account?.currency ?? workspace.baseCurrency);
-    setOpening(account ? minorToInput(Math.abs(account.openingBalance), account.currency) : "0");
+    setOpening(account ? openingToInput(account.openingBalance, account.currency, account.kind) : "0");
     setOpeningDate(account?.openingDate ?? today(workspace.timezone));
     setInstitution(account?.institution ?? "");
     setMask(account?.mask ?? "");
@@ -86,9 +87,10 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    const openingMinor = parseMoneyInput(opening || "0", currency);
+    const openingMinor = parseOpening(opening || "0", currency, kind);
     if (openingMinor === null) return setError(t("money.accounts.form.invalidOpening"));
-    const limit = creditLimit ? parseMoneyInput(creditLimit, currency) : null;
+    const limit = creditLimit.trim() ? parseMoneyInput(creditLimit, currency) : null;
+    if (kind === "card" && creditLimit.trim() && limit === null) return setError(t("money.accounts.form.invalidLimit"));
     const isLiability = kind === "card";
     const body = {
       name: name.trim(),
@@ -97,8 +99,7 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
       institution: institution.trim() || null,
       mask: mask.trim() || null,
       currency,
-      // A card's opening balance is what was owed: stored negative.
-      openingBalance: isLiability ? -openingMinor : openingMinor,
+      openingBalance: openingMinor,
       openingDate,
       creditLimit: limit,
       isLiability,
@@ -174,7 +175,7 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor={`${id}-opening`}>{kind === "card" ? t("money.accounts.form.amountOwedOn") : t("money.accounts.form.balanceOn")}</Label>
-                <Input id={`${id}-opening`} inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} />
+                <Input id={`${id}-opening`} dir="ltr" inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor={`${id}-date`}>{t("money.accounts.form.date")}</Label>

@@ -6,17 +6,19 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useApp } from "@/components/app/app-context";
 import { CategoryTile, Delta, EmptyNote, EmptyState, ProgressBar, Section, StatCard } from "@/components/app/blocks";
+import { categoryName, payeeName } from "@/components/business/server-text";
 import { BarsChart, SERIES, TrendChart } from "@/components/charts/charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { formatDay, formatMoney, timeAgo } from "@/lib/format";
+import { formatDay, formatMoney, percentText, timeAgo } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+import { monthTick, reportTitle } from "./format";
 import type { CashFlow, CashFlowPoint, CategoryShare, Compare, Merchant, MonthPoint, ReportSummary } from "./types";
 
 export const TABS = [
@@ -174,8 +176,8 @@ export function SummaryView({
         <StatCard
           icon={PiggyBank}
           label={isBusiness ? t("planningUi.reportsScreen.netMargin") : t("planningUi.reportsScreen.savingsRate")}
-          value={current.rate === null ? "—" : `${current.rate}%`}
-          hint={t("planningUi.reportsScreen.previous", { value: compare.previous.rate === null ? "—" : `${compare.previous.rate}%` })}
+          value={percentText(current.rate)}
+          hint={t("planningUi.reportsScreen.previous", { value: percentText(compare.previous.rate) })}
         />
       </div>
       <Section
@@ -190,7 +192,7 @@ export function SummaryView({
           ]}
           format={(v) => money(v)}
           axisFormat={compact}
-          tickFormat={(label) => formatMonth(label, dateLocale, true).split(" ")[0] ?? label}
+          tickFormat={(label) => monthTick(label, dateLocale)}
           labelFormat={(label) => formatMonth(label, dateLocale)}
         />
       </Section>
@@ -209,7 +211,7 @@ export function SummaryView({
                   <li key={m.name}>
                     <Link href={m.href} className="flex items-center justify-between gap-3 py-2 hover:opacity-80">
                       <span className="min-w-0">
-                        <span className="block truncate text-sm">{m.name}</span>
+                        <span className="block truncate text-sm">{payeeName(m, t)}</span>
                         <span className="text-xs text-muted-foreground">
                           {m.count === 1 ? t("planningUi.reportsScreen.paymentsOne") : t("planningUi.reportsScreen.paymentsMany", { count: m.count })}
                         </span>
@@ -241,7 +243,7 @@ function ShareList({ rows }: { rows: CategoryShare[] }) {
             <CategoryTile icon={row.icon} color={row.color} size="sm" />
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline justify-between gap-2">
-                <span className="truncate text-sm">{row.name}</span>
+                <span className="truncate text-sm">{categoryName(row, t)}</span>
                 <span className="shrink-0 text-sm tabular-nums">{money(row.amount)}</span>
               </span>
               <span className="mt-1 flex items-center gap-2">
@@ -340,7 +342,7 @@ export function CashFlowView({ flow, series }: { flow: CashFlow; series: CashFlo
               ]}
               format={(v) => money(v)}
               axisFormat={compact}
-              tickFormat={(label) => formatMonth(label, dateLocale, true).split(" ")[0] ?? label}
+              tickFormat={(label) => monthTick(label, dateLocale)}
               labelFormat={(label) => formatMonth(label, dateLocale)}
               height={180}
             />
@@ -351,7 +353,7 @@ export function CashFlowView({ flow, series }: { flow: CashFlow; series: CashFlo
               series={[{ key: "closing", label: t("planningUi.reportsScreen.closingCash"), color: SERIES.primary }]}
               format={(v) => money(v)}
               axisFormat={compact}
-              tickFormat={(label) => formatMonth(label, dateLocale, true).split(" ")[0] ?? label}
+              tickFormat={(label) => monthTick(label, dateLocale)}
               labelFormat={(label) => formatMonth(label, dateLocale)}
               height={160}
             />
@@ -363,8 +365,8 @@ export function CashFlowView({ flow, series }: { flow: CashFlow; series: CashFlo
 }
 
 export function SavedReports({ reports }: { reports: ReportSummary[] }) {
-  const { locale, dateLocale } = useApp();
-  const { t } = useLocale();
+  const { dateLocale } = useApp();
+  const { t, locale } = useLocale();
   if (!reports.length) {
     return (
       <EmptyState
@@ -382,7 +384,7 @@ export function SavedReports({ reports }: { reports: ReportSummary[] }) {
           <Link href={`/reports/${report.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-accent/40">
             <FileText className="size-4 text-muted-foreground" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{report.title}</span>
+              <span className="block truncate text-sm font-medium">{reportTitle(report, locale)}</span>
               <span className="text-xs text-muted-foreground">
                 {formatDay(report.periodStart, "medium", dateLocale)} – {formatDay(report.periodEnd, "medium", dateLocale)} ·{" "}
                 {t("planningUi.reportsScreen.generated", { when: timeAgo(report.createdAt, dateLocale) })}

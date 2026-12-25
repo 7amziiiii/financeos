@@ -8,7 +8,6 @@ import {
   parseMoneyInput,
   SELECTABLE_CURRENCIES,
   type TransactionType,
-  TYPE_LABELS,
   TYPE_RULES,
   today,
 } from "@financeos/core";
@@ -16,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useApp } from "@/components/app/app-context";
 import { type Attachment, AttachmentField, discardNewAttachments } from "@/components/app/attachment-field";
+import { savedAmounts } from "@/components/transactions/saved-amounts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,10 +54,11 @@ type FormState = {
   direction: "in" | "out";
   amount: string;
   currency: string;
-  accountAmount: string;
+  /** Null until typed in: the field then shows the saved amount, if there is one. */
+  accountAmount: string | null;
   accountId: string;
   toAccountId: string;
-  toAccountAmount: string;
+  toAccountAmount: string | null;
   date: string;
   merchant: string;
   categoryId: string;
@@ -74,10 +75,10 @@ function initialState(type: TransactionType, baseCurrency: string, timezone: str
       direction: tx.direction,
       amount: minorToInput(tx.amount, tx.currency),
       currency: tx.currency,
-      accountAmount: tx.accountAmount && tx.accountAmount !== tx.amount ? String(tx.accountAmount) : "",
+      accountAmount: null,
       accountId: tx.accountId ?? "",
       toAccountId: tx.toAccountId ?? "",
-      toAccountAmount: "",
+      toAccountAmount: null,
       date: tx.date,
       merchant: tx.merchant ?? "",
       categoryId: tx.categoryId ?? NONE,
@@ -92,10 +93,10 @@ function initialState(type: TransactionType, baseCurrency: string, timezone: str
     direction: TYPE_RULES[type].defaultDirection,
     amount: "",
     currency: baseCurrency,
-    accountAmount: "",
+    accountAmount: null,
     accountId: "",
     toAccountId: "",
-    toAccountAmount: "",
+    toAccountAmount: null,
     date: today(timezone),
     merchant: "",
     categoryId: NONE,
@@ -194,6 +195,10 @@ export function TransactionFormDialog({
   const needsAccountAmount = Boolean(account && account.currency !== form.currency);
   const needsToAmount = form.type === "transfer" && toAccount && account && toAccount.currency !== account.currency;
 
+  const saved = savedAmounts(transaction, form, accounts.data ?? []);
+  const accountAmountText = form.accountAmount ?? saved.accountAmount;
+  const toAccountAmountText = form.toAccountAmount ?? saved.toAccountAmount;
+
   const categoryOptions = useMemo(() => {
     const list = (categories.data ?? []).filter((c) => c.kind === categoryKind && !c.archived);
     const parents = list.filter((c) => !c.parentId);
@@ -211,8 +216,13 @@ export function TransactionFormDialog({
     const attachmentsKnown = !transaction || Boolean(savedAttachments || detail.data || attachmentsTouched);
     if (NEEDS_PROOF.includes(form.type) && attachmentsKnown && attachments.length === 0)
       return setError(t("shell.form.attachProof", { proof: t(form.type === "income" ? "shell.form.proof" : "shell.form.receipt") }));
-    const accountAmount = needsAccountAmount && form.accountAmount ? parseMoneyInput(form.accountAmount, account?.currency ?? form.currency) : null;
-    const toAccountAmount = needsToAmount && form.toAccountAmount ? parseMoneyInput(form.toAccountAmount, toAccount?.currency ?? form.currency) : null;
+    const accountCurrency = account?.currency ?? form.currency;
+    const toAccountCurrency = toAccount?.currency ?? form.currency;
+    const accountAmount = needsAccountAmount && accountAmountText.trim() ? parseMoneyInput(accountAmountText, accountCurrency) : null;
+    const toAccountAmount = needsToAmount && toAccountAmountText.trim() ? parseMoneyInput(toAccountAmountText, toAccountCurrency) : null;
+    // Text that is not an amount must not be read as "convert it for me".
+    if (needsAccountAmount && accountAmountText.trim() && !accountAmount) return setError(`${t("shell.form.amountRequired")} (${accountCurrency})`);
+    if (needsToAmount && toAccountAmountText.trim() && !toAccountAmount) return setError(`${t("shell.form.amountRequired")} (${toAccountCurrency})`);
 
     const body = {
       type: form.type,
@@ -234,7 +244,7 @@ export function TransactionFormDialog({
     };
     setSaving(true);
     try {
-      const saved = transaction
+      const result = transaction
         ? await clientApi<Transaction>(`/transactions/${transaction.id}`, { method: "PATCH", body })
         : await clientApi<Transaction>("/transactions", { method: "POST", body });
       toast.success(
@@ -244,7 +254,7 @@ export function TransactionFormDialog({
       if (transaction) invalidateApiCache(`/transactions/${transaction.id}`);
       savedRef.current = true;
       onOpenChange(false);
-      onSaved?.(saved);
+      onSaved?.(result);
       router.refresh();
     } catch (err) {
       setError(errorMessage(err));
@@ -326,7 +336,10 @@ export function TransactionFormDialog({
                       type="button"
                       size="xs"
                       variant={form.direction === direction ? "default" : "outline"}
-                      onClick={() => set("direction", direction)}
+                      onClick={() =>
+                        // The two kinds of refund use different categories, so a chosen one no longer applies.
+                        setForm((f) => ({ ...f, direction, categoryId: f.type === "refund" && f.direction !== direction ? NONE : f.categoryId }))
+                      }
                     >
                       {t(
                         `shell.form.${({ refund: direction === "in" ? "refundReceived" : "refundIssued", adjustment: direction === "in" ? "increaseBalance" : "decreaseBalance", investment: direction === "in" ? "withdrawalSale" : "contribution", debt_payment: direction === "in" ? "repaymentReceived" : "paymentMade", loan: direction === "in" ? "borrowed" : "lent", equity: direction === "in" ? "ownerCapitalIn" : "ownerDrawingOut" } as Record<string, string>)[form.type]}` as never,
@@ -393,7 +406,7 @@ export function TransactionFormDialog({
                   id={`${id}-charged`}
                   inputMode="decimal"
                   placeholder={t("shell.form.chargedHint")}
-                  value={form.accountAmount}
+                  value={accountAmountText}
                   onChange={(e) => set("accountAmount", e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">{t("shell.form.chargedHelp")}</p>
@@ -406,7 +419,7 @@ export function TransactionFormDialog({
                   id={`${id}-received`}
                   inputMode="decimal"
                   placeholder={t("shell.form.convertHint")}
-                  value={form.toAccountAmount}
+                  value={toAccountAmountText}
                   onChange={(e) => set("toAccountAmount", e.target.value)}
                 />
               </div>
@@ -513,9 +526,9 @@ export function TransactionFormDialog({
               disabled={Boolean(transaction && !savedAttachments && !detail.data && !attachmentsTouched)}
               hint={transaction && !savedAttachments && !detail.data ? t("shell.form.loadingAttachments") : t("shell.form.attachmentHint")}
             />
-            {error && (
+            {(error || (transaction && !accounts.data && accounts.error)) && (
               <p role="alert" className="rounded-lg bg-destructive/8 px-3 py-2 text-sm text-destructive-foreground">
-                {error}
+                {error ?? errorMessage(accounts.error)}
               </p>
             )}
           </DialogPanel>
@@ -523,7 +536,8 @@ export function TransactionFormDialog({
             <Button type="button" variant="outline" size="sm" onClick={() => close(false)}>
               {t("shell.form.cancel")}
             </Button>
-            <Button type="submit" size="sm" loading={saving}>
+            {/* Until the accounts load, the saved converted amounts are unknown and an edit would replace them. */}
+            <Button type="submit" size="sm" loading={saving} disabled={Boolean(transaction && !accounts.data)}>
               {t(transaction ? "shell.form.saveChanges" : "shell.form.save")}
             </Button>
           </DialogFooter>

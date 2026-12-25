@@ -86,7 +86,7 @@ function DueLine({ item }: { item: Receivable }) {
 
 export function ReceivablesView({ list, status, focus, projectFilter }: { list: ReceivableList; status: string; focus?: string; projectFilter?: boolean }) {
   const { money, canWrite, isBusiness } = useApp();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const kindLabels = useReceivableKindLabels();
   const [creating, setCreating] = useState<ReceivableKind | null>(null);
   const [paying, setPaying] = useState<Receivable | null>(null);
@@ -203,7 +203,7 @@ export function ReceivablesView({ list, status, focus, projectFilter }: { list: 
       <div className="flex flex-wrap items-center gap-2">
         <ParamTabs
           param="status"
-          label={t("liabilitiesUi.receivables.tabs.all")}
+          label={t("liabilitiesUi.payables.status")}
           value={status}
           options={statusTabs.map((tab) => ({
             ...tab,
@@ -230,7 +230,9 @@ export function ReceivablesView({ list, status, focus, projectFilter }: { list: 
           className="flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
         >
           <CircleAlert className="size-3.5 shrink-0" />
-          {t("liabilitiesUi.receivables.unconvertible", { list: list.unconvertible.map((u) => `${u.title} (${u.currency})`).join(", ") })}
+          {t("liabilitiesUi.receivables.unconvertible", {
+            list: list.unconvertible.map((u) => `${u.title} (${u.currency})`).join(locale === "ar-PS" ? "، " : ", "),
+          })}
         </Link>
       )}
 

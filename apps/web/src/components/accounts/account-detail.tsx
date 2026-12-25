@@ -17,6 +17,7 @@ import type { AccountDetail } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { formatDay, formatMoney } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
+import { isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
@@ -26,14 +27,14 @@ import { relativeTime } from "./relative-time";
 type ReconcileResult = { bookBalance: number; statementBalance: number; difference: number; reconciled: boolean; adjustmentId: string | null };
 
 export function AccountHeader({ account }: { account: AccountDetail }) {
-  const { money, canWrite, locale, dateLocale } = useApp();
+  const { money, canWrite, locale, dateLocale, workspace } = useApp();
   const { t } = useLocale();
   const router = useRouter();
   const id = useId();
   const [editing, setEditing] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [statement, setStatement] = useState(minorToInput(account.balance, account.currency));
-  const [asOf, setAsOf] = useState(today());
+  const [asOf, setAsOf] = useState(today(workspace.timezone));
   const [adjust, setAdjust] = useState(false);
   const [result, setResult] = useState<ReconcileResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,7 +80,7 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
           <div>
             <p className="text-xs text-muted-foreground">
               {t(`money.accounts.kind.${account.kind}` as never)} · {account.currency}
-              {account.mask ? ` · •••• ${account.mask}` : ""}
+              {account.mask ? ` · ${isolateText(`•••• ${account.mask}`)}` : ""}
             </p>
             <p className={cn("mt-1 text-3xl font-semibold", account.balance < 0 && "text-red-600 dark:text-red-400")}>
               {money(account.balance, account.currency)}
@@ -106,6 +107,8 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
                 size="sm"
                 onClick={() => {
                   setResult(null);
+                  setAdjust(false);
+                  setStatement(minorToInput(account.balance, account.currency));
                   setReconciling(true);
                 }}
               >
@@ -146,7 +149,7 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor={`${id}-statement`}>{t("money.accounts.detail.statementBalance", { currency: account.currency })}</Label>
-                <Input id={`${id}-statement`} inputMode="decimal" value={statement} onChange={(e) => setStatement(e.target.value)} />
+                <Input id={`${id}-statement`} dir="ltr" inputMode="decimal" value={statement} onChange={(e) => setStatement(e.target.value)} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor={`${id}-asof`}>{t("money.accounts.detail.asOf")}</Label>

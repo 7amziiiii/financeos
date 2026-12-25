@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import type { AiStatusView, AiUsageReportView, InboxItemView } from "@/lib/api/types/ai";
 import type { SubscriptionAnalytics } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
+import { percentText } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
@@ -79,7 +80,8 @@ export function InsightsView({
           value={money(now.expenses, undefined, { trimZeroFraction: true })}
           hint={
             <span className="inline-flex items-center gap-1.5">
-              <Delta value={percentChange(before.expenses, now.expenses)} goodWhen="down" /> vs {money(before.expenses, undefined, { compact: true })}
+              <Delta value={percentChange(before.expenses, now.expenses)} goodWhen="down" />{" "}
+              {t("ai.insightsView.versus", { amount: money(before.expenses, undefined, { compact: true }) })}
             </span>
           }
           href={periodHref(current.range, "expense,refund")}
@@ -91,7 +93,8 @@ export function InsightsView({
           value={money(now.income, undefined, { trimZeroFraction: true })}
           hint={
             <span className="inline-flex items-center gap-1.5">
-              <Delta value={percentChange(before.income, now.income)} goodWhen="up" /> vs {money(before.income, undefined, { compact: true })}
+              <Delta value={percentChange(before.income, now.income)} goodWhen="up" />{" "}
+              {t("ai.insightsView.versus", { amount: money(before.income, undefined, { compact: true }) })}
             </span>
           }
           href={periodHref(current.range, "income")}
@@ -108,8 +111,12 @@ export function InsightsView({
         <StatCard
           icon={PiggyBank}
           label={isBusiness ? t("ai.insightsView.netMargin") : t("ai.insightsView.savingsRate")}
-          value={now.rate === null ? "—" : `${now.rate}%`}
-          hint={before.rate === null ? t("ai.insightsView.noIncomeLastMonth") : t("ai.insightsView.rateSameDaysLastMonth", { rate: before.rate })}
+          value={percentText(now.rate)}
+          hint={
+            before.rate === null
+              ? t("ai.insightsView.noIncomeLastMonth")
+              : t("ai.insightsView.rateSameDaysLastMonth", { rate: before.rate < 0 ? `\u200E${before.rate}` : before.rate })
+          }
           href="/reports"
         />
       </div>
@@ -156,7 +163,7 @@ export function InsightsView({
                       )}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     {row.currentHref ? (
                       <Link href={row.currentHref} className="block text-sm tabular-nums hover:underline">
                         {money(row.current, undefined, { trimZeroFraction: true })}

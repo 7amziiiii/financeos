@@ -35,7 +35,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ConnectionHealth, ConnectorCategory, SyncTrigger } from "@/lib/api/types/integrations";
 import { cn } from "@/lib/cn";
-import type { MessageKey } from "@/lib/i18n";
+import { getDirection, isolateText, type Locale, type MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 
@@ -140,8 +140,17 @@ export const FREQUENCY_LABEL: Record<string, MessageKey | undefined> = {
   daily: "integrations.shared.onceADay",
 };
 
-export function formatDuration(ms: number | null | undefined): string {
+export function formatDuration(ms: number | null | undefined, locale = "en"): string {
   if (ms === null || ms === undefined) return "—";
+  if (!locale.startsWith("en")) {
+    // Latin digits, like the counts in the same tables.
+    const part = (value: number, unit: "millisecond" | "second" | "minute", digits = 0) =>
+      new Intl.NumberFormat(`${locale}-u-nu-latn`, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: digits }).format(value);
+    if (ms < 1000) return part(ms, "millisecond");
+    if (ms < 60_000) return part(ms / 1000, "second", ms < 10_000 ? 1 : 0);
+    const total = Math.round(ms / 1000);
+    return `${part(Math.floor(total / 60), "minute")} ${part(total % 60, "second")}`;
+  }
   if (ms < 1000) return `${ms} ms`;
   const seconds = ms / 1000;
   if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 1 : 0)} s`;
@@ -189,7 +198,9 @@ export function CopyField({ label, value, secret, hint }: { label: string; value
       <div
         className={cn("flex items-center gap-1 rounded-lg border border-border bg-muted/40 py-1 ps-2.5 pe-1", secret && "border-amber-500/40 bg-amber-500/5")}
       >
-        <code className="min-w-0 flex-1 break-all font-mono text-xs">{value}</code>
+        <code dir="ltr" className="min-w-0 flex-1 break-all font-mono text-xs">
+          {value}
+        </code>
         <CopyButton value={value} label={t("integrations.shared.copyField", { label })} />
       </div>
       {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
@@ -270,6 +281,29 @@ export function CapabilityChips({ capabilities }: { capabilities: { sync: boolea
       ))}
     </span>
   );
+}
+
+/** FinanceOS's own connectors have a translated name; brands keep theirs. The API's name is what gets stored. */
+const PROVIDER_NAME: Record<string, MessageKey | undefined> = {
+  demo_bank: "integrations.providers.demoBank",
+  demo_payments: "integrations.providers.demoPayments",
+  generic_rest: "integrations.providers.customApi",
+  generic_webhook: "integrations.providers.customWebhook",
+  open_banking: "integrations.providers.bankFeeds",
+  file_import: "integrations.providers.statements",
+};
+
+export function useProviderName() {
+  const { t } = useLocale();
+  return (entry: { provider: string; displayName: string }) => {
+    const key = PROVIDER_NAME[entry.provider];
+    return key ? t(key) : entry.displayName;
+  };
+}
+
+/** "A → B", with the arrow pointing at B in either direction. */
+export function fromTo(from: string, to: string, locale: Locale) {
+  return getDirection(locale) === "rtl" ? `${isolateText(from)} ← ${isolateText(to)}` : `${from} → ${to}`;
 }
 
 /** A link to transactions in the web app: the list filtered to these ids. */

@@ -23,9 +23,13 @@ export function currencyDecimals(currency: string): number {
 
 const BANGLA_DIGITS = "০১২৩৪৫৬৭৮৯";
 
-/** Bangla digits (১৫,০০০) to ASCII (15,000). */
+/** Bangla (১৫) and Arabic (١٥, ۱۵) digits and separators to ASCII. */
 export function normalizeDigits(text: string): string {
-  return text.replace(/[০-৯]/g, (d) => String(BANGLA_DIGITS.indexOf(d)));
+  return text
+    .replace(/[০-৯]/g, (d) => String(BANGLA_DIGITS.indexOf(d)))
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) % 16))
+    .replace(/\u066b/g, ".")
+    .replace(/\u066c/g, ",");
 }
 
 /**

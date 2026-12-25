@@ -153,7 +153,7 @@ describe("email verification", () => {
     const person = await verified("Existing Person");
     const { response } = await signUp("Impostor", person.email);
     expect(response.status).toBe(200);
-    expect(lastEmailTo(person.email)?.subject).toBe("You already have an FinanceOS account");
+    expect(lastEmailTo(person.email)?.subject).toBe("You already have a FinanceOS account");
   });
 });
 

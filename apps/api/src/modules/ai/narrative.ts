@@ -1,8 +1,9 @@
 import { formatMoney } from "@financeos/core";
 import type { WorkspaceContext } from "../../common/context.js";
-import { type Locale, localeForUser } from "../../i18n/locale.js";
+import type { Locale } from "../../i18n/locale.js";
 import { NARRATIVE_SYSTEM_PROMPT_AR, reportFactsAr } from "../../i18n/report-copy.ar.js";
 import type { ReportData } from "../analytics/reports.service.js";
+import { latinDigits } from "./arabic.js";
 import type { AiGateway } from "./gateway/ai.gateway.js";
 
 // Report narratives: the model rewrites a list of pre-formatted facts into a
@@ -50,7 +51,8 @@ export function reportFacts(data: ReportData, locale = "en-IN", uiLocale: Locale
 
 /** Every number written in a text, normalised ("1,250.50" → "1250.5"). */
 export function numbersIn(text: string): string[] {
-  return (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((raw) => {
+  // Arabic-Indic digits are numbers too: an Arabic narrative must not slip an invented figure past the check.
+  return (latinDigits(text).match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((raw) => {
     const plain = raw.replace(/,/g, "");
     return plain.includes(".") ? plain.replace(/0+$/, "").replace(/\.$/, "") : plain.replace(/^0+(?=\d)/, "");
   });
@@ -64,9 +66,8 @@ export function onlyKnownNumbers(narrative: string, facts: string[]): boolean {
 
 /** A NarrativeWriter for ReportsService, backed by the AI gateway. Null means "use the template". */
 export function narrativeWriter(gateway: AiGateway) {
-  return async (ctx: WorkspaceContext, data: ReportData): Promise<{ text: string; provider: string; model: string } | null> => {
+  return async (ctx: WorkspaceContext, data: ReportData, uiLocale: Locale): Promise<{ text: string; provider: string; model: string } | null> => {
     if (!gateway.configured) return null;
-    const uiLocale = await localeForUser(ctx.userId);
     const facts = reportFacts(data, "en-IN", uiLocale);
     const result = await gateway.summarize(ctx, {
       system: uiLocale === "ar-PS" ? NARRATIVE_SYSTEM_PROMPT_AR : NARRATIVE_SYSTEM_PROMPT,

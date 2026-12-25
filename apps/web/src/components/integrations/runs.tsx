@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { RunBalance, RunDetail, RunSummary, SyncStart } from "@/lib/api/types/integrations";
 import { cn } from "@/lib/cn";
-import { formatDateTime, timeAgo } from "@/lib/format";
+import { formatDateTime, formatDay, timeAgo } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
@@ -27,16 +27,16 @@ export function RunsTable({ runs, onOpen, showConnection = true }: { runs: RunSu
     <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-sm">
         <thead className="bg-muted/40 text-xs text-muted-foreground">
-          <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+          <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
             <th>{t("integrations.runs.started")}</th>
             {showConnection && <th className="hidden md:table-cell">{t("integrations.runs.connection")}</th>}
             <th className="hidden sm:table-cell">{t("integrations.runs.trigger")}</th>
             <th>{t("integrations.runs.status")}</th>
-            <th className="hidden text-right! lg:table-cell">{t("integrations.runs.found")}</th>
-            <th className="text-right!">{t("integrations.runs.created")}</th>
-            <th className="hidden text-right! md:table-cell">{t("integrations.runs.duplicates")}</th>
-            <th className="hidden text-right! md:table-cell">{t("integrations.runs.errors")}</th>
-            <th className="hidden text-right! lg:table-cell">{t("integrations.runs.duration")}</th>
+            <th className="hidden text-end! lg:table-cell">{t("integrations.runs.found")}</th>
+            <th className="text-end!">{t("integrations.runs.created")}</th>
+            <th className="hidden text-end! md:table-cell">{t("integrations.runs.duplicates")}</th>
+            <th className="hidden text-end! md:table-cell">{t("integrations.runs.errors")}</th>
+            <th className="hidden text-end! lg:table-cell">{t("integrations.runs.duration")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -60,18 +60,18 @@ export function RunsTable({ runs, onOpen, showConnection = true }: { runs: RunSu
                   )}
                 </div>
               </td>
-              <td className="hidden text-right text-xs tabular-nums lg:table-cell">{n(run.recordsFound)}</td>
-              <td className="text-right text-xs tabular-nums">{n(run.created + run.updated)}</td>
-              <td className="hidden text-right text-xs tabular-nums text-muted-foreground md:table-cell">{n(run.duplicates)}</td>
+              <td className="hidden text-end text-xs tabular-nums lg:table-cell">{n(run.recordsFound)}</td>
+              <td className="text-end text-xs tabular-nums">{n(run.created + run.updated)}</td>
+              <td className="hidden text-end text-xs tabular-nums text-muted-foreground md:table-cell">{n(run.duplicates)}</td>
               <td
                 className={cn(
-                  "hidden text-right text-xs tabular-nums md:table-cell",
+                  "hidden text-end text-xs tabular-nums md:table-cell",
                   run.errors > 0 ? "text-red-600 dark:text-red-400" : "text-muted-foreground",
                 )}
               >
                 {n(run.errors)}
               </td>
-              <td className="hidden text-right text-xs tabular-nums text-muted-foreground lg:table-cell">{formatDuration(run.durationMs)}</td>
+              <td className="hidden text-end text-xs tabular-nums text-muted-foreground lg:table-cell">{formatDuration(run.durationMs, dateLocale)}</td>
             </tr>
           ))}
         </tbody>
@@ -102,18 +102,18 @@ function Count({ label, value, tone }: { label: string; value: number; tone?: "d
 /** Reported balance against the books on the same day. */
 export function BalanceComparison({ balances, accountName }: { balances: RunBalance[]; accountName?: (id: string | null) => string | null }) {
   const { t } = useLocale();
-  const { money } = useApp();
+  const { money, dateLocale } = useApp();
   if (!balances.length) return null;
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-sm">
         <thead className="bg-muted/40 text-xs text-muted-foreground">
-          <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+          <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
             <th>{t("integrations.runs.account")}</th>
             <th className="hidden sm:table-cell">{t("integrations.runs.asOf")}</th>
-            <th className="text-right!">{t("integrations.runs.sourceSays")}</th>
-            <th className="text-right!">{t("integrations.runs.booksSay")}</th>
-            <th className="text-right!">{t("integrations.runs.difference")}</th>
+            <th className="text-end!">{t("integrations.runs.sourceSays")}</th>
+            <th className="text-end!">{t("integrations.runs.booksSay")}</th>
+            <th className="text-end!">{t("integrations.runs.difference")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -131,12 +131,14 @@ export function BalanceComparison({ balances, accountName }: { balances: RunBala
                     <span className="text-muted-foreground">{t("integrations.runs.notMapped")}</span>
                   )}
                 </td>
-                <td className="hidden text-xs tabular-nums text-muted-foreground sm:table-cell">{balance.asOf ?? "—"}</td>
-                <td className="text-right text-xs tabular-nums">{money(balance.balance, currency)}</td>
-                <td className="text-right text-xs tabular-nums">{balance.bookBalance === null ? "—" : money(balance.bookBalance, currency)}</td>
+                <td className="hidden text-xs tabular-nums text-muted-foreground sm:table-cell">
+                  {balance.asOf ? formatDay(balance.asOf, "medium", dateLocale) : "—"}
+                </td>
+                <td className="text-end text-xs tabular-nums">{money(balance.balance, currency)}</td>
+                <td className="text-end text-xs tabular-nums">{balance.bookBalance === null ? "—" : money(balance.bookBalance, currency)}</td>
                 <td
                   className={cn(
-                    "text-right text-xs font-medium tabular-nums",
+                    "text-end text-xs font-medium tabular-nums",
                     off ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400",
                   )}
                 >
@@ -187,12 +189,16 @@ function DetailList({
               )}
             />
             <span className="min-w-0 flex-1">
-              {item.label && <code className="me-1.5 break-all font-mono text-[11px] text-muted-foreground">{item.label}</code>}
+              {item.label && (
+                <code dir="ltr" className="me-1.5 break-all font-mono text-[11px] text-muted-foreground">
+                  {item.label}
+                </code>
+              )}
               <span className="break-words">{item.message}</span>
             </span>
             {item.href && (
               <Link href={item.href} className="inline-flex shrink-0 items-center gap-0.5 text-muted-foreground hover:text-foreground">
-                {t("integrations.runs.open")} <ArrowRight className="size-3" />
+                {t("integrations.runs.open")} <ArrowRight className="size-3 rtl:rotate-180" />
               </Link>
             )}
           </li>
@@ -287,7 +293,7 @@ export function RunDetailDialog({
             {run ? (
               <>
                 {run.connectionName} {t("integrations.runs.startedDetail")} {formatDateTime(run.startedAt, dateLocale)}
-                {run.finishedAt ? t("integrations.runs.tookDuration", { duration: formatDuration(run.durationMs) }) : ""}
+                {run.finishedAt ? t("integrations.runs.tookDuration", { duration: formatDuration(run.durationMs, dateLocale) }) : ""}
               </>
             ) : (
               t("integrations.runs.loading")
@@ -332,7 +338,7 @@ export function RunDetailDialog({
                     href={transactionsHref(run.reviewDetails.map((d) => d.transactionId).filter((id): id is string => Boolean(id)))}
                     className="inline-flex shrink-0 items-center gap-0.5 font-medium underline-offset-4 hover:underline"
                   >
-                    {t("integrations.runs.review")} <ArrowRight className="size-3" />
+                    {t("integrations.runs.review")} <ArrowRight className="size-3 rtl:rotate-180" />
                   </Link>
                 </div>
               )}

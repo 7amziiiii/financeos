@@ -30,6 +30,9 @@ const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g,
 /** An absolute link: relative paths are resolved against APP_URL. */
 export const appLink = (path: string) => (/^https?:\/\//.test(path) ? path : `${env.APP_URL.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`);
 
+/** Keeps an address or name in one piece inside a right-to-left sentence: without it "123ali@x.com" is reordered. */
+export const isolateIn = (locale: Locale, value: string) => (isRtl(locale) ? `\u2068${value}\u2069` : value);
+
 /** Text that is not in the message itself: the template's own words, per language. */
 const openLinkLabel = (locale: Locale) => pick(locale, { en: "Or open this link:", ar: "أو افتح هذا الرابط:" });
 
@@ -41,12 +44,15 @@ export function renderEmail(message: EmailMessage): { html: string; text: string
   const end = rtl ? "left" : "right";
   // English keeps its original markup byte for byte: alignment is only spelled out for right-to-left.
   const align = (edge: "left" | "right") => (rtl ? `;text-align:${edge}` : "");
+  // Gmail and others drop the attributes of <html>, so the direction is repeated on the elements that hold text.
+  const dir = rtl ? ' dir="rtl"' : "";
+  const valueDir = rtl ? ' dir="auto"' : "";
   const paragraphs = message.paragraphs.map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#27272a">${escapeHtml(p)}</p>`).join("");
   const details = message.details?.length
-    ? `<table role="presentation" style="width:100%;border-collapse:collapse;margin:4px 0 18px">${message.details
+    ? `<table role="presentation"${dir} style="width:100%;border-collapse:collapse;margin:4px 0 18px">${message.details
         .map(
           (row) =>
-            `<tr><td style="padding:6px 0;border-bottom:1px solid #f0f0f1;font-size:14px;color:#71717a${align(start)}">${escapeHtml(row.label)}</td><td style="padding:6px 0;border-bottom:1px solid #f0f0f1;font-size:14px;color:#18181b;text-align:${end};font-variant-numeric:tabular-nums">${escapeHtml(row.value)}</td></tr>`,
+            `<tr><td style="padding:6px 0;border-bottom:1px solid #f0f0f1;font-size:14px;color:#71717a${align(start)}">${escapeHtml(row.label)}</td><td${valueDir} style="padding:6px 0;border-bottom:1px solid #f0f0f1;font-size:14px;color:#18181b;text-align:${end};font-variant-numeric:tabular-nums">${escapeHtml(row.value)}</td></tr>`,
         )
         .join("")}</table>`
     : "";
@@ -63,7 +69,7 @@ export function renderEmail(message: EmailMessage): { html: string; text: string
 ${message.preview ? `<div style="display:none;max-height:0;overflow:hidden">${escapeHtml(message.preview)}</div>` : ""}
 <table role="presentation" width="100%" style="padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border:1px solid #e4e4e7;border-radius:14px;padding:28px">
-<tr><td${rtl ? ` style="text-align:${start}"` : ""}>
+<tr><td${dir}${rtl ? ` style="text-align:${start}"` : ""}>
 <p style="margin:0 0 20px;font-size:14px;font-weight:700;color:#18181b;letter-spacing:-0.01em">FinanceOS</p>
 <h1 style="margin:0 0 14px;font-size:20px;line-height:1.3;color:#09090b">${escapeHtml(message.heading)}</h1>
 ${paragraphs}${details}${action}${footnote}

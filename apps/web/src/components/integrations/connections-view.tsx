@@ -17,7 +17,7 @@ import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
 import { ConnectDialog } from "./connection-form";
-import { CATEGORY_ORDER, CapabilityChips, HealthBadge, ProviderTile, providerIcon } from "./shared";
+import { CATEGORY_ORDER, CapabilityChips, HealthBadge, ProviderTile, providerIcon, useProviderName } from "./shared";
 
 export function ConnectionsView({
   connections,
@@ -32,6 +32,7 @@ export function ConnectionsView({
 }) {
   const { t } = useLocale();
   const { canManage, locale, dateLocale } = useApp();
+  const providerName = useProviderName();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -68,7 +69,7 @@ export function ConnectionsView({
               <div className="flex flex-wrap justify-center gap-2">
                 {demos.map((entry) => (
                   <Button key={entry.provider} size="sm" variant={entry.provider === "demo_bank" ? "default" : "outline"} onClick={() => setConnecting(entry)}>
-                    <Sparkles className="size-3.5" /> {t("integrations.connectionsView.try")} {entry.displayName}
+                    <Sparkles className="size-3.5" /> {t("integrations.connectionsView.try")} {providerName(entry)}
                   </Button>
                 ))}
                 <Button size="sm" variant="outline" render={<Link href="/integrations/import" />}>
@@ -139,6 +140,7 @@ export function ConnectionsView({
 function ConnectionCard({ connection }: { connection: Connection }) {
   const { t } = useLocale();
   const { canManage, locale, dateLocale } = useApp();
+  const providerName = useProviderName();
   const router = useRouter();
   const [syncing, setSyncing] = useState(false);
   const canSync = canManage && connection.capabilities.sync && connection.status !== "disconnected";
@@ -176,7 +178,7 @@ function ConnectionCard({ connection }: { connection: Connection }) {
           <ProviderTile icon={connection.icon} category={connection.category} />
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">{connection.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{connection.displayName}</p>
+            <p className="truncate text-xs text-muted-foreground">{providerName(connection)}</p>
           </div>
         </Link>
         <div className="flex shrink-0 flex-col items-end gap-1">
@@ -189,11 +191,11 @@ function ConnectionCard({ connection }: { connection: Connection }) {
       </div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
         <dt className="text-muted-foreground">{t("integrations.connectionsView.records")}</dt>
-        <dd className="text-right tabular-nums">{connection.recordsTotal.toLocaleString(locale)}</dd>
+        <dd className="text-end tabular-nums">{connection.recordsTotal.toLocaleString(locale)}</dd>
         <dt className="text-muted-foreground">{t("integrations.connectionsView.account")}</dt>
-        <dd className="truncate text-right">{connection.accountName ?? t("integrations.connectionsView.chosenPerRecord")}</dd>
+        <dd className="truncate text-end">{connection.accountName ?? t("integrations.connectionsView.chosenPerRecord")}</dd>
         <dt className="text-muted-foreground">{t("integrations.connectionsView.mode")}</dt>
-        <dd className="text-right">
+        <dd className="text-end">
           {connection.trustLevel === "trusted" ? t("integrations.connectionsView.postsAutomatically") : t("integrations.connectionsView.reviewFirst")}
         </dd>
       </dl>
@@ -223,6 +225,7 @@ function ConnectionCard({ connection }: { connection: Connection }) {
 function Catalog({ catalog, onConnect }: { catalog: CatalogEntry[]; onConnect: (entry: CatalogEntry) => void }) {
   const { t } = useLocale();
   const { canManage } = useApp();
+  const providerName = useProviderName();
   const byCategory = (a: CatalogEntry, b: CatalogEntry) =>
     CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) || a.displayName.localeCompare(b.displayName);
   // What can be connected today gets a card; the roadmap is one quiet line.
@@ -256,7 +259,7 @@ function Catalog({ catalog, onConnect }: { catalog: CatalogEntry[]; onConnect: (
                 className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground"
               >
                 <Icon className="size-3.5" aria-hidden />
-                {entry.displayName}
+                {providerName(entry)}
               </span>
             );
           })}
@@ -268,6 +271,7 @@ function Catalog({ catalog, onConnect }: { catalog: CatalogEntry[]; onConnect: (
 
 function CatalogCard({ entry, canManage, onConnect }: { entry: CatalogEntry; canManage: boolean; onConnect: () => void }) {
   const { t } = useLocale();
+  const providerName = useProviderName();
   let action: React.ReactNode;
   if (!entry.available) {
     action = (
@@ -295,7 +299,7 @@ function CatalogCard({ entry, canManage, onConnect }: { entry: CatalogEntry; can
           <ProviderTile icon={entry.icon} category={entry.category} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className={cn("truncate text-sm font-medium", !entry.available && "text-muted-foreground")}>{entry.displayName}</p>
+          <p className={cn("truncate text-sm font-medium", !entry.available && "text-muted-foreground")}>{providerName(entry)}</p>
           <p className="line-clamp-2 text-xs text-muted-foreground">{entry.description}</p>
         </div>
       </div>

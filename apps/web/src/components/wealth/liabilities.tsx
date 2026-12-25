@@ -40,7 +40,7 @@ import {
 const ORDER: LiabilityKind[] = ["loan", "mortgage", "credit", "business_debt", "personal_debt", "payable", "other"];
 const PAYABLE_KINDS: LiabilityKind[] = ["payable", "personal_debt", "business_debt"];
 const SCHEDULE_FREQUENCIES = ["monthly", "quarterly", "half_yearly", "yearly", "weekly", "once"] as const;
-const FREQUENCY_KEYS = ["once", "weekly", "monthly", "quarterly", "half_yearly", "yearly"] as const;
+const FREQUENCY_KEYS = ["once", "weekly", "monthly", "quarterly", "half_yearly", "yearly", "custom"] as const;
 const STATUS_KEYS = ["active", "paid_off", "overdue", "cancelled"] as const;
 
 type Translate = ReturnType<typeof useLocale>["t"];
@@ -103,7 +103,7 @@ export function LiabilitiesView({
   projectFilter?: boolean;
 }) {
   const { money, canWrite } = useApp();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const kindLabels = useKindLabels();
   const [creating, setCreating] = useState<LiabilityKind | null>(null);
   const [paying, setPaying] = useState<Liability | null>(null);
@@ -124,6 +124,7 @@ export function LiabilitiesView({
       param="view"
       label={t("liabilitiesUi.nav.view")}
       value={view}
+      clear={["status"]}
       options={[
         { value: "all", label: t("liabilitiesUi.nav.allDebts") },
         { value: "payables", label: t("liabilitiesUi.nav.payables") },
@@ -192,7 +193,7 @@ export function LiabilitiesView({
           icon={Landmark}
           label={t("liabilitiesUi.list.totalOwed")}
           value={money(list.totals.outstanding)}
-          hint={t("liabilitiesUi.list.openCount", { count: list.totals.count })}
+          hint={t("liabilitiesUi.list.openCount", { count: list.items.filter((item) => item.status !== "paid_off" && item.status !== "cancelled").length })}
           href="/wealth/net-worth"
         />
         <StatCard
@@ -234,7 +235,7 @@ export function LiabilitiesView({
           className="flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
         >
           <CircleAlert className="size-3.5 shrink-0" />
-          {t("liabilitiesUi.list.unconvertible", { list: list.unconvertible.map((u) => `${u.name} (${u.currency})`).join(", ") })}
+          {t("liabilitiesUi.list.unconvertible", { list: list.unconvertible.map((u) => `${u.name} (${u.currency})`).join(locale === "ar-PS" ? "، " : ", ") })}
         </Link>
       )}
 
@@ -275,7 +276,7 @@ export function LiabilitiesView({
                         <p className="truncate text-sm font-medium">{item.name}</p>
                         <p className="truncate text-xs text-muted-foreground">{[item.counterparty, item.currency].filter(Boolean).join(" · ")}</p>
                       </div>
-                      <StatusBadge status={item.status === "paid_off" ? "paid" : item.status} />
+                      <StatusBadge status={item.status === "paid_off" ? "paid" : item.status} label={statusLabel(t, item.status)} />
                     </div>
                     <p className="mt-2 text-xl font-semibold tabular-nums">{money(Math.max(0, item.outstanding), item.currency)}</p>
                     <p className="text-xs text-muted-foreground tabular-nums">
@@ -384,7 +385,7 @@ function PayablesTable({ payables, onPay, onCreate }: { payables: PayableList; o
                 <td className="hidden text-xs text-muted-foreground lg:table-cell">{p.categoryName ?? "—"}</td>
                 {isBusiness && <td className="hidden text-xs text-muted-foreground lg:table-cell">{p.projectName ?? "—"}</td>}
                 <td>
-                  <StatusBadge status={p.status === "paid_off" ? "paid" : p.status} />
+                  <StatusBadge status={p.status === "paid_off" ? "paid" : p.status} label={statusLabel(t, p.status)} />
                 </td>
                 {canWrite && (
                   <td className="text-end">
@@ -471,7 +472,7 @@ export function LiabilityFormDialog({
     setPrincipal(liability ? minorToInput(liability.principal, liability.currency) : "");
     setOwed(liability ? minorToInput(liability.openingOutstanding, liability.currency) : "");
     setRate(liability?.interestRate ? String(Number(liability.interestRate)) : "");
-    setStartDate(liability?.startDate ?? today(workspace.timezone));
+    setStartDate(liability ? (liability.startDate ?? "") : today(workspace.timezone));
     setDueDate(liability?.dueDate ?? "");
     setCategoryId(liability?.categoryId ?? null);
     setProjectId(liability?.projectId ?? null);
@@ -919,7 +920,7 @@ export function LiabilityDetailView({ liability }: { liability: LiabilityDetail 
           <div>
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               {[kindLabels[liability.kind], liability.counterparty, liability.currency].filter(Boolean).join(" · ")}
-              <StatusBadge status={liability.status === "paid_off" ? "paid" : liability.status} />
+              <StatusBadge status={liability.status === "paid_off" ? "paid" : liability.status} label={statusLabel(t, liability.status)} />
             </p>
             <p className="mt-1 text-3xl font-semibold tabular-nums">{money(Math.max(0, liability.outstanding), liability.currency)}</p>
             <p className="text-xs text-muted-foreground tabular-nums">

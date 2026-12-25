@@ -18,22 +18,28 @@ import { authClient } from "@/lib/auth-client";
 import { formatDate, isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+import { latinDigits, parseReminderDays } from "./digits";
 import { SettingsCard } from "./settings-page";
 
 type SessionUserFlags = { emailVerified?: boolean; twoFactorEnabled?: boolean };
 
-/** Better Auth error → a sentence for a toast. */
-function authError(error: { code?: string; message?: string; status?: number } | null | undefined, fallback: string, t: ReturnType<typeof useLocale>["t"]) {
+/** Better Auth error → a sentence for a toast. Its own messages are English only, so other languages get ours. */
+function authError(
+  error: { code?: string; message?: string; status?: number } | null | undefined,
+  fallback: string,
+  { t, locale }: Pick<ReturnType<typeof useLocale>, "t" | "locale">,
+) {
   if (!error) return fallback;
   if (error.status === 429) return t("settingsDetail.tooManyAttempts");
   if (error.code === "INVALID_PASSWORD") return t("settingsDetail.incorrectPassword");
   if (error.code === "INVALID_CODE") return t("settingsDetail.incorrectCode");
   if (error.code === "SESSION_NOT_FRESH") return t("settingsDetail.signInAgain");
+  if (locale !== "en") return authErrorMessage(error, fallback, t);
   return error.message || fallback;
 }
 
 function ChangeEmail({ currentEmail, verified }: { currentEmail: string; verified: boolean }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [newEmail, setNewEmail] = useState("");
@@ -47,7 +53,7 @@ function ChangeEmail({ currentEmail, verified }: { currentEmail: string; verifie
     setBusy(true);
     const result = await authClient.changeEmail({ newEmail: value, callbackURL: "/settings/profile" });
     setBusy(false);
-    if (result.error) return toast.error(authError(result.error, t("settingsDetail.emailChangeFailed"), t));
+    if (result.error) return toast.error(authError(result.error, t("settingsDetail.emailChangeFailed"), { t, locale }));
     // A verified address approves the change first; an unverified one goes straight to the new address.
     setSentTo(verified ? currentEmail : value);
     setOpen(false);
@@ -100,14 +106,14 @@ function ChangeEmail({ currentEmail, verified }: { currentEmail: string; verifie
 }
 
 function VerifyEmailNow({ email }: { email: string }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
   const send = async () => {
     setState("busy");
     const result = await authClient.sendVerificationEmail({ email, callbackURL: "/settings/profile" });
     if (result.error) {
       setState("idle");
-      return toast.error(authError(result.error, t("settingsDetail.verificationSendFailed"), t));
+      return toast.error(authError(result.error, t("settingsDetail.verificationSendFailed"), { t, locale }));
     }
     setState("sent");
     toast.success(t("settingsDetail.verificationSent", { email: isolateText(email) }));
@@ -248,7 +254,7 @@ export function PreferencesSettings() {
     try {
       await clientApi("/me/preferences", { method: "PATCH", body: { locale, theme, numberLocale, weekStartsOn: Number(weekStartsOn) } });
       setTheme(theme);
-      toast.success(t("preferences.language.saved"));
+      toast.success(t("settingsDetail.preferencesSaved"));
       router.refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -336,16 +342,13 @@ export function NotificationSettings() {
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    const parsed = offsets
-      .split(/[,\s]+/)
-      .filter(Boolean)
-      .map(Number);
-    if (parsed.some((n) => !Number.isInteger(n) || n < 0 || n > 365)) return toast.error(t("settingsDetail.invalidReminderDays"));
+    const reminderOffsets = parseReminderDays(offsets);
+    if (!reminderOffsets) return toast.error(t("settingsDetail.invalidReminderDays"));
     setSaving(true);
     try {
       await clientApi("/me/preferences", { method: "PATCH", body: { notifications: { email, inApp: true } } });
       if (canManage) {
-        await clientApi("/workspaces/current", { method: "PATCH", body: { settings: { reminderOffsets: [...new Set(parsed)].sort((a, b) => b - a) } } });
+        await clientApi("/workspaces/current", { method: "PATCH", body: { settings: { reminderOffsets } } });
       }
       toast.success(t("settingsDetail.notificationsSaved"));
       router.refresh();
@@ -433,7 +436,9 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
       <div className="rounded-lg bg-warning/8 px-3 py-2 text-sm text-warning-foreground">{t("settingsDetail.saveBackupCodes")}</div>
       <ul className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-lg border border-border bg-muted/40 p-3 font-mono text-sm tabular-nums sm:grid-cols-3">
         {codes.map((code) => (
-          <li key={code}>{code}</li>
+          <li key={code}>
+            <span dir="ltr">{code}</span>
+          </li>
         ))}
       </ul>
       <div className="flex flex-wrap justify-end gap-2">
@@ -459,7 +464,7 @@ type TwoFactorStep =
 
 /** Two-step verification: turn on with an authenticator app, turn off, or get new backup codes. */
 function TwoFactorCard({ onSessionChanged }: { onSessionChanged: () => void }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const id = useId();
   const session = authClient.useSession();
   const enabled = (session.data?.user as SessionUserFlags | undefined)?.twoFactorEnabled === true;
@@ -486,7 +491,7 @@ function TwoFactorCard({ onSessionChanged }: { onSessionChanged: () => void }) {
     if (purpose === "enable") {
       const result = await authClient.twoFactor.enable({ password });
       setBusy(false);
-      if (result.error || !result.data) return toast.error(authError(result.error, t("settingsDetail.twoStepStartFailed"), t));
+      if (result.error || !result.data) return toast.error(authError(result.error, t("settingsDetail.twoStepStartFailed"), { t, locale }));
       const data = result.data as { totpURI?: string; backupCodes?: string[] };
       if (!data.totpURI) return toast.error(t("settingsDetail.setupKeyMissing"));
       setPassword("");
@@ -496,7 +501,7 @@ function TwoFactorCard({ onSessionChanged }: { onSessionChanged: () => void }) {
     if (purpose === "disable") {
       const result = await authClient.twoFactor.disable({ password });
       setBusy(false);
-      if (result.error) return toast.error(authError(result.error, t("settingsDetail.twoStepDisableFailed"), t));
+      if (result.error) return toast.error(authError(result.error, t("settingsDetail.twoStepDisableFailed"), { t, locale }));
       toast.success(t("settingsDetail.twoStepDisabled"));
       reset();
       await refresh();
@@ -504,7 +509,7 @@ function TwoFactorCard({ onSessionChanged }: { onSessionChanged: () => void }) {
     }
     const result = await authClient.twoFactor.generateBackupCodes({ password });
     setBusy(false);
-    if (result.error || !result.data) return toast.error(authError(result.error, t("settingsDetail.newBackupFailed"), t));
+    if (result.error || !result.data) return toast.error(authError(result.error, t("settingsDetail.newBackupFailed"), { t, locale }));
     setPassword("");
     setStep({ kind: "codes", codes: (result.data as { backupCodes: string[] }).backupCodes });
   };
@@ -515,7 +520,7 @@ function TwoFactorCard({ onSessionChanged }: { onSessionChanged: () => void }) {
     setBusy(true);
     const result = await authClient.twoFactor.verifyTotp({ code: value });
     setBusy(false);
-    if (result.error) return toast.error(authError(result.error, t("settingsDetail.codeCheckFailed"), t));
+    if (result.error) return toast.error(authError(result.error, t("settingsDetail.codeCheckFailed"), { t, locale }));
     toast.success(t("settingsDetail.twoStepEnabled"));
     setCode("");
     setStep({ kind: "codes", codes: setup.backupCodes });
@@ -619,7 +624,9 @@ function TwoFactorCard({ onSessionChanged }: { onSessionChanged: () => void }) {
               </ol>
               <div className="space-y-1">
                 <p className="text-xs text-muted-foreground">{t("settingsDetail.setupKey")}</p>
-                <p className="break-all rounded-md bg-muted/60 px-2 py-1 font-mono text-xs">{secret.match(/.{1,4}/g)?.join(" ")}</p>
+                <p dir="ltr" className="break-all rounded-md bg-muted/60 px-2 py-1 font-mono text-xs">
+                  {secret.match(/.{1,4}/g)?.join(" ")}
+                </p>
                 <a href={step.totpURI} className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">
                   {t("settingsDetail.openAuthApp")}
                 </a>
@@ -630,13 +637,14 @@ function TwoFactorCard({ onSessionChanged }: { onSessionChanged: () => void }) {
             <Label htmlFor={`${id}-code`}>{t("settingsDetail.appCode")}</Label>
             <Input
               id={`${id}-code`}
+              dir="ltr"
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={7}
               placeholder="123 456"
               className="max-w-40 font-mono tracking-widest tabular-nums"
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ""))}
+              onChange={(e) => setCode(latinDigits(e.target.value).replace(/[^\d ]/g, ""))}
             />
           </div>
           <div className="flex justify-end gap-2">

@@ -336,7 +336,7 @@ function RecentRow({ item }: { item: CaptureListItem }) {
           </span>
         </span>
         <StageBadge stage={item.stage} />
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
       </Link>
     </li>
   );
@@ -415,9 +415,11 @@ function DropZone({
       <p className="hidden items-center gap-1.5 text-xs text-muted-foreground md:flex">
         <ClipboardPaste className="size-3.5" />
         {t("ai.captureView.orPasteItAnywhereOnThisPage")}
-        <Kbd>⌘</Kbd>
-        <Kbd>V</Kbd> / <Kbd>Ctrl</Kbd>
-        <Kbd>V</Kbd>
+        <span dir="ltr" className="inline-flex items-center gap-1.5">
+          <Kbd>⌘</Kbd>
+          <Kbd>V</Kbd> / <Kbd>Ctrl</Kbd>
+          <Kbd>V</Kbd>
+        </span>
       </p>
       <p className="text-[11px] text-muted-foreground">{t("ai.captureView.pngJpegWebpHeicOrPdfUp")}</p>
       <input ref={fileRef} type="file" accept="image/*,application/pdf" className="sr-only" tabIndex={-1} onChange={(e) => pick(e.currentTarget)} />
@@ -451,7 +453,8 @@ function TextCapture({
       </label>
       <Textarea
         id="capture-text"
-        dir="auto"
+        // An empty "auto" field is left-to-right, which would turn the Arabic placeholder around.
+        dir={value ? "auto" : undefined}
         rows={4}
         autoFocus
         value={value}
@@ -496,9 +499,9 @@ function TextCapture({
 }
 
 function VoiceCapture({ onSubmit, disabled }: { onSubmit: (value: string, kind: "text" | "voice") => void; disabled: boolean }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [supported, setSupported] = useState<boolean | null>(null);
-  const [lang, setLang] = useState<"bn-BD" | "en-US">("bn-BD");
+  const [lang, setLang] = useState<"bn-BD" | "en-US" | "ar-PS">(locale === "ar-PS" ? "ar-PS" : "bn-BD");
   const [listening, setListening] = useState(false);
   const [finalText, setFinalText] = useState("");
   const [interim, setInterim] = useState("");
@@ -574,6 +577,7 @@ function VoiceCapture({ onSubmit, disabled }: { onSubmit: (value: string, kind: 
           items={[
             { value: "bn-BD", label: t("ai.captureView.bangla") },
             { value: "en-US", label: t("ai.captureView.english") },
+            { value: "ar-PS", label: t("ai.captureView.arabic") },
           ]}
         />
         <p className="text-xs text-muted-foreground">{t("ai.captureView.speechIsTurnedIntoTextByYour")}</p>
@@ -608,7 +612,7 @@ function VoiceCapture({ onSubmit, disabled }: { onSubmit: (value: string, kind: 
         readOnly={listening}
         placeholder={t("ai.captureView.yourWordsAppearHere")}
         aria-label={t("ai.captureView.transcript")}
-        dir="auto"
+        dir={finalText || transcript ? "auto" : undefined}
       />
       {error && <p className="text-sm text-destructive-foreground">{error}</p>}
       <div className="flex justify-end gap-2">
@@ -635,7 +639,7 @@ function TextFallback({ onSubmit, disabled }: { onSubmit: (value: string) => voi
 function BusyCard({ busy, tick, onRetry, onReset }: { busy: Exclude<Busy, { phase: "idle" }>; tick: number; onRetry: () => void; onReset: () => void }) {
   const { t } = useLocale();
   return (
-    <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-card px-6 py-8 text-center sm:flex-row sm:text-left">
+    <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-card px-6 py-8 text-center sm:flex-row sm:text-start">
       <div className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
         {busy.preview ? (
           // biome-ignore lint/performance/noImgElement: a local object URL preview

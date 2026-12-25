@@ -25,7 +25,7 @@ import { TransactionsService } from "../../ledger/transactions.service.js";
 import { ALLOWED_TYPES, StorageService } from "../../storage/storage.service.js";
 import { AuditService } from "../../system/audit.service.js";
 import { JobsService } from "../../system/jobs.service.js";
-import { excelSerialToDay, parseSignedAmount } from "../connectors/values.js";
+import { excelSerialToDay, latinDigits, parseSignedAmount } from "../connectors/values.js";
 import { sha256Hex } from "../crypto.js";
 import { recordErrorMessage } from "../pipeline.service.js";
 import { loadWorkspace } from "../store.js";
@@ -82,6 +82,9 @@ function cell(raw: Record<string, string>, column: string | undefined): string {
 }
 
 function directionWord(text: string): "in" | "out" | null {
+  const arabic = text.trim();
+  if (["دائن", "إيداع", "ايداع", "وارد", "دخل"].includes(arabic)) return "in";
+  if (["مدين", "سحب", "صادر", "مصروف"].includes(arabic)) return "out";
   const word = text.toLowerCase().replace(/[^a-z]/g, "");
   if (["cr", "credit", "deposit", "in", "income", "received", "receive"].includes(word)) return "in";
   if (["dr", "debit", "withdrawal", "out", "expense", "paid", "payment", "sent"].includes(word)) return "out";
@@ -391,7 +394,7 @@ export class ImportsService implements OnModuleInit {
         continue;
       }
       const raw = row.raw;
-      const dateText = cell(raw, mapping.date);
+      const dateText = latinDigits(cell(raw, mapping.date));
       const description = cell(raw, mapping.description).slice(0, 200) || null;
       const merchant = cell(raw, mapping.merchant).slice(0, 200) || null;
       if (!dateText && (!description || SUMMARY_LINE.test(description))) {

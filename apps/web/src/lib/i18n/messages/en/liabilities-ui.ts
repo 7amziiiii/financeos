@@ -197,6 +197,7 @@ export const liabilitiesUi = {
     quarterly: "Quarterly",
     half_yearly: "Half-yearly",
     yearly: "Yearly",
+    custom: "Custom",
   },
   receivables: {
     title: "Receivables",

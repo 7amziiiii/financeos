@@ -129,17 +129,17 @@ export function PricingTable({ plans, packs, billed }: { plans: PublicPlan[]; pa
               </ul>
               <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-border pt-4 text-xs">
                 <dt className="text-muted-foreground">{t("public.pricingTable.workspaces")}</dt>
-                <dd className="text-right tabular-nums">{count(plan.limits.workspaces, t("public.pricingTable.unlimited"))}</dd>
+                <dd className="text-end tabular-nums">{count(plan.limits.workspaces, t("public.pricingTable.unlimited"))}</dd>
                 <dt className="text-muted-foreground">{t("public.pricingTable.people")}</dt>
-                <dd className="text-right tabular-nums">{count(plan.limits.membersPerWorkspace, t("public.pricingTable.unlimited"))}</dd>
+                <dd className="text-end tabular-nums">{count(plan.limits.membersPerWorkspace, t("public.pricingTable.unlimited"))}</dd>
                 <dt className="text-muted-foreground">{t("public.pricingTable.receiptStorage")}</dt>
-                <dd className="text-right tabular-nums">{size(plan.limits.storageBytes, t("public.pricingTable.unlimited"))}</dd>
+                <dd className="text-end tabular-nums">{size(plan.limits.storageBytes, t("public.pricingTable.unlimited"))}</dd>
                 <dt className="text-muted-foreground">{t("public.pricingTable.aiCredits")}</dt>
-                <dd className="text-right tabular-nums">{count(plan.limits.aiCreditsPerMonth, t("public.pricingTable.unlimited"))}</dd>
+                <dd className="text-end tabular-nums">{count(plan.limits.aiCreditsPerMonth, t("public.pricingTable.unlimited"))}</dd>
                 <dt className="text-muted-foreground">{t("public.pricingTable.apiAgents")}</dt>
-                <dd className="text-right">{plan.limits.apiAccess ? t("public.pricingTable.included") : "—"}</dd>
+                <dd className="text-end">{plan.limits.apiAccess ? t("public.pricingTable.included") : "—"}</dd>
                 <dt className="text-muted-foreground">{t("public.pricingTable.connections")}</dt>
-                <dd className="text-right">{plan.limits.integrations ? t("public.pricingTable.included") : "—"}</dd>
+                <dd className="text-end">{plan.limits.integrations ? t("public.pricingTable.included") : "—"}</dd>
               </dl>
             </div>
           );
