@@ -336,7 +336,7 @@ const publicMessages = {
     metadataTwoFactor: "Two-step verification",
     metadataVerify: "Verify email",
     metadataInvite: "Invitation",
-    errorTooMany: "Too many attempts. Wait a minute, then try again.",
+    errorTooMany: "Too many attempts. Wait 15 minutes, then try again.",
     errorMismatch: "That email and password do not match.",
     errorExists: "An account with this email already exists. Sign in instead.",
     errorShort: "Use at least 10 characters.",

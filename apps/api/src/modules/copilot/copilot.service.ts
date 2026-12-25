@@ -94,6 +94,8 @@ const FILLER = new Set([
 
 /** A plain answer to the last suggestions, in English, Banglish, Bangla or Arabic. */
 export function replyTo(message: string): "yes" | "no" | null {
+  // "yes?" or "نعم؟" asks something back; it must not save anything.
+  if (/[?؟]/.test(message)) return null;
   const words = plainArabic(message)
     .toLowerCase()
     .replace(/[.!?,।،؟؛"“”«»`~*_]+/g, " ")

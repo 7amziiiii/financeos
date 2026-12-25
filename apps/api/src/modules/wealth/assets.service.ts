@@ -8,7 +8,7 @@ import { assertFound, conflict, unprocessable } from "../../common/errors.js";
 import { db, type Executor } from "../../db/index.js";
 import { assets, assetValuations, financialAccounts, projects, transactions } from "../../db/schema/index.js";
 import { FxService } from "../ledger/fx.service.js";
-import { assertInWorkspace } from "../ledger/references.js";
+import { assertInWorkspace, lockRow } from "../ledger/references.js";
 import { TransactionsService } from "../ledger/transactions.service.js";
 import { AuditService } from "../system/audit.service.js";
 import { RateBook, share } from "./support.js";
@@ -210,6 +210,7 @@ export class AssetsService {
   async update(ctx: WorkspaceContext, id: string, raw: z.input<typeof assetUpdate>) {
     const input = assetUpdate.parse(raw);
     await db.transaction(async (tx) => {
+      await lockRow(tx, assets, ctx.workspaceId, id);
       const before = await this.get(ctx, id, tx);
       await assertInWorkspace(tx, projects, ctx.workspaceId, [input.projectId], "Project");
       const { currentValue, valuedAt, ...fields } = input;
@@ -239,6 +240,7 @@ export class AssetsService {
   /** Deletes an asset. Refused while money moved through it, unless those transactions are voided too. */
   async remove(ctx: WorkspaceContext, id: string, options: { voidLinked?: boolean } = {}) {
     return db.transaction(async (tx) => {
+      await lockRow(tx, assets, ctx.workspaceId, id);
       const before = await this.get(ctx, id, tx);
       const linked = await this.linkedTransactions(ctx, id, tx);
       if (linked.length && !options.voidLinked) {
@@ -344,6 +346,7 @@ export class AssetsService {
     if (input.status === "sold" && input.amount <= 0) throw unprocessable("Enter what it sold for", "missing_sale_amount");
     if (input.proceedsAccountId && input.amount <= 0) throw unprocessable("There are no proceeds to record", "missing_sale_amount");
     const result = await db.transaction(async (tx) => {
+      await lockRow(tx, assets, ctx.workspaceId, id);
       const before = await this.get(ctx, id, tx);
       if (before.status !== "owned") throw conflict(`${before.name} is already ${before.status}`, "not_owned");
       await assertInWorkspace(tx, financialAccounts, ctx.workspaceId, [input.proceedsAccountId], "Account");

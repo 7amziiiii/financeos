@@ -33,7 +33,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, count, desc, eq, gte, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { todayFor, type WorkspaceContext } from "../../../common/context.js";
-import { assertFound, badRequest, unprocessable } from "../../../common/errors.js";
+import { assertFound, badRequest, conflict, unprocessable } from "../../../common/errors.js";
 import { db } from "../../../db/index.js";
 import { commitmentOccurrences, counterparties, inboxItems, transactions } from "../../../db/schema/index.js";
 import type { InboxData } from "../../../db/schema/types.js";
@@ -306,6 +306,9 @@ export class AiInboxService {
     const voidId = input.keep === "first" ? second : input.keep === "second" ? first : null;
     const keptId = voidId === first ? second : voidId === second ? first : null;
     const row = await db.transaction(async (tx) => {
+      // Two answers to the same question ("keep the first", "keep the second") would void both.
+      const [current] = await tx.select({ status: inboxItems.status }).from(inboxItems).where(eq(inboxItems.id, id)).for("update");
+      if (current?.status === "resolved") throw conflict("This duplicate is already settled", "already_resolved");
       if (voidId)
         await this.transactions.void(ctx, voidId, `Duplicate of ${keptId}`, {
           exec: tx,

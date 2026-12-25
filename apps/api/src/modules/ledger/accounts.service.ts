@@ -8,6 +8,7 @@ import { db, type Executor } from "../../db/index.js";
 import { financialAccounts, ledgerEntries, transactions } from "../../db/schema/index.js";
 import { AuditService } from "../system/audit.service.js";
 import { FxService } from "./fx.service.js";
+import { lockRow } from "./references.js";
 
 export type AccountRow = typeof financialAccounts.$inferSelect;
 
@@ -159,19 +160,21 @@ export class AccountsService {
     ctx: WorkspaceContext,
     id: string,
     input: { statementBalance: number; asOf: Day; adjust: boolean },
-    postAdjustment: (amount: number, direction: "in" | "out") => Promise<string>,
+    /** Must post on `exec`: the account stays locked until the adjustment is in, so it can't be posted twice. */
+    postAdjustment: (amount: number, direction: "in" | "out", exec: Executor) => Promise<string>,
   ) {
-    const account = await this.get(ctx, id);
-    const sums = await this.balances(ctx.workspaceId, input.asOf, [id]);
-    const bookBalance = (account.openingDate <= input.asOf ? account.openingBalance : 0) + (sums.get(id)?.total ?? 0);
-    const difference = input.statementBalance - bookBalance;
-    let adjustmentId: string | null = null;
-    if (input.adjust && difference !== 0) {
-      adjustmentId = await postAdjustment(Math.abs(difference), difference > 0 ? "in" : "out");
-    }
-    const reconciled = difference === 0 || adjustmentId !== null;
-    if (reconciled) {
-      await db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
+      await lockRow(tx, financialAccounts, ctx.workspaceId, id);
+      const account = await this.get(ctx, id, tx);
+      const sums = await this.balances(ctx.workspaceId, input.asOf, [id], tx);
+      const bookBalance = (account.openingDate <= input.asOf ? account.openingBalance : 0) + (sums.get(id)?.total ?? 0);
+      const difference = input.statementBalance - bookBalance;
+      let adjustmentId: string | null = null;
+      if (input.adjust && difference !== 0) {
+        adjustmentId = await postAdjustment(Math.abs(difference), difference > 0 ? "in" : "out", tx);
+      }
+      const reconciled = difference === 0 || adjustmentId !== null;
+      if (reconciled) {
         await tx
           .update(financialAccounts)
           .set({ lastReconciledAt: new Date(), lastReconciledBalance: input.statementBalance })
@@ -182,8 +185,8 @@ export class AccountsService {
           entityId: id,
           after: { statementBalance: input.statementBalance, bookBalance, difference, adjustmentId, asOf: input.asOf },
         });
-      });
-    }
-    return { bookBalance, statementBalance: input.statementBalance, difference, reconciled, adjustmentId };
+      }
+      return { bookBalance, statementBalance: input.statementBalance, difference, reconciled, adjustmentId };
+    });
   }
 }

@@ -10,7 +10,7 @@ import { categories, counterparties, financialAccounts, inboxItems, projects, re
 import { pick } from "../../i18n/locale.js";
 import { CounterpartiesService } from "../ledger/catalog.service.js";
 import { FxService } from "../ledger/fx.service.js";
-import { assertInWorkspace } from "../ledger/references.js";
+import { assertInWorkspace, lockRow } from "../ledger/references.js";
 import { TransactionsService } from "../ledger/transactions.service.js";
 import { AuditService } from "../system/audit.service.js";
 import { EventsService } from "../system/events.service.js";
@@ -335,6 +335,7 @@ export class ReceivablesService {
   async update(ctx: WorkspaceContext, id: string, raw: z.input<typeof receivableUpdate>) {
     const input = receivableUpdate.parse(raw);
     await db.transaction(async (tx) => {
+      await lockRow(tx, receivables, ctx.workspaceId, id);
       const before = await this.get(ctx, id, tx);
       await assertInWorkspace(tx, counterparties, ctx.workspaceId, [input.counterpartyId], "Counterparty");
       await assertInWorkspace(tx, projects, ctx.workspaceId, [input.projectId], "Project");
@@ -373,6 +374,7 @@ export class ReceivablesService {
 
   async remove(ctx: WorkspaceContext, id: string, options: { voidLinked?: boolean } = {}) {
     return db.transaction(async (tx) => {
+      await lockRow(tx, receivables, ctx.workspaceId, id);
       const before = await this.get(ctx, id, tx);
       const linked = await this.linkedTransactions(ctx, id, tx);
       if (linked.length && !options.voidLinked) {
@@ -404,6 +406,7 @@ export class ReceivablesService {
   async pay(ctx: WorkspaceContext, id: string, raw: z.input<typeof receivablePaymentInput>) {
     const input = receivablePaymentInput.parse(raw);
     const transactionId = await db.transaction(async (tx) => {
+      await lockRow(tx, receivables, ctx.workspaceId, id);
       const receivable = await this.get(ctx, id, tx);
       if (receivable.status === "cancelled") throw conflict(`${receivable.title} is cancelled`, "receivable_cancelled");
       await assertInWorkspace(tx, financialAccounts, ctx.workspaceId, [input.accountId], "Account");

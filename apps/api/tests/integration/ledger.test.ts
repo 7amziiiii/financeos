@@ -190,15 +190,12 @@ describe("reconciliation", () => {
       user.personal,
       bkash,
       { statementBalance: 4_880_000, asOf: "2026-09-20", adjust: true },
-      async (amount, direction) => {
-        const { transaction } = await transactions.create(user.personal, {
-          type: "adjustment",
-          direction,
-          accountId: bkash,
-          amount,
-          currency: "BDT",
-          date: "2026-09-20",
-        });
+      async (amount, direction, exec) => {
+        const { transaction } = await transactions.create(
+          user.personal,
+          { type: "adjustment", direction, accountId: bkash, amount, currency: "BDT", date: "2026-09-20" },
+          { exec },
+        );
         return transaction.id;
       },
     );

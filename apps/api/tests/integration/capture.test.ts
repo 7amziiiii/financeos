@@ -391,6 +391,20 @@ describe("screenshots", () => {
     });
   });
 
+  it("records a hand-entered transaction once when confirmed twice at once", async () => {
+    provider.onExtract = () => ok(extraction([bkashPayment({ reference: null })]));
+    const view = await upload(await png({ r: 12, g: 34, b: 56 }));
+    const confirm = () =>
+      capturesService.confirm(ctx, view.capture.id, {
+        transactions: [{ type: "expense", accountId: bkash, amount: 77_700, currency: "BDT", date: day }],
+        allowDuplicates: true,
+        subscription: null,
+      });
+    const results = await Promise.allSettled([confirm(), confirm(), confirm()]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(await db.select().from(transactions).where(eq(transactions.amount, 77_700))).toHaveLength(1);
+  });
+
   it("auto-posts only when the workspace allows it and every required field is near-certain", async () => {
     provider.onExtract = () => ok(extraction([bkashPayment({ reference: "ZZ12345678" })]));
     const auto = {

@@ -141,6 +141,7 @@ export const ERROR_MESSAGES_AR: Readonly<Record<string, string>> = {
   "There are no proceeds to record": "أدخل ثمن البيع لتسجيله في الحساب",
   "A category cannot be its own parent": "لا يمكن وضع التصنيف داخل نفسه",
   "Posted captures cannot be discarded": "لا يمكن تجاهل هذه الإضافة لأن معاملاتها سُجّلت",
+  "This duplicate is already settled": "اخترت من قبل أي المعاملتين تبقى",
   "This capture is still being read": "ما زلنا نقرأ ما أضفته. انتظر قليلاً",
   "This goal is archived": "هذا الهدف مخفي",
   "The currency of an account with transactions cannot change": "لا يمكن تغيير عملة حساب فيه معاملات",

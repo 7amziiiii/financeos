@@ -21,7 +21,7 @@ import { files, financialAccounts, goalContributions, goals, transactions } from
 import { pick } from "../../i18n/locale.js";
 import { AccountsService } from "../ledger/accounts.service.js";
 import { FxService } from "../ledger/fx.service.js";
-import { assertInWorkspace } from "../ledger/references.js";
+import { assertInWorkspace, lockRow } from "../ledger/references.js";
 import { TransactionsService } from "../ledger/transactions.service.js";
 import { AuditService } from "../system/audit.service.js";
 import { NotificationsService } from "../system/notify.service.js";
@@ -357,6 +357,7 @@ export class GoalsService {
   async addContribution(ctx: WorkspaceContext, goalId: string, raw: z.input<typeof goalContributionInput>) {
     const input = goalContributionInput.parse(raw);
     const result = await db.transaction(async (tx) => {
+      await lockRow(tx, goals, ctx.workspaceId, goalId);
       const goal = await this.get(ctx, goalId, tx);
       if (goal.status === "archived") throw conflict("This goal is archived", "goal_archived");
       if (input.amount < 0 && !goal.linkedAccountId) {
@@ -413,6 +414,7 @@ export class GoalsService {
   /** Removes a contribution; a transfer it created is voided with it. */
   async removeContribution(ctx: WorkspaceContext, goalId: string, contributionId: string) {
     await db.transaction(async (tx) => {
+      await lockRow(tx, goals, ctx.workspaceId, goalId);
       await this.get(ctx, goalId, tx);
       const [before] = await tx
         .select()

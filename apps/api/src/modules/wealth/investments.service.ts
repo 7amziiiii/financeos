@@ -18,7 +18,7 @@ import { assertFound, conflict, unprocessable } from "../../common/errors.js";
 import { db, type Executor } from "../../db/index.js";
 import { financialAccounts, investments, investmentValuations, transactions } from "../../db/schema/index.js";
 import { FxService } from "../ledger/fx.service.js";
-import { assertInWorkspace } from "../ledger/references.js";
+import { assertInWorkspace, lockRow } from "../ledger/references.js";
 import { TransactionsService } from "../ledger/transactions.service.js";
 import { AuditService } from "../system/audit.service.js";
 import { linkedTransactionColumns } from "./assets.service.js";
@@ -311,6 +311,7 @@ export class InvestmentsService {
   async update(ctx: WorkspaceContext, id: string, raw: z.input<typeof investmentUpdate>) {
     const input = investmentUpdate.parse(raw);
     await db.transaction(async (tx) => {
+      await lockRow(tx, investments, ctx.workspaceId, id);
       const before = await this.get(ctx, id, tx);
       const { currentValue, valuedAt, ...fields } = input;
       const currencyChanged = fields.currency !== undefined && fields.currency !== before.currency;
@@ -336,6 +337,7 @@ export class InvestmentsService {
 
   async remove(ctx: WorkspaceContext, id: string, options: { voidLinked?: boolean } = {}) {
     return db.transaction(async (tx) => {
+      await lockRow(tx, investments, ctx.workspaceId, id);
       const before = await this.get(ctx, id, tx);
       const linked = await this.linkedTransactions(ctx, id, tx);
       if (linked.length && !options.voidLinked) {
@@ -367,6 +369,7 @@ export class InvestmentsService {
   async recordFlow(ctx: WorkspaceContext, id: string, raw: z.input<typeof investmentFlowInput>) {
     const input = investmentFlowInput.parse(raw);
     const transactionId = await db.transaction(async (tx) => {
+      await lockRow(tx, investments, ctx.workspaceId, id);
       const investment = await this.get(ctx, id, tx);
       if (investment.status === "closed") throw conflict(`${investment.name} is closed. Reopen it to record money moving.`, "investment_closed");
       await assertInWorkspace(tx, financialAccounts, ctx.workspaceId, [input.accountId], "Account");

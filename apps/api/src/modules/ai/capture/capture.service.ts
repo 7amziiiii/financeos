@@ -1019,6 +1019,17 @@ export class CaptureService implements OnModuleInit {
     return assertFound(row, "Capture");
   }
 
+  /** Locks the capture and refuses when it moved on since it was read: confirmed in another tab, say. */
+  private async lockAt(tx: Executor, capture: CaptureRow): Promise<void> {
+    const [current] = await tx.select({ stage: captures.stage }).from(captures).where(eq(captures.id, capture.id)).for("update");
+    const stage = current?.stage;
+    if (stage === capture.stage) return;
+    throw conflict(
+      stage === "processing" || stage === "received" ? "This capture is still being read" : `This capture is already ${stage}`,
+      "capture_not_reviewable",
+    );
+  }
+
   async list(ctx: WorkspaceContext, raw: CaptureListQuery) {
     const query = captureListQuery.parse(raw);
     const where = and(eq(captures.workspaceId, ctx.workspaceId), query.stage?.length ? inArray(captures.stage, query.stage) : undefined);
@@ -1271,6 +1282,7 @@ export class CaptureService implements OnModuleInit {
 
     const suggestion = extraction.subscription ?? null;
     const result = await db.transaction(async (tx) => {
+      await this.lockAt(tx, capture);
       const posted: string[] = [];
       const indexOf = new Map<string, number>();
       for (const item of input.transactions) {
@@ -1475,6 +1487,7 @@ export class CaptureService implements OnModuleInit {
       throw conflict("Posted captures cannot be discarded; void their transactions instead", "capture_posted");
     }
     await db.transaction(async (tx) => {
+      await this.lockAt(tx, capture);
       const voided: string[] = [];
       for (const draftId of capture.draftTransactionIds) {
         const [existing] = await tx
@@ -1520,6 +1533,7 @@ export class CaptureService implements OnModuleInit {
       if (Date.now() - startedAt < STALE_PROCESSING_MINUTES * 60_000) throw conflict("This capture is still being read", "capture_processing");
     }
     await db.transaction(async (tx) => {
+      await this.lockAt(tx, capture);
       for (const draftId of capture.draftTransactionIds) {
         const [existing] = await tx
           .select({ status: transactions.status })

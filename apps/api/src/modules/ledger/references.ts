@@ -25,3 +25,16 @@ export async function assertInWorkspace(
     .where(and(eq(table.workspaceId, workspaceId), inArray(table.id, wanted)));
   if (rows.length !== wanted.length) throw badRequest(`${entity} not found in this workspace`, "invalid_reference");
 }
+
+/**
+ * Locks one row until the transaction ends. Called before reading what is
+ * left to pay (or whether something is already settled), so the same request
+ * sent twice at once waits its turn and is then refused, not recorded twice.
+ */
+export async function lockRow(tx: Executor, table: ScopedTable, workspaceId: string, id: string): Promise<void> {
+  await tx
+    .select({ id: table.id })
+    .from(table)
+    .where(and(eq(table.id, id), eq(table.workspaceId, workspaceId)))
+    .for("update");
+}

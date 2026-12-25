@@ -319,7 +319,7 @@ const publicMessages = {
     metadataTwoFactor: "التحقق بخطوتين",
     metadataVerify: "تأكيد البريد الإلكتروني",
     metadataInvite: "دعوة",
-    errorTooMany: "حاولت مرات كثيرة. انتظر دقيقة ثم حاول مرة أخرى.",
+    errorTooMany: "حاولت مرات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.",
     errorMismatch: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
     errorExists: "يوجد حساب بهذا البريد الإلكتروني. سجّل الدخول به.",
     errorShort: "استخدم 10 أحرف على الأقل.",

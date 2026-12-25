@@ -39,7 +39,12 @@ export function configureHttpServer(app: NestExpressApplication, options: HttpOp
 
   // Nest's body parser is off: Better Auth must read the raw request itself,
   // and webhook routes need the exact bytes to verify signatures.
-  server.all("/api/auth/{*path}", toNodeHandler(auth));
+  const authHandler = toNodeHandler(auth);
+  server.all("/api/auth/{*path}", (request: Request, response: Response) => {
+    // Better Auth reads this header itself, without TRUST_PROXY: give it the address Express worked out.
+    if (request.ip) request.headers["x-forwarded-for"] = request.ip;
+    return authHandler(request, response);
+  });
 
   // Browser error reports are small; a bigger body is refused before parsing.
   const clientErrorsJson = express.json({ limit: CLIENT_ERRORS_BODY_LIMIT });

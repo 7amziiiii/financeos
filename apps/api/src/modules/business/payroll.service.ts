@@ -16,7 +16,7 @@ import { db, type Executor } from "../../db/index.js";
 import { commitments, counterparties, employees, financialAccounts, payrollItems, payrollRuns, projects, transactions } from "../../db/schema/index.js";
 import { CounterpartiesService } from "../ledger/catalog.service.js";
 import { FxService } from "../ledger/fx.service.js";
-import { assertInWorkspace } from "../ledger/references.js";
+import { assertInWorkspace, lockRow } from "../ledger/references.js";
 import { TransactionsService } from "../ledger/transactions.service.js";
 import { CommitmentsService } from "../planning/commitments.service.js";
 import { AuditService } from "../system/audit.service.js";
@@ -203,7 +203,9 @@ export class PayrollService {
         .select()
         .from(payrollRuns)
         .where(and(eq(payrollRuns.workspaceId, ctx.workspaceId), eq(payrollRuns.period, input.period)))
-        .limit(1);
+        .limit(1)
+        // Held until this payment is recorded, so a second one waits and finds the month paid.
+        .for("update");
       if (!run) {
         [run] = await tx
           .insert(payrollRuns)
@@ -283,6 +285,11 @@ export class PayrollService {
     const input = employeeUnpayInput.parse(raw);
     await db.transaction(async (tx) => {
       const employee = await this.getEmployee(ctx, employeeId, tx);
+      await tx
+        .select({ id: payrollRuns.id })
+        .from(payrollRuns)
+        .where(and(eq(payrollRuns.workspaceId, ctx.workspaceId), eq(payrollRuns.period, input.period)))
+        .for("update");
       const [row] = await tx
         .select({ item: payrollItems, run: payrollRuns })
         .from(payrollItems)
@@ -565,6 +572,7 @@ export class PayrollService {
   async deleteRun(ctx: WorkspaceContext, id: string) {
     assertBusiness(ctx);
     return db.transaction(async (tx) => {
+      await lockRow(tx, payrollRuns, ctx.workspaceId, id);
       const run = await this.getRun(ctx, id, tx);
       if (run.status !== "draft") throw conflict("Un-post the run before deleting it", "run_posted");
       const [paid] = await tx
@@ -583,6 +591,7 @@ export class PayrollService {
     assertBusiness(ctx);
     const input = payrollItemUpdate.parse(raw);
     await db.transaction(async (tx) => {
+      await lockRow(tx, payrollRuns, ctx.workspaceId, runId);
       const run = await this.getRun(ctx, runId, tx);
       if (run.status !== "draft") throw conflict("Un-post the run to change it", "run_posted");
       const [before] = await tx
@@ -623,6 +632,7 @@ export class PayrollService {
   async post(ctx: WorkspaceContext, runId: string) {
     assertBusiness(ctx);
     await db.transaction(async (tx) => {
+      await lockRow(tx, payrollRuns, ctx.workspaceId, runId);
       const run = await this.getRun(ctx, runId, tx);
       if (run.status !== "draft") throw conflict("This run is already posted", "run_posted");
       const items = await this.items(ctx, [runId], tx);
@@ -685,6 +695,7 @@ export class PayrollService {
   async unpost(ctx: WorkspaceContext, runId: string) {
     assertBusiness(ctx);
     await db.transaction(async (tx) => {
+      await lockRow(tx, payrollRuns, ctx.workspaceId, runId);
       const run = await this.getRun(ctx, runId, tx);
       if (run.status !== "posted") throw conflict("This run is not posted", "run_not_posted");
       const items = await tx

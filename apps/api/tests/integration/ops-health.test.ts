@@ -12,7 +12,7 @@ import { configureHttpServer } from "../../src/common/http-server.js";
 import { AppLogger } from "../../src/common/logger.js";
 import { closeDb, db } from "../../src/db/index.js";
 import { migrationStatus, migrationsFolder, pendingMigrations, readJournal } from "../../src/db/migrations.js";
-import { users } from "../../src/db/schema/index.js";
+import { sessions, users } from "../../src/db/schema/index.js";
 import { env } from "../../src/env.js";
 import { readiness } from "../../src/modules/system/health.controller.js";
 import { readHeartbeat, recordHeartbeat, resetHeartbeatThrottle } from "../../src/modules/system/heartbeat.js";
@@ -198,6 +198,17 @@ describe("CSRF origin check", () => {
     expect((await call("POST", "/accounts", { cookie, body: { ...account, name: "Server Cash" } })).status).toBe(201);
     // Reads are never blocked.
     expect((await call("GET", "/accounts", { cookie, headers: { origin: "https://evil.example" } })).status).toBe(200);
+  });
+
+  it("gives Better Auth the client address TRUST_PROXY finds, not one the client wrote", async () => {
+    const body = { email: `proxy-${Date.now()}@example.test`, password: "correct horse battery staple", name: "Proxy Tester" };
+    const signedUp = await call("POST", "/auth/sign-up/email", { body, headers: { origin: appOrigin, "x-forwarded-for": "1.2.3.4, 203.0.113.9" } });
+    expect(signedUp.status).toBe(200);
+    const [session] = await db
+      .select({ ip: sessions.ipAddress })
+      .from(sessions)
+      .where(eq(sessions.userId, (signedUp.body.user as { id: string }).id));
+    expect(session?.ip).toBe("203.0.113.9");
   });
 
   it("leaves Better Auth to its own origin checks", async () => {

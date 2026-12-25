@@ -1,14 +1,17 @@
+import { createHash } from "node:crypto";
+import { LOCAL_ACCOUNT_DOMAIN } from "@financeos/core";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin, twoFactor } from "better-auth/plugins";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { authAccounts, authRateLimits, sessions, twoFactors, userSettings, users, verifications } from "../db/schema/index.js";
+import { authAccounts, authRateLimits, rateLimits, sessions, twoFactors, userSettings, users, verifications } from "../db/schema/index.js";
 import { env, requireEmailVerification } from "../env.js";
 import { type Locale, localeForUser, localeFromCookieHeader, pick } from "../i18n/locale.js";
 import { appLink, type EmailMessage, isolateIn, sendEmail } from "../modules/system/email.service.js";
 import { PlatformAuditService } from "../modules/system/platform-audit.service.js";
+import { hit } from "../modules/system/rate-limit.js";
 import { provisionUser } from "../modules/workspaces/provisioning.js";
 
 /** What the sign-in and sign-up pages should offer; served by GET /api/auth-options. */
@@ -94,6 +97,19 @@ const ADMIN_ACTIONS: Record<string, string> = {
 };
 
 const platformAudit = new PlatformAuditService();
+
+/**
+ * Sign-in attempts per account, on top of the per-address limits below: a
+ * guesser with many addresses (or a made-up X-Forwarded-For) still gets only
+ * this many tries at one password. Counted for unknown accounts too, so the
+ * answer does not say which exist.
+ */
+const ACCOUNT_SIGN_IN = { limit: 20, windowSeconds: 15 * 60 };
+
+function signInKey(body: unknown): string | null {
+  const email = (body as { email?: unknown } | undefined)?.email;
+  return typeof email === "string" ? `sign-in:${createHash("sha256").update(email.trim().toLowerCase()).digest("hex")}` : null;
+}
 
 type SessionLike = { user: { id: string; email: string }; session: { impersonatedBy?: string | null } } | null | undefined;
 
@@ -376,8 +392,22 @@ export const auth = betterAuth({
           message: "Delete users from Admin → Users (DELETE /api/admin/users/:id), which also cleans up their workspaces and plan.",
         });
       }
+      if (ctx.path === "/sign-in/email") {
+        const key = signInKey(ctx.body);
+        if (key && !(await hit(key, ACCOUNT_SIGN_IN.limit, ACCOUNT_SIGN_IN.windowSeconds))) {
+          throw new APIError("TOO_MANY_REQUESTS", { message: "Too many attempts for this account. Try again in 15 minutes." });
+        }
+      }
+      // Username addresses belong to accounts the installation creates; nobody can prove they own one.
+      if (ctx.path === "/sign-up/email" && String(ctx.body?.email).trim().toLowerCase().endsWith(`@${LOCAL_ACCOUNT_DOMAIN}`)) {
+        throw new APIError("BAD_REQUEST", { message: "Use your own email address to sign up." });
+      }
     }),
     after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-in/email" && !(ctx.context.returned instanceof Error)) {
+        const key = signInKey(ctx.body);
+        if (key) await db.delete(rateLimits).where(eq(rateLimits.key, key));
+      }
       if (!ADMIN_ACTIONS[ctx.path]) return;
       await recordAdminAction({
         path: ctx.path,

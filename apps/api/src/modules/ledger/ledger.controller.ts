@@ -122,16 +122,20 @@ export class AccountsController {
   @HttpCode(200)
   async reconcile(@Ctx() ctx: WorkspaceContext, @Param("id", uuidParam) id: string, @Body(zod(reconcileInput)) input: z.output<typeof reconcileInput>) {
     const account = await this.service.get(ctx, id);
-    return this.service.reconcile(ctx, id, input, async (amount, direction) => {
-      const { transaction } = await this.transactions.create(ctx, {
-        type: "adjustment",
-        direction,
-        accountId: id,
-        amount,
-        currency: account.currency,
-        date: input.asOf,
-        description: "Reconciliation adjustment",
-      });
+    return this.service.reconcile(ctx, id, input, async (amount, direction, exec) => {
+      const { transaction } = await this.transactions.create(
+        ctx,
+        {
+          type: "adjustment",
+          direction,
+          accountId: id,
+          amount,
+          currency: account.currency,
+          date: input.asOf,
+          description: "Reconciliation adjustment",
+        },
+        { exec },
+      );
       return transaction.id;
     });
   }

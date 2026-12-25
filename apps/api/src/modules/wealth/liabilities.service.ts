@@ -27,7 +27,7 @@ import { db, type Executor } from "../../db/index.js";
 import { categories, commitments, counterparties, financialAccounts, liabilities, projects, transactions } from "../../db/schema/index.js";
 import { CounterpartiesService, type CounterpartyRow } from "../ledger/catalog.service.js";
 import { FxService } from "../ledger/fx.service.js";
-import { assertInWorkspace } from "../ledger/references.js";
+import { assertInWorkspace, lockRow } from "../ledger/references.js";
 import { TransactionsService } from "../ledger/transactions.service.js";
 import { CommitmentsService } from "../planning/commitments.service.js";
 import { AuditService } from "../system/audit.service.js";
@@ -512,6 +512,7 @@ export class LiabilitiesService {
   async update(ctx: WorkspaceContext, id: string, raw: z.input<typeof liabilityUpdate>) {
     const input = liabilityUpdate.parse(raw);
     await db.transaction(async (tx) => {
+      await lockRow(tx, liabilities, ctx.workspaceId, id);
       const before = await this.get(ctx, id, tx);
       await assertInWorkspace(tx, counterparties, ctx.workspaceId, [input.counterpartyId], "Counterparty");
       await assertInWorkspace(tx, projects, ctx.workspaceId, [input.projectId], "Project");
@@ -541,6 +542,7 @@ export class LiabilitiesService {
 
   async remove(ctx: WorkspaceContext, id: string, options: { voidLinked?: boolean } = {}) {
     return db.transaction(async (tx) => {
+      await lockRow(tx, liabilities, ctx.workspaceId, id);
       const before = await this.get(ctx, id, tx);
       const linked = await this.linkedTransactions(ctx, id, tx);
       if (linked.length && !options.voidLinked) {
@@ -573,6 +575,7 @@ export class LiabilitiesService {
   async pay(ctx: WorkspaceContext, id: string, raw: LiabilityPaymentRequest) {
     const input = liabilityPaymentRequest.parse(raw);
     const result = await db.transaction(async (tx) => {
+      await lockRow(tx, liabilities, ctx.workspaceId, id);
       const liability = await this.get(ctx, id, tx);
       if (liability.status === "cancelled") throw conflict(`${liability.name} is cancelled`, "liability_cancelled");
       await assertInWorkspace(tx, financialAccounts, ctx.workspaceId, [input.accountId], "Account");

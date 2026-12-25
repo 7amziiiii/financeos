@@ -671,8 +671,14 @@ export class ImportsService implements OnModuleInit {
         input.includeDuplicates.length ? or(eq(importRows.status, "valid"), inArray(importRows.id, input.includeDuplicates)) : eq(importRows.status, "valid"),
       ),
     );
+    // Claimed in one step: a second commit would mark the first one's rows as duplicates, and reverting would miss them.
+    const [claimed] = await db
+      .update(importBatches)
+      .set({ status: "importing", error: null })
+      .where(and(eq(importBatches.id, id), inArray(importBatches.status, ["previewed", "failed"])))
+      .returning({ id: importBatches.id });
+    if (!claimed) throw conflict("This import is already running", "import_not_ready");
     if (pending > INLINE_COMMIT_LIMIT) {
-      await db.update(importBatches).set({ status: "importing", error: null }).where(eq(importBatches.id, id));
       await this.jobs.enqueue(
         IMPORT_COMMIT_JOB,
         { batchId: id, userId: ctx.userId, includeDuplicates: input.includeDuplicates },

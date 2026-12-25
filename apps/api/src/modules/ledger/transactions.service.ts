@@ -46,7 +46,7 @@ import { AuditService } from "../system/audit.service.js";
 import { EventsService } from "../system/events.service.js";
 import { CategoriesService, CounterpartiesService } from "./catalog.service.js";
 import { FxService } from "./fx.service.js";
-import { assertInWorkspace } from "./references.js";
+import { assertInWorkspace, lockRow } from "./references.js";
 
 export type TransactionRow = typeof transactions.$inferSelect;
 type Parsed = z.output<typeof transactionInput>;
@@ -373,6 +373,7 @@ export class TransactionsService {
   async update(ctx: WorkspaceContext, id: string, raw: TransactionUpdate, options: { exec?: Executor } = {}): Promise<TransactionRow> {
     const changes = transactionUpdate.parse(raw);
     return this.run(options.exec, async (tx) => {
+      await lockRow(tx, transactions, ctx.workspaceId, id);
       const before = await this.get(ctx, id, tx);
       if (before.status === "void") throw conflict("A voided transaction cannot be edited", "voided");
 
@@ -460,6 +461,8 @@ export class TransactionsService {
    */
   async void(ctx: WorkspaceContext, id: string, reason?: string, options: { exec?: Executor } = {}) {
     return this.run(options.exec, async (tx) => {
+      // An edit in progress finishes first; otherwise the entries it writes would outlive the void.
+      await lockRow(tx, transactions, ctx.workspaceId, id);
       const before = await this.get(ctx, id, tx);
       if (before.status === "void") return before;
       if (before.status === "draft" && !before.externalKey) {

@@ -75,6 +75,8 @@ describe("Arabic copilot replies", () => {
     expect(["لا، شكرًا", "تجاهل", "إلغاء"].map(replyTo)).toEqual(["no", "no", "no"]);
     expect(replyTo("لا أعرف كم دفعت")).toBeNull();
     expect(["yes please", "না"].map(replyTo)).toEqual(["yes", "no"]);
+    // A question back ("pardon?", "save?") is not a confirmation.
+    expect(["نعم؟", "أحفظها؟", "ok?"].map(replyTo)).toEqual([null, null, null]);
   });
 
   it("keeps a note when asked in Arabic", () => {

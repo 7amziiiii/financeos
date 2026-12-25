@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { importMappingRequest } from "@financeos/core/contracts/integrations-extra";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Uploaded statements go to a throwaway directory, not the dev storage folder.
@@ -72,6 +72,18 @@ async function preview(batchId: string, mapping: Record<string, string | undefin
 }
 
 describe("CSV statements", () => {
+  it("runs an import once when committed twice at once, so it can still be reverted", async () => {
+    const uploaded = await upload("september.csv", STATEMENT);
+    await preview(uploaded.batch.id, uploaded.suggestedMapping, uploaded.suggestedOptions);
+    // Open the connections first, so the commits really overlap.
+    await Promise.all([1, 2, 3].map(() => db.execute(sql`select pg_sleep(0.1)`)));
+    const commit = () => imports.commit(user.personal, uploaded.batch.id, { includeDuplicates: [] });
+    const results = await Promise.allSettled([commit(), commit(), commit()]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    await imports.cancel(user.personal, uploaded.batch.id, { revert: true });
+    expect((await accounts.list(user.personal)).find((a) => a.id === bank)?.balance).toBe(5_000_000);
+  });
+
   it("detects the columns, previews with duplicates flagged, imports, and re-imports idempotently", async () => {
     const [transport] = await db
       .select()
