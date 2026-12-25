@@ -12,8 +12,8 @@ import { Button } from "@/components/ui/button";
 import type { BudgetList, BudgetMetrics, BudgetView } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
 import { formatMonth } from "@/lib/format-client";
-import { useLocale } from "@/lib/locale-context";
 import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { BudgetFormDialog } from "./budget-form";
 import { toneForBudget, useQueryNav } from "./shared";
 
@@ -56,7 +56,8 @@ export function BudgetFigures({ metrics, range, compact }: { metrics: BudgetMetr
           <span className="text-muted-foreground"> {t("planning.budget.spentOf", { amount: money(metrics.budget) })}</span>
         </span>
         <span className={cn("shrink-0 text-xs tabular-nums", over ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>
-          {over ? `${money(-metrics.remaining)} ${t("planning.budget.overBy")}` : t("planning.budget.remaining", { amount: money(metrics.remaining) })} · {metrics.utilization}%
+          {over ? `${money(-metrics.remaining)} ${t("planning.budget.overBy")}` : t("planning.budget.remaining", { amount: money(metrics.remaining) })} ·{" "}
+          {metrics.utilization}%
         </span>
       </div>
       {!compact && (
@@ -75,7 +76,8 @@ export function BudgetFigures({ metrics, range, compact }: { metrics: BudgetMetr
 export function scopeLabel(budget: BudgetView, t: (key: MessageKey) => string) {
   if (budget.scope === "workspace") return t("planning.budget.allSpending");
   if (budget.scope === "project") return budget.projectName ?? t("planning.budget.project");
-  if (budget.scope === "category_project") return `${budget.categoryName ?? t("planning.budget.category")} · ${budget.projectName ?? t("planning.budget.project")}`;
+  if (budget.scope === "category_project")
+    return `${budget.categoryName ?? t("planning.budget.category")} · ${budget.projectName ?? t("planning.budget.project")}`;
   return budget.categoryName ?? t("planning.budget.category");
 }
 
@@ -156,7 +158,11 @@ export function BudgetsView({ list, today }: { list: BudgetList; today: string }
           icon={PiggyBank}
           label={t("planning.budget.spent")}
           value={money(spent)}
-          hint={budgeted ? `${Math.round((spent / budgeted) * 100)}% ${t("planning.budget.spentOf", { amount: overall ? t("planning.budget.overallBudgetOf") : t("planning.budget.thoseBudgets") })}` : "—"}
+          hint={
+            budgeted
+              ? `${Math.round((spent / budgeted) * 100)}% ${t("planning.budget.spentOf", { amount: overall ? t("planning.budget.overallBudgetOf") : t("planning.budget.thoseBudgets") })}`
+              : "—"
+          }
         />
         <StatCard
           icon={AlertTriangle}
@@ -205,7 +211,9 @@ export function BudgetsView({ list, today }: { list: BudgetList; today: string }
               {budget.inEffect ? (
                 <StatusBadge
                   status={budget.metrics.status === "on_track" ? "active" : budget.metrics.status === "over" ? "overdue" : "renewal_due"}
-                  label={t(`planning.budget.${budget.metrics.status === "on_track" ? "onTrack" : budget.metrics.status === "over" ? "overBudget" : budget.metrics.status}` as const)}
+                  label={t(
+                    `planning.budget.${budget.metrics.status === "on_track" ? "onTrack" : budget.metrics.status === "over" ? "overBudget" : budget.metrics.status}` as const,
+                  )}
                 />
               ) : (
                 <StatusBadge status="paused" label={budget.active ? t("planning.budget.notInEffect") : t("planning.budget.inactive")} />
@@ -213,7 +221,9 @@ export function BudgetsView({ list, today }: { list: BudgetList; today: string }
             </Link>
             <BudgetFigures metrics={budget.metrics} range={budget.range} />
             <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs">
-              <span className="text-muted-foreground tabular-nums">{t("planning.budget.variance", { amount: money(budget.metrics.variance, undefined, { signed: true }) })}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {t("planning.budget.variance", { amount: money(budget.metrics.variance, undefined, { signed: true }) })}
+              </span>
               <Link href={budget.drilldown.href} className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
                 {t("planning.budget.transactionsAction")} <ExternalLink className="size-3" />
               </Link>

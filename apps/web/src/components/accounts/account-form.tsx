@@ -13,9 +13,9 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Account } from "@/lib/api/types";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
-import { useLocale } from "@/lib/locale-context";
 
 /** Presets for the providers people in Bangladesh actually use. */
 export const PROVIDERS: Array<{ value: string; label: string; kind: AccountKind; currency?: string }> = [
@@ -184,7 +184,13 @@ export function AccountFormDialog({ open, onOpenChange, account }: { open: boole
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor={`${id}-institution`}>{t("money.accounts.form.institution")}</Label>
-                <Input id={`${id}-institution`} value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder={t("appUi.accountForm.institutionPlaceholder")} dir="auto" />
+                <Input
+                  id={`${id}-institution`}
+                  value={institution}
+                  onChange={(e) => setInstitution(e.target.value)}
+                  placeholder={t("appUi.accountForm.institutionPlaceholder")}
+                  dir="auto"
+                />
               </div>
               <div className="space-y-1">
                 <Label htmlFor={`${id}-mask`}>{t("money.accounts.form.lastDigits")}</Label>

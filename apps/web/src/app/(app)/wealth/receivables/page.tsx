@@ -1,10 +1,10 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { PageShell } from "@/components/app/page-shell";
 import { AddReceivableButton, ReceivablesView } from "@/components/wealth/receivables";
 import { api } from "@/lib/api/server";
 import type { ReceivableList } from "@/lib/api/types/wealth";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.receivables") };
@@ -29,7 +29,12 @@ export default async function ReceivablesPage({
     query: { projectId },
   });
   return (
-    <PageShell title={translate(locale, "routes.receivables")} crumbs={[{ label: translate(locale, "routes.wealth"), href: "/wealth/net-worth" }]} actions={<AddReceivableButton />} width="wide">
+    <PageShell
+      title={translate(locale, "routes.receivables")}
+      crumbs={[{ label: translate(locale, "routes.wealth"), href: "/wealth/net-worth" }]}
+      actions={<AddReceivableButton />}
+      width="wide"
+    >
       <ReceivablesView list={list} status={status} focus={focus} projectFilter={Boolean(projectId)} />
     </PageShell>
   );

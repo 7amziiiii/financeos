@@ -8,6 +8,7 @@ import { db } from "../../db/index.js";
 import { financialAccounts, sessions, transactions, userSettings, users, workspaceMembers, workspaces } from "../../db/schema/index.js";
 import type { UserPreferences } from "../../db/schema/types.js";
 import { env } from "../../env.js";
+import { localeForUser, pick } from "../../i18n/locale.js";
 import { BillingService } from "../billing/billing.service.js";
 import { AuditService } from "../system/audit.service.js";
 import { appLink, EmailService } from "../system/email.service.js";
@@ -120,6 +121,8 @@ export class AccountService {
   private async removeUser(userId: string, check: DeletionCheck, actor: { actorId: string; actorEmail: string; action: string }, ip?: string | null) {
     // A card subscription is stopped first; if Stripe can't be reached nothing is deleted yet.
     await this.billing.closeForDeletion(userId);
+    // Read before the account (and its settings) is deleted below.
+    const locale = await localeForUser(userId);
     for (const workspace of check.deletes) {
       await this.deletion.delete(workspace.id, {
         userId: actor.actorId,
@@ -149,28 +152,46 @@ export class AccountService {
         tx,
       );
     });
+    const deletedByOther = actor.action !== "account.deleted";
+    const workspacesOwned = check.deletes.length;
+    const workspacesLeft = check.leaves.length;
     await this.email.send({
       to: check.email,
-      subject: "Your FinanceOS account was deleted",
-      heading: "Your account was deleted",
+      locale,
+      subject: pick(locale, { en: "Your FinanceOS account was deleted", ar: "تم حذف حساب FinanceOS الخاص بك" }),
+      heading: pick(locale, { en: "Your account was deleted", ar: "تم حذف حسابك" }),
       paragraphs: [
-        `Your FinanceOS account (${check.email}) has been deleted${actor.action === "account.deleted" ? "" : " by the people who run this service"}${check.deletes.length ? `, together with ${check.deletes.length === 1 ? "the workspace" : `the ${check.deletes.length} workspaces`} you owned and every record and file in ${check.deletes.length === 1 ? "it" : "them"}` : ""}. This cannot be undone.`,
-        ...(check.leaves.length
+        pick(locale, {
+          en: `Your FinanceOS account (${check.email}) has been deleted${deletedByOther ? " by the people who run this service" : ""}${workspacesOwned ? `, together with ${workspacesOwned === 1 ? "the workspace" : `the ${workspacesOwned} workspaces`} you owned and every record and file in ${workspacesOwned === 1 ? "it" : "them"}` : ""}. This cannot be undone.`,
+          ar: `تم حذف حسابك في FinanceOS (${check.email})${deletedByOther ? " من قِبل القائمين على هذه الخدمة" : ""}${workspacesOwned ? `، مع ${workspacesOwned === 1 ? "مساحة العمل" : `${workspacesOwned} مساحات عمل`} كنت تملكها وكل ما فيها من سجلات وملفات` : ""}. لا يمكن التراجع عن هذا.`,
+        }),
+        ...(workspacesLeft
           ? [
-              `You were also removed from ${check.leaves.length === 1 ? "1 workspace" : `${check.leaves.length} workspaces`} that other people own; their books are unchanged.`,
+              pick(locale, {
+                en: `You were also removed from ${workspacesLeft === 1 ? "1 workspace" : `${workspacesLeft} workspaces`} that other people own; their books are unchanged.`,
+                ar: `أُزلت أيضاً من ${workspacesLeft === 1 ? "مساحة عمل" : `${workspacesLeft} مساحات عمل`} يملكها آخرون؛ دفاترها لم تتغيّر.`,
+              }),
             ]
           : []),
-        "Thank you for using FinanceOS. You are welcome back any time.",
+        pick(locale, {
+          en: "Thank you for using FinanceOS. You are welcome back any time.",
+          ar: "شكراً لاستخدامك FinanceOS. أنت مرحّب بعودتك في أي وقت.",
+        }),
       ],
-      action: { label: "Visit FinanceOS", url: appLink("/") },
-      footnote:
-        actor.action === "account.deleted"
-          ? env.SUPPORT_EMAIL
-            ? `If you did not delete your account, write to ${env.SUPPORT_EMAIL} straight away.`
-            : "If you did not delete your account, contact the people who run this service straight away."
-          : env.SUPPORT_EMAIL
-            ? `Questions? Write to ${env.SUPPORT_EMAIL}.`
-            : "Questions? Reply to this email.",
+      action: { label: pick(locale, { en: "Visit FinanceOS", ar: "زيارة FinanceOS" }), url: appLink("/") },
+      footnote: !deletedByOther
+        ? env.SUPPORT_EMAIL
+          ? pick(locale, {
+              en: `If you did not delete your account, write to ${env.SUPPORT_EMAIL} straight away.`,
+              ar: `إن لم تحذف حسابك، فراسل ${env.SUPPORT_EMAIL} فوراً.`,
+            })
+          : pick(locale, {
+              en: "If you did not delete your account, contact the people who run this service straight away.",
+              ar: "إن لم تحذف حسابك، فتواصل فوراً مع القائمين على هذه الخدمة.",
+            })
+        : env.SUPPORT_EMAIL
+          ? pick(locale, { en: `Questions? Write to ${env.SUPPORT_EMAIL}.`, ar: `لديك سؤال؟ راسلنا على ${env.SUPPORT_EMAIL}.` })
+          : pick(locale, { en: "Questions? Reply to this email.", ar: "لديك سؤال؟ ردّ على هذه الرسالة." }),
     });
     return { deleted: true, workspacesDeleted: check.deletes.length, workspacesLeft: check.leaves.length };
   }

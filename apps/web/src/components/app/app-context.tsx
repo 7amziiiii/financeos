@@ -22,6 +22,8 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ me, workspace, children }: { me: Me; workspace: CurrentWorkspace; children: ReactNode }) {
   const { locale: activeLocale, setLocale } = useLocale();
   const router = useRouter();
+  // Only a change of the saved preference re-applies it: depending on the active language would undo an unsaved choice.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     const preferredLocale = me.preferences.locale;
     if (preferredLocale && preferredLocale !== activeLocale) {

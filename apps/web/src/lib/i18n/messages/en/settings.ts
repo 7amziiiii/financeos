@@ -11,7 +11,10 @@ export const settingsMessages = {
       profile: { title: "Profile", description: "How you sign in and appear to others." },
       rules: { title: "Rules", description: "Categorise, route and flag transactions automatically — before any AI is involved." },
       security: { title: "Security", description: "Devices and sessions." },
-      workspace: { title: "Workspace & members", description: "Personal and business books stay separate: each workspace has its own accounts, categories, reports and people." },
+      workspace: {
+        title: "Workspace & members",
+        description: "Personal and business books stay separate: each workspace has its own accounts, categories, reports and people.",
+      },
     },
   },
 } as const;

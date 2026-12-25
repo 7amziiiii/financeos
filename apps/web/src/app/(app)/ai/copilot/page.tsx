@@ -1,9 +1,9 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import { PageShell } from "@/components/app/page-shell";
 import { CopilotView } from "@/components/copilot/copilot-view";
 import type { CopilotThreadDetail, CopilotThreadList } from "@/components/copilot/types";
 import { api, apiOrNull } from "@/lib/api/server";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata() {
   return { title: translate(await getRequestLocale(), "routes.copilot") };

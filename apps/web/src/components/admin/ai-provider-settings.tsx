@@ -282,7 +282,10 @@ function ActiveStatus({ view }: { view: AiConfigView }) {
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">{t("adminUi.aiProvider.activeNow", { source })}</p>
             <p className="font-semibold">
-              {primary.providerName} · <span dir="ltr" className="font-mono text-sm">{primary.model}</span>
+              {primary.providerName} ·{" "}
+              <span dir="ltr" className="font-mono text-sm">
+                {primary.model}
+              </span>
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">

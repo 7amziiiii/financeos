@@ -6,7 +6,7 @@ const base = {
     language: { label: "اللغة", english: "English", arabic: "العربية", current: "العربية" },
     greeting: "مرحبًا، {name}",
     siteDescription: "أموالك الشخصية والتجارية في مكان واحد: سجّل، واربط، وافهم، وتصرّف.",
-    actions: { save: "حفظ", cancel: "إلغاء" , close: "إغلاق", remove: "إزالة"},
+    actions: { save: "حفظ", cancel: "إلغاء", close: "إغلاق", remove: "إزالة" },
   },
   preferences: {
     language: {

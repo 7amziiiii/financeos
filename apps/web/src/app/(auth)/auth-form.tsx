@@ -44,7 +44,11 @@ export function AuthNotice({ tone = "info", children, className }: { tone?: "inf
 }
 
 /** The user-facing version of a Better Auth error. */
-export function authErrorMessage(error: { code?: string; message?: string; status?: number } | null | undefined, fallback: string, t: (key: import("@/lib/i18n").MessageKey) => string): string {
+export function authErrorMessage(
+  error: { code?: string; message?: string; status?: number } | null | undefined,
+  fallback: string,
+  t: (key: import("@/lib/i18n").MessageKey) => string,
+): string {
   if (!error) return fallback;
   if (error.status === 429) return t("public.auth.errorTooMany");
   switch (error.code) {
@@ -218,9 +222,7 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
           }
         />
         <ResendVerification email={pendingEmail} next={destination} label={mode === "sign-up" ? t("public.auth.resend") : t("public.auth.sendLink")} />
-        <p className="text-xs text-muted-foreground">
-          {t("public.auth.inboxHint")}
-        </p>
+        <p className="text-xs text-muted-foreground">{t("public.auth.inboxHint")}</p>
         <button
           type="button"
           className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
@@ -256,9 +258,7 @@ export function AuthForm({ mode, options = DEFAULT_OPTIONS }: { mode: "sign-in" 
         description={mode === "sign-in" ? t("public.auth.books") : t("public.auth.workspaceIntro")}
       />
       {notice && <AuthNotice tone={notice.tone}>{t(notice.textKey)}</AuthNotice>}
-      {oauthError && (
-        <AuthNotice tone="error">{t("public.auth.googleError", { error: oauthError.replace(/_/g, " ").toLowerCase() })}</AuthNotice>
-      )}
+      {oauthError && <AuthNotice tone="error">{t("public.auth.googleError", { error: oauthError.replace(/_/g, " ").toLowerCase() })}</AuthNotice>}
       {options.googleEnabled && (
         <>
           <GoogleButton next={destination} label={mode === "sign-up" ? t("public.auth.googleSignUp") : t("public.auth.googleContinue")} />

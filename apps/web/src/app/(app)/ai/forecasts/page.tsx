@@ -1,9 +1,9 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import { PageShell } from "@/components/app/page-shell";
 import { ForecastView } from "@/components/reports/forecast-view";
 import type { Forecast } from "@/components/reports/types";
 import { api } from "@/lib/api/server";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata() {
   return { title: translate(await getRequestLocale(), "routes.forecasts") };

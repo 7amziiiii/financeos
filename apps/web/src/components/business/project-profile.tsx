@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDay, formatMoney, FREQUENCIES } from "@financeos/core";
+import { FREQUENCIES, formatDay, formatMoney } from "@financeos/core";
 import { ArrowDownLeft, ArrowUpRight, CircleAlert, Flame, HandCoins, Hourglass, Landmark, Pencil, PiggyBank, Receipt, Repeat, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
@@ -164,10 +164,7 @@ export function ProjectProfileView({
         <div className="flex flex-wrap items-center gap-2">
           <RangeSelect preset={preset} fallback="all_time" range={profile.range} />
           {profile.project.status !== "active" && (
-            <StatusBadge
-              status={profile.project.status === "completed" ? "paid" : "paused"}
-              label={t(`business.projects.${profile.project.status}`)}
-            />
+            <StatusBadge status={profile.project.status === "completed" ? "paid" : "paused"} label={t(`business.projects.${profile.project.status}`)} />
           )}
         </div>
         {canWrite && project && (
@@ -355,14 +352,22 @@ export function ProjectProfileView({
                 href={tabHref("revenue")}
                 hint={t("businessUi.profile.byCategoryArrow")}
               />
-              <StatCard icon={ArrowUpRight} label={t("business.projects.cost")} value={money(actual.cost.amount)} href={tabHref("cost")} hint={t("businessUi.profile.byCategoryArrow")} />
+              <StatCard
+                icon={ArrowUpRight}
+                label={t("business.projects.cost")}
+                value={money(actual.cost.amount)}
+                href={tabHref("cost")}
+                hint={t("businessUi.profile.byCategoryArrow")}
+              />
               <StatCard
                 icon={TrendingUp}
                 label={t("business.projects.netContribution")}
                 value={money(net, undefined, { signed: true })}
                 tone={net < 0 ? "danger" : "good"}
                 href={drillHref(actual.netContribution.drill)}
-                hint={actual.margin === null ? t("businessUi.profile.noRevenueYet") : t("businessUi.profile.marginHint", { percent: percentText(actual.margin) })}
+                hint={
+                  actual.margin === null ? t("businessUi.profile.noRevenueYet") : t("businessUi.profile.marginHint", { percent: percentText(actual.margin) })
+                }
               />
               <StatCard
                 icon={PiggyBank}
@@ -489,7 +494,12 @@ export function ProjectProfileView({
               value={money(actual.lifetime.revenue.amount)}
               href={drillHref(actual.lifetime.revenue.drill)}
             />
-            <StatCard icon={Flame} label={t("businessUi.profile.lifetimeCost")} value={money(actual.lifetime.cost.amount)} href={drillHref(actual.lifetime.cost.drill)} />
+            <StatCard
+              icon={Flame}
+              label={t("businessUi.profile.lifetimeCost")}
+              value={money(actual.lifetime.cost.amount)}
+              href={drillHref(actual.lifetime.cost.drill)}
+            />
             <StatCard
               icon={Repeat}
               label={t("businessUi.profile.lifetimeNet")}

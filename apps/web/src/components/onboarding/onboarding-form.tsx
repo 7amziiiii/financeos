@@ -10,8 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { clientApi } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
-import { toast } from "@/lib/toast";
 import { useLocale } from "@/lib/locale-context";
+import { toast } from "@/lib/toast";
 
 type OnboardingResult = {
   onboarded: boolean;

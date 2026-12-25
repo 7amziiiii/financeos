@@ -1,7 +1,5 @@
 "use client";
 
-import { useLocale } from "@/lib/locale-context";
-
 import { ArrowRight, CircleAlert, ExternalLink, RotateCw, Scale } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,6 +13,7 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import type { RunBalance, RunDetail, RunSummary, SyncStart } from "@/lib/api/types/integrations";
 import { cn } from "@/lib/cn";
 import { formatDateTime, timeAgo } from "@/lib/format";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
 import { formatDuration, TRIGGER_LABEL, transactionsHref } from "./shared";
@@ -56,7 +55,7 @@ export function RunsTable({ runs, onOpen, showConnection = true }: { runs: RunSu
                   <StatusBadge status={run.status} label={run.status === "running" ? t("integrations.runs.running") : undefined} />
                   {run.needsReview > 0 && (
                     <span className="hidden rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] text-amber-700 sm:inline dark:text-amber-300">
-                      {run.needsReview}{" "}{t("integrations.runs.toReview")}
+                      {run.needsReview} {t("integrations.runs.toReview")}
                     </span>
                   )}
                 </div>
@@ -141,7 +140,11 @@ export function BalanceComparison({ balances, accountName }: { balances: RunBala
                     off ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400",
                   )}
                 >
-                  {balance.difference === null ? "—" : balance.difference === 0 ? t("integrations.runs.matches") : money(balance.difference, currency, { signed: true })}
+                  {balance.difference === null
+                    ? "—"
+                    : balance.difference === 0
+                      ? t("integrations.runs.matches")
+                      : money(balance.difference, currency, { signed: true })}
                 </td>
               </tr>
             );
@@ -189,7 +192,7 @@ function DetailList({
             </span>
             {item.href && (
               <Link href={item.href} className="inline-flex shrink-0 items-center gap-0.5 text-muted-foreground hover:text-foreground">
-                {t("integrations.runs.open")}{" "}<ArrowRight className="size-3" />
+                {t("integrations.runs.open")} <ArrowRight className="size-3" />
               </Link>
             )}
           </li>
@@ -283,7 +286,7 @@ export function RunDetailDialog({
           <DialogDescription>
             {run ? (
               <>
-                {run.connectionName}{" "}{t("integrations.runs.startedDetail")}{" "}{formatDateTime(run.startedAt)}
+                {run.connectionName} {t("integrations.runs.startedDetail")} {formatDateTime(run.startedAt)}
                 {run.finishedAt ? t("integrations.runs.tookDuration", { duration: formatDuration(run.durationMs) }) : ""}
               </>
             ) : (
@@ -322,16 +325,22 @@ export function RunDetailDialog({
               </div>
               {run.reviewDetails.length > 0 && (
                 <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-                  <span>{run.reviewDetails.length}{" "}{t("integrations.runs.recordsLookLikeTransactionsAlreadyIn")}</span>
+                  <span>
+                    {run.reviewDetails.length} {t("integrations.runs.recordsLookLikeTransactionsAlreadyIn")}
+                  </span>
                   <Link
                     href={transactionsHref(run.reviewDetails.map((d) => d.transactionId).filter((id): id is string => Boolean(id)))}
                     className="inline-flex shrink-0 items-center gap-0.5 font-medium underline-offset-4 hover:underline"
                   >
-                    {t("integrations.runs.review")}{" "}<ArrowRight className="size-3" />
+                    {t("integrations.runs.review")} <ArrowRight className="size-3" />
                   </Link>
                 </div>
               )}
-              <DetailList title={t("integrations.runs.errors")} tone="danger" items={run.errorDetails.map((d, i) => ({ key: `e${i}`, label: d.externalId, message: d.message }))} />
+              <DetailList
+                title={t("integrations.runs.errors")}
+                tone="danger"
+                items={run.errorDetails.map((d, i) => ({ key: `e${i}`, label: d.externalId, message: d.message }))}
+              />
               <DetailList
                 title={t("integrations.runs.possibleDuplicates")}
                 tone="warn"
@@ -342,7 +351,11 @@ export function RunDetailDialog({
                   href: d.transactionId ? transactionsHref([d.transactionId]) : null,
                 }))}
               />
-              <DetailList title={t("integrations.runs.skipped")} tone="muted" items={run.skippedDetails.map((d, i) => ({ key: `s${i}`, label: d.externalId, message: d.message }))} />
+              <DetailList
+                title={t("integrations.runs.skipped")}
+                tone="muted"
+                items={run.skippedDetails.map((d, i) => ({ key: `s${i}`, label: d.externalId, message: d.message }))}
+              />
               {run.balances.length > 0 && (
                 <div className="space-y-1.5">
                   <h3 className="text-xs font-semibold">{t("integrations.runs.balanceCheck")}</h3>
@@ -364,12 +377,12 @@ export function RunDetailDialog({
         <DialogFooter>
           {run && (
             <Button variant="ghost" size="sm" render={<Link href={`/integrations/${run.connectionId}`} />}>
-              <ExternalLink className="size-3.5" />{" "}{t("integrations.runs.connection")}
+              <ExternalLink className="size-3.5" /> {t("integrations.runs.connection")}
             </Button>
           )}
           {retryable && (
             <Button size="sm" variant="outline" loading={retrying} onClick={() => void retry()}>
-              <RotateCw className="size-3.5" />{" "}{t("integrations.runs.retry")}
+              <RotateCw className="size-3.5" /> {t("integrations.runs.retry")}
             </Button>
           )}
           <Button size="sm" onClick={onClose}>

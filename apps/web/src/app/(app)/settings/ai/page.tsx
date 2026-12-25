@@ -6,8 +6,8 @@ import { SettingsPage } from "@/components/settings/settings-page";
 import { api, apiOrNull } from "@/lib/api/server";
 import type { CurrentWorkspace } from "@/lib/api/types";
 import type { AiStatusView, AiUsageReportView } from "@/lib/api/types/ai";
+import { type MessageKey, translate } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/locale-server";
-import { translate, type MessageKey } from "@/lib/i18n";
 
 export async function generateMetadata() {
   return { title: translate(await getRequestLocale(), "settings.pages.ai.title") };

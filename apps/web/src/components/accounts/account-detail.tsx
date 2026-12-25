@@ -17,9 +17,9 @@ import type { AccountDetail } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { formatDay } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
-import { useLocale } from "@/lib/locale-context";
 import { AccountFormDialog } from "./account-form";
 import { relativeTime } from "./relative-time";
 
@@ -88,7 +88,11 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
               <p className="text-sm text-muted-foreground">≈ {money(account.baseBalance)}</p>
             )}
             <p className="mt-2 text-xs text-muted-foreground">
-              {t("money.accounts.detail.opening", { amount: formatMoney(account.openingBalance, account.currency, { locale }), date: formatDay(account.openingDate, "medium", locale), count: account.entryCount })}
+              {t("money.accounts.detail.opening", {
+                amount: formatMoney(account.openingBalance, account.currency, { locale }),
+                date: formatDay(account.openingDate, "medium", locale),
+                count: account.entryCount,
+              })}
             </p>
             <p className="text-xs text-muted-foreground">
               {account.lastReconciledAt
@@ -138,9 +142,7 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
             <DialogTitle>{t("money.accounts.detail.reconcileTitle", { name: account.name })}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              {t("money.accounts.detail.reconcileHelp")}
-            </p>
+            <p className="text-sm text-muted-foreground">{t("money.accounts.detail.reconcileHelp")}</p>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor={`${id}-statement`}>{t("money.accounts.detail.statementBalance", { currency: account.currency })}</Label>
@@ -165,7 +167,8 @@ export function AccountHeader({ account }: { account: AccountDetail }) {
                   result.difference === 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
                 )}
               >
-                {t("money.accounts.detail.books")} {money(result.bookBalance, account.currency)} · {t("money.accounts.detail.statement")} {money(result.statementBalance, account.currency)} ·{" "}
+                {t("money.accounts.detail.books")} {money(result.bookBalance, account.currency)} · {t("money.accounts.detail.statement")}{" "}
+                {money(result.statementBalance, account.currency)} ·{" "}
                 {result.difference === 0
                   ? t("money.accounts.detail.match")
                   : `${t("money.accounts.detail.difference", { amount: money(result.difference, account.currency, { signed: true }) })}${result.adjustmentId ? t("money.accounts.detail.adjusted") : "."}`}

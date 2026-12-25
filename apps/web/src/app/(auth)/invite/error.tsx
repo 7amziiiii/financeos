@@ -18,7 +18,11 @@ export default function InviteError({ error, reset }: { error: Error & { digest?
       <Button className="w-full" onClick={reset}>
         <RotateCcw className="size-3.5" /> {t("public.auth.tryAgain")}
       </Button>
-      {error.digest && <p dir="auto" className="text-center text-[11px] text-muted-foreground">{t("public.auth.reference", { reference: error.digest })}</p>}
+      {error.digest && (
+        <p dir="auto" className="text-center text-[11px] text-muted-foreground">
+          {t("public.auth.reference", { reference: error.digest })}
+        </p>
+      )}
     </div>
   );
 }

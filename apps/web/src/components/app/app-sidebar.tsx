@@ -34,7 +34,20 @@ export function AppSidebar({ inboxCount }: { inboxCount: number }) {
   const groups = navFor(workspace.kind);
   const { t } = useLocale();
   const navLabel = (value: string) => {
-    const key: Record<string, string> = { Home: "home", Overview: "overview", "AI Inbox": "aiInbox", Insights: "insights", Money: "money", Transactions: "transactions", Accounts: "accounts", Planning: "planning", Business: "business", Grow: "grow", Wealth: "wealth", Goals: "goals" };
+    const key: Record<string, string> = {
+      Home: "home",
+      Overview: "overview",
+      "AI Inbox": "aiInbox",
+      Insights: "insights",
+      Money: "money",
+      Transactions: "transactions",
+      Accounts: "accounts",
+      Planning: "planning",
+      Business: "business",
+      Grow: "grow",
+      Wealth: "wealth",
+      Goals: "goals",
+    };
     return key[value] ? t(`shell.nav.${key[value]}` as never) : value;
   };
   const active = activeHref(pathname, groups);

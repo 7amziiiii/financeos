@@ -353,6 +353,16 @@ export class OccurrencesService implements OnModuleInit {
               (amountUpdated
                 ? "Future payments now use the new amount."
                 : `Future payments still expect ${label(commitment.amount)} until you update the amount.`),
+            i18n: {
+              "ar-PS": {
+                title: `${priceChange.direction === "increase" ? "ارتفع" : "انخفض"} ${commitment.name}${priceChange.percent === null ? "" : ` بنسبة ${Math.abs(priceChange.percent)}%`}`,
+                body:
+                  `دُفع ${label(priceChange.current)} في ${paidOn}؛ وكانت الدفعة السابقة ${label(priceChange.previous)}. ` +
+                  (amountUpdated
+                    ? "ستُستخدم المبالغ الجديدة في الدفعات القادمة."
+                    : `ما زالت الدفعات القادمة تتوقع ${label(commitment.amount)} إلى أن تحدّث المبلغ.`),
+              },
+            },
             data: {
               commitmentId: commitment.id,
               subscriptionId: subscription?.id,

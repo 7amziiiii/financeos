@@ -1,6 +1,8 @@
 import { LedgerError } from "@financeos/core";
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Logger } from "@nestjs/common";
 import type { Response } from "express";
+import { translateErrorMessage } from "../i18n/errors.ar.js";
+import { type Locale, localeFromCookieHeader } from "../i18n/locale.js";
 import type { AppRequest } from "./context.js";
 import { reportError } from "./error-reporter.js";
 import { DomainError } from "./errors.js";
@@ -34,14 +36,22 @@ export class AppExceptionFilter implements ExceptionFilter {
     const response = http.getResponse<Response>();
     const request = http.getRequest<AppRequest | undefined>();
     const requestId = requestIdOf(request);
+    // The web app's locale cookie decides the language of the message a person reads.
+    const locale: Locale = localeFromCookieHeader(request?.headers?.cookie);
     const send = (statusCode: number, error: string, message: string, extra?: Record<string, unknown>) => {
       if (statusCode >= 500) this.report(exception, request, requestId);
       if (response.headersSent) return;
-      return response.status(statusCode).json({ statusCode, error, message, ...extra, ...(requestId ? { requestId } : {}) });
+      const text = translateErrorMessage(message, locale);
+      return response.status(statusCode).json({ statusCode, error, message: text, ...extra, ...(requestId ? { requestId } : {}) });
     };
 
     if (exception instanceof DomainError) {
-      return send(exception.status, exception.code, exception.message, exception.details ? { issues: exception.details } : undefined);
+      const issues = Array.isArray(exception.details)
+        ? exception.details.map((issue: { path?: unknown; message?: unknown }) =>
+            typeof issue?.message === "string" ? { ...issue, message: translateErrorMessage(issue.message, locale) } : issue,
+          )
+        : exception.details;
+      return send(exception.status, exception.code, exception.message, exception.details ? { issues } : undefined);
     }
     if (exception instanceof LedgerError) {
       return send(422, exception.code, exception.message);

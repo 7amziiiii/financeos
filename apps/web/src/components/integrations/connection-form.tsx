@@ -1,7 +1,5 @@
 "use client";
 
-import { useLocale } from "@/lib/locale-context";
-
 import { CircleAlert, CircleCheck, ExternalLink, KeyRound, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,6 +17,7 @@ import { ApiError } from "@/lib/api/shared";
 import type { Account, Project } from "@/lib/api/types";
 import type { CatalogEntry, Connection, ConnectResult, FieldSpec, SyncFrequency, TrustLevel, UpdateResult, WebhookReveal } from "@/lib/api/types/integrations";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
 import { CopyField, FREQUENCY_LABEL, ProviderTile } from "./shared";
@@ -42,7 +41,13 @@ export function valuesFromConfig(fields: FieldSpec[], config: Record<string, unk
 }
 
 /** Turns form values into the API's shape; returns per-field errors instead of throwing. */
-function toPayload(t: ReturnType<typeof useLocale>["t"], fields: FieldSpec[], values: Values, section: "credentials" | "config", options: { keepEmpty?: boolean } = {}) {
+function toPayload(
+  t: ReturnType<typeof useLocale>["t"],
+  fields: FieldSpec[],
+  values: Values,
+  section: "credentials" | "config",
+  options: { keepEmpty?: boolean } = {},
+) {
   const out: Record<string, unknown> = {};
   const errors: FieldErrors = {};
   for (const field of fields) {
@@ -54,7 +59,8 @@ function toPayload(t: ReturnType<typeof useLocale>["t"], fields: FieldSpec[], va
     const text = typeof value === "string" ? value.trim() : "";
     if (!text) {
       if (field.required && section === "config") errors[`${section}.${field.key}`] = t("integrations.connectionForm.requiredField", { field: field.label });
-      if (field.required && section === "credentials" && !options.keepEmpty) errors[`${section}.${field.key}`] = t("integrations.connectionForm.requiredField", { field: field.label });
+      if (field.required && section === "credentials" && !options.keepEmpty)
+        errors[`${section}.${field.key}`] = t("integrations.connectionForm.requiredField", { field: field.label });
       if (section === "config" && options.keepEmpty) out[field.key] = null;
       continue;
     }
@@ -75,7 +81,8 @@ function toPayload(t: ReturnType<typeof useLocale>["t"], fields: FieldSpec[], va
 
 /** API validation issues (`credentials.secretKey`, `config.endpoints.0.path`) keyed by the field they belong to. */
 function issuesByField(t: ReturnType<typeof useLocale>["t"], error: unknown): { fields: FieldErrors; message: string } {
-  if (!(error instanceof ApiError)) return { fields: {}, message: error instanceof Error ? error.message : t("integrations.connectionForm.somethingWentWrongTryAgain") };
+  if (!(error instanceof ApiError))
+    return { fields: {}, message: error instanceof Error ? error.message : t("integrations.connectionForm.somethingWentWrongTryAgain") };
   const fields: FieldErrors = {};
   for (const issue of error.body?.issues ?? []) {
     const [section, key] = issue.path.split(".");
@@ -125,10 +132,16 @@ export function FieldInput({
     control = (
       <Select value={text || NONE} onValueChange={(v) => typeof v === "string" && onChange(v === NONE ? "" : v)}>
         <SelectTrigger id={id} aria-invalid={invalid}>
-          <SelectValue>{current?.label ?? (field.type === "account" ? t("integrations.connectionForm.noAccount") : t("integrations.connectionForm.choose"))}</SelectValue>
+          <SelectValue>
+            {current?.label ?? (field.type === "account" ? t("integrations.connectionForm.noAccount") : t("integrations.connectionForm.choose"))}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {!field.required && <SelectItem value={NONE}>{field.type === "account" ? t("integrations.connectionForm.noAccount") : t("integrations.connectionForm.notSet")}</SelectItem>}
+          {!field.required && (
+            <SelectItem value={NONE}>
+              {field.type === "account" ? t("integrations.connectionForm.noAccount") : t("integrations.connectionForm.notSet")}
+            </SelectItem>
+          )}
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}
@@ -253,10 +266,17 @@ function AccountSelect({
   const { t } = useLocale();
   const id = useId();
   const label =
-    value === AUTO ? t("integrations.connectionForm.createOneAutomatically") : value === NONE ? t("integrations.connectionForm.noDefaultAccount") : (accounts.find((a) => a.id === value)?.name ?? t("integrations.connectionForm.chooseAnAccount"));
+    value === AUTO
+      ? t("integrations.connectionForm.createOneAutomatically")
+      : value === NONE
+        ? t("integrations.connectionForm.noDefaultAccount")
+        : (accounts.find((a) => a.id === value)?.name ?? t("integrations.connectionForm.chooseAnAccount"));
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>{t("integrations.connectionForm.account")}{entry.requiresAccount && !entry.createsAccount && <span className="text-muted-foreground"> *</span>}</Label>
+      <Label htmlFor={id}>
+        {t("integrations.connectionForm.account")}
+        {entry.requiresAccount && !entry.createsAccount && <span className="text-muted-foreground"> *</span>}
+      </Label>
       <Select value={value} onValueChange={(v) => typeof v === "string" && onChange(v)}>
         <SelectTrigger id={id}>
           <SelectValue>{label}</SelectValue>
@@ -290,7 +310,11 @@ function ProjectSelect({ value, onChange, projects }: { value: string; onChange:
       <Label htmlFor={id}>{t("integrations.connectionForm.project")}</Label>
       <Select value={value} onValueChange={(v) => typeof v === "string" && onChange(v)}>
         <SelectTrigger id={id}>
-          <SelectValue>{value === NONE ? t("integrations.connectionForm.noDefaultProject") : (projects.find((p) => p.id === value)?.name ?? t("integrations.connectionForm.project"))}</SelectValue>
+          <SelectValue>
+            {value === NONE
+              ? t("integrations.connectionForm.noDefaultProject")
+              : (projects.find((p) => p.id === value)?.name ?? t("integrations.connectionForm.project"))}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={NONE}>{t("integrations.connectionForm.noDefaultProject")}</SelectItem>
@@ -324,7 +348,9 @@ export function WebhookRevealPanel({ reveal, providerName }: { reveal: WebhookRe
         <p className="text-sm font-medium">{t("integrations.connectionForm.webhookEndpoint")}</p>
         <CopyField label={t("integrations.connectionForm.endpointUrl")} value={reveal.url} />
         <p className="text-xs text-muted-foreground">
-          {t("integrations.connectionForm.addThisUrlAsAWebhook")}{" "}{providerName}{t("integrations.connectionForm.thenPasteTheSigningSecret")}{" "}{providerName}{" "}{t("integrations.connectionForm.givesYouIntoThisConnectionS")}{reveal.signatureHeader ? ` (${reveal.signatureHeader} header)` : ""}.
+          {t("integrations.connectionForm.addThisUrlAsAWebhook")} {providerName}
+          {t("integrations.connectionForm.thenPasteTheSigningSecret")} {providerName} {t("integrations.connectionForm.givesYouIntoThisConnectionS")}
+          {reveal.signatureHeader ? ` (${reveal.signatureHeader} header)` : ""}.
         </p>
       </div>
     );
@@ -336,13 +362,12 @@ export function WebhookRevealPanel({ reveal, providerName }: { reveal: WebhookRe
         {t("integrations.connectionForm.webhookEndpointAndSigningSecret")}
       </p>
       <CopyField label={t("integrations.connectionForm.endpointUrl")} value={reveal.url} />
-      <CopyField
-        label={t("integrations.connectionForm.signingSecret")}
-        value={reveal.secret}
-        secret
-        hint={t("integrations.connectionForm.copyItNowYouWonT")}
-      />
-      {reveal.signatureHeader && <p className="text-[11px] text-muted-foreground">{t("integrations.connectionForm.signaturesArriveInThe")}{" "}{reveal.signatureHeader}{" "}{t("integrations.connectionForm.header")}</p>}
+      <CopyField label={t("integrations.connectionForm.signingSecret")} value={reveal.secret} secret hint={t("integrations.connectionForm.copyItNowYouWonT")} />
+      {reveal.signatureHeader && (
+        <p className="text-[11px] text-muted-foreground">
+          {t("integrations.connectionForm.signaturesArriveInThe")} {reveal.signatureHeader} {t("integrations.connectionForm.header")}
+        </p>
+      )}
     </div>
   );
 }
@@ -445,7 +470,7 @@ export function ConnectDialog({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <CircleCheck className="size-5 text-emerald-600 dark:text-emerald-400" />
-                {result.connection.name}{" "}{t("integrations.connectionForm.isConnected")}
+                {result.connection.name} {t("integrations.connectionForm.isConnected")}
               </DialogTitle>
               <DialogDescription>{result.validation?.message ?? t("integrations.connectionForm.providerReady", { name: entry.displayName })}</DialogDescription>
             </DialogHeader>
@@ -472,9 +497,7 @@ export function ConnectDialog({
               )}
               {result.webhook && <WebhookRevealPanel reveal={result.webhook} providerName={entry.displayName} />}
               {result.connection.trustLevel === "review" && (
-                <p className="text-xs text-muted-foreground">
-                  {t("integrations.connectionForm.importedRecordsArriveAsDraftsTo")}
-                </p>
+                <p className="text-xs text-muted-foreground">{t("integrations.connectionForm.importedRecordsArriveAsDraftsTo")}</p>
               )}
             </DialogPanel>
             <DialogFooter>
@@ -492,7 +515,9 @@ export function ConnectDialog({
               <div className="flex items-center gap-3">
                 <ProviderTile icon={entry.icon} category={entry.category} size="lg" />
                 <div className="min-w-0">
-                  <DialogTitle>{t("integrations.connectionForm.connect")}{" "}{entry.displayName}</DialogTitle>
+                  <DialogTitle>
+                    {t("integrations.connectionForm.connect")} {entry.displayName}
+                  </DialogTitle>
                   <DialogDescription className="line-clamp-2">{entry.description}</DialogDescription>
                 </div>
               </div>
@@ -661,9 +686,15 @@ export function EditConnectionDialog({
       <DialogPopup className="w-full max-w-lg">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{reconnect ? t("integrations.connectionForm.reconnectName", { name: connection.name }) : t("integrations.connectionForm.editName", { name: connection.name })}</DialogTitle>
+            <DialogTitle>
+              {reconnect
+                ? t("integrations.connectionForm.reconnectName", { name: connection.name })
+                : t("integrations.connectionForm.editName", { name: connection.name })}
+            </DialogTitle>
             <DialogDescription>
-              {reconnect ? t("integrations.connectionForm.enterTheCredentialsAgainHistoryAnd") : t("integrations.connectionForm.settingsApplyNextSync", { name: connection.displayName })}
+              {reconnect
+                ? t("integrations.connectionForm.enterTheCredentialsAgainHistoryAnd")
+                : t("integrations.connectionForm.settingsApplyNextSync", { name: connection.displayName })}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel className="space-y-3">
@@ -682,10 +713,12 @@ export function EditConnectionDialog({
                       {t("integrations.connectionForm.replaceCredentials")}
                       <span className="block text-[11px] text-muted-foreground">
                         {connection.credentials.filter((c) => c.set).length
-                          ? t("integrations.connectionForm.savedCredentials", { fields: connection.credentials
-                              .filter((c) => c.set)
-                              .map((c) => `${c.label} ${c.masked ?? ""}`)
-                              .join(", ") })
+                          ? t("integrations.connectionForm.savedCredentials", {
+                              fields: connection.credentials
+                                .filter((c) => c.set)
+                                .map((c) => `${c.label} ${c.masked ?? ""}`)
+                                .join(", "),
+                            })
                           : t("integrations.connectionForm.noCredentialsSaved")}
                       </span>
                     </span>
@@ -704,7 +737,9 @@ export function EditConnectionDialog({
                     />
                   ))}
                 {replaceCredentials && credentialFields.length === 0 && (
-                  <p className="text-xs text-muted-foreground">{connection.displayName}{" "}{t("integrations.connectionForm.needsNoCredentialsSavingReconnectsIt")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {connection.displayName} {t("integrations.connectionForm.needsNoCredentialsSavingReconnectsIt")}
+                  </p>
                 )}
               </>
             )}
@@ -743,7 +778,7 @@ export function EditConnectionDialog({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
               >
-                {entry.displayName}{" "}{t("integrations.connectionForm.website")}{" "}<ExternalLink className="size-3" />
+                {entry.displayName} {t("integrations.connectionForm.website")} <ExternalLink className="size-3" />
               </a>
             )}
             {error && <ErrorNote>{error}</ErrorNote>}

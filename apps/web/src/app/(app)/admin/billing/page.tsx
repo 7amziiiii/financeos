@@ -1,10 +1,10 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminBillingPeople, AdminBillingSummaryCards } from "@/components/billing/admin-billing-people";
 import { AdminBillingSettings } from "@/components/billing/admin-billing-settings";
 import { api } from "@/lib/api/server";
 import type { AdminBillingPayment, AdminBillingSummary, AdminBillingUser, BillingConfigView } from "@/lib/api/types/billing";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata() {
   return { title: translate(await getRequestLocale(), "routes.adminBilling") };

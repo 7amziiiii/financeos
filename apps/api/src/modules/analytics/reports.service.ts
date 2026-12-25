@@ -17,6 +17,8 @@ import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { assertFound, unprocessable } from "../../common/errors.js";
 import { db } from "../../db/index.js";
 import { commitments, inboxItems, reports } from "../../db/schema/index.js";
+import { type Locale, localeForUser } from "../../i18n/locale.js";
+import { reportTemplateAr } from "../../i18n/report-copy.ar.js";
 import { AuditService } from "../system/audit.service.js";
 import { AnalyticsService } from "./analytics.service.js";
 import { OverviewService } from "./overview.service.js";
@@ -144,8 +146,9 @@ export class ReportsService {
   }
 
   /** Plain, deterministic prose from the snapshot — the fallback and the baseline. */
-  template(data: ReportData, locale = "en-IN"): string {
+  template(data: ReportData, locale = "en-IN", uiLocale: Locale = "en"): string {
     const money = (minor: number) => formatMoney(minor, data.baseCurrency, { locale });
+    if (uiLocale === "ar-PS") return reportTemplateAr(data, money);
     const pct = (current: number, previous: number) =>
       previous
         ? `${current >= previous ? "up" : "down"} ${Math.abs(Math.round(((current - previous) / previous) * 1000) / 10)}%`
@@ -181,7 +184,8 @@ export class ReportsService {
   async generate(ctx: WorkspaceContext, input: { kind: ReportKind; from?: Day; to?: Day; withNarrative: boolean }) {
     const range = this.rangeFor(ctx, input.kind, input.from, input.to);
     const data = await this.build(ctx, range);
-    let narrative = this.template(data);
+    const uiLocale = await localeForUser(ctx.userId);
+    let narrative = this.template(data, undefined, uiLocale);
     let narrativeSource: "ai" | "template" = "template";
     let provider: string | null = null;
     let model: string | null = null;

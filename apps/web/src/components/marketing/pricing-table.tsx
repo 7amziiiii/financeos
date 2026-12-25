@@ -9,7 +9,8 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/lib/locale-context";
 
 const GB = 1024 ** 3;
-const size = (bytes: number | null, unlimited: string) => (bytes === null ? unlimited : bytes >= GB ? `${Math.round(bytes / GB)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`);
+const size = (bytes: number | null, unlimited: string) =>
+  bytes === null ? unlimited : bytes >= GB ? `${Math.round(bytes / GB)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`;
 const count = (value: number | null, unlimited: string) => (value === null ? unlimited : value.toLocaleString("en-US"));
 
 /**
@@ -84,7 +85,11 @@ export function PricingTable({ plans, packs, billed }: { plans: PublicPlan[]; pa
             >
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-semibold text-lg">{plan.name}</h2>
-                {featured && <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground">{t("public.pricingTable.mostPopular")}</span>}
+                {featured && (
+                  <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground">
+                    {t("public.pricingTable.mostPopular")}
+                  </span>
+                )}
               </div>
               <p className="mt-1 text-sm text-muted-foreground">{plan.tagline}</p>
               <p className="mt-5 flex items-baseline gap-1">
@@ -95,13 +100,17 @@ export function PricingTable({ plans, packs, billed }: { plans: PublicPlan[]; pa
                     <span className="font-semibold text-3xl tracking-tight tabular-nums">
                       {formatMoney(price.amount, price.currency, { trimZeroFraction: true })}
                     </span>
-                    <span className="text-sm text-muted-foreground">/{price.interval === "year" ? t("public.pricingTable.year") : t("public.pricingTable.month")}</span>
+                    <span className="text-sm text-muted-foreground">
+                      /{price.interval === "year" ? t("public.pricingTable.year") : t("public.pricingTable.month")}
+                    </span>
                   </>
                 ) : (
                   <span className="font-semibold text-3xl tracking-tight">—</span>
                 )}
               </p>
-              <p className="mt-1 h-4 text-xs text-emerald-700 dark:text-emerald-400">{yearlySaving > 0 ? t("public.pricingTable.saveYearly", { percent: yearlySaving }) : ""}</p>
+              <p className="mt-1 h-4 text-xs text-emerald-700 dark:text-emerald-400">
+                {yearlySaving > 0 ? t("public.pricingTable.saveYearly", { percent: yearlySaving }) : ""}
+              </p>
               <Button
                 className="mt-5"
                 variant={featured ? "default" : "outline"}
@@ -144,7 +153,9 @@ export function PricingTable({ plans, packs, billed }: { plans: PublicPlan[]; pa
               const price = pack.prices.find((p) => p.currency === currency) ?? pack.prices[0];
               return (
                 <div key={pack.id} className="rounded-xl border border-border p-3">
-                  <p className="font-semibold tabular-nums">{pack.credits.toLocaleString("en-US")} {t("public.pricingTable.credits")}</p>
+                  <p className="font-semibold tabular-nums">
+                    {pack.credits.toLocaleString("en-US")} {t("public.pricingTable.credits")}
+                  </p>
                   <p className="text-sm text-muted-foreground tabular-nums">
                     {price ? formatMoney(price.amount, price.currency, { trimZeroFraction: true }) : "—"}
                   </p>

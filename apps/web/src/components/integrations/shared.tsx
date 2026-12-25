@@ -1,8 +1,5 @@
 "use client";
 
-import { useLocale } from "@/lib/locale-context";
-import type { MessageKey } from "@/lib/i18n";
-
 import {
   Banknote,
   BookOpen,
@@ -38,6 +35,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ConnectionHealth, ConnectorCategory, SyncTrigger } from "@/lib/api/types/integrations";
 import { cn } from "@/lib/cn";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 
 /** Catalog `icon` names (lucide) to components. Unknown names fall back to a plug. */
@@ -135,7 +134,11 @@ export const TRIGGER_LABEL: Record<SyncTrigger, MessageKey> = {
   retry: "integrations.shared.retry",
 };
 
-export const FREQUENCY_LABEL: Record<string, MessageKey | undefined> = { manual: "integrations.shared.onlyWhenISync", hourly: "integrations.shared.everyHour", daily: "integrations.shared.onceADay" };
+export const FREQUENCY_LABEL: Record<string, MessageKey | undefined> = {
+  manual: "integrations.shared.onlyWhenISync",
+  hourly: "integrations.shared.everyHour",
+  daily: "integrations.shared.onceADay",
+};
 
 export function formatDuration(ms: number | null | undefined): string {
   if (ms === null || ms === undefined) return "—";
@@ -253,7 +256,11 @@ export function ConfirmDialog({
 /** Small capability chips on catalog cards. */
 export function CapabilityChips({ capabilities }: { capabilities: { sync: boolean; webhook: boolean; import: boolean } }) {
   const { t } = useLocale();
-  const chips = [capabilities.sync && t("integrations.shared.sync"), capabilities.webhook && t("integrations.shared.webhooks"), capabilities.import && t("integrations.shared.fileImport")].filter(Boolean) as string[];
+  const chips = [
+    capabilities.sync && t("integrations.shared.sync"),
+    capabilities.webhook && t("integrations.shared.webhooks"),
+    capabilities.import && t("integrations.shared.fileImport"),
+  ].filter(Boolean) as string[];
   return (
     <span className="flex flex-wrap gap-1">
       {chips.map((chip) => (

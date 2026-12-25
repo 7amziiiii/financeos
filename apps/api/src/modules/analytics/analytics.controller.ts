@@ -4,6 +4,7 @@ import { z } from "zod";
 import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { Ctx, WorkspaceScoped } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
+import { localeForUser } from "../../i18n/locale.js";
 import { RateLimit } from "../system/rate-limit.js";
 import { AnalyticsService } from "./analytics.service.js";
 import { OverviewService } from "./overview.service.js";
@@ -104,7 +105,10 @@ export class ReportsController {
     query: { kind: "weekly" | "monthly" | "quarterly" | "custom"; from?: string; to?: string },
   ) {
     const range = this.reports.rangeFor(ctx, query.kind, query.from, query.to);
-    return this.reports.build(ctx, range).then((data) => ({ data, narrative: this.reports.template(data) }));
+    return Promise.all([this.reports.build(ctx, range), localeForUser(ctx.userId)]).then(([data, uiLocale]) => ({
+      data,
+      narrative: this.reports.template(data, undefined, uiLocale),
+    }));
   }
 
   @Post()

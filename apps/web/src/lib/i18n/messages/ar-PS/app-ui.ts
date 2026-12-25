@@ -1,7 +1,7 @@
 // Application UI copy (teams, settings, auth, integrations, capture, and shared components).
 export const appUi = {
   accountForm: {
-    institutionPlaceholder: "بنك المدينة"
+    institutionPlaceholder: "بنك المدينة",
   },
   blocks: {
     confidence: "نسبة الثقة {percent}٪",
@@ -28,8 +28,8 @@ export const appUi = {
       renewalDue: "موعد التجديد",
       expired: "منتهي",
       paused: "متوقف مؤقتاً",
-      scheduled: "مجدول"
-    }
+      scheduled: "مجدول",
+    },
   },
   errors: {
     page: {
@@ -37,56 +37,56 @@ export const appUi = {
       body: "حدث خطأ أثناء قراءة بياناتك.",
       recordsSafe: "سجلاتك في أمان.",
       retry: "حاول مرة أخرى",
-      reference: "المرجع {reference}"
+      reference: "المرجع {reference}",
     },
     notFound: {
       title: "لا يوجد شيء هنا",
       body: "هذه الصفحة غير موجودة، أو أن السجل يتبع مساحة عمل أخرى.",
-      back: "العودة إلى النظرة العامة"
+      back: "العودة إلى النظرة العامة",
     },
     global: {
       title: "حدث خطأ ما · FinanceOS",
       heading: "تعذّر تحميل FinanceOS",
       body: "حدث خطأ من جهتنا. سجلاتك في أمان، وقد تم الإبلاغ عن الخطأ.",
-      retry: "حاول مرة أخرى"
-    }
+      retry: "حاول مرة أخرى",
+    },
   },
   settingsNav: {
     label: "الإعدادات",
     groups: {
       account: "الحساب",
       workspace: "مساحة العمل",
-      aiIntegrations: "الذكاء الاصطناعي والتكاملات"
-    }
+      aiIntegrations: "الذكاء الاصطناعي والتكاملات",
+    },
   },
   teams: {
     roles: {
       owner: "المالك",
       admin: "مدير",
       member: "عضو",
-      viewer: "مشاهد"
+      viewer: "مشاهد",
     },
     roleDescriptions: {
       owner: "يملك مساحة العمل: الفوترة وحذفها ونقل ملكيتها.",
       admin: "يدير الإعدادات والأشخاص وجميع السجلات.",
       member: "يضيف السجلات ويعدّلها.",
-      viewer: "يرى كل شيء دون أن يغيّر شيئاً."
+      viewer: "يرى كل شيء دون أن يغيّر شيئاً.",
     },
     expires: {
       today: "اليوم",
       tomorrow: "غداً",
-      inDays: "خلال {count} يوم"
+      inDays: "خلال {count} يوم",
     },
     toast: {
       upgradeDescription: "قم بترقية خطتك لإضافة المزيد.",
       seePlans: "عرض الخطط",
       generic: "حدث خطأ ما. حاول مرة أخرى.",
       copyFailed: "تعذّر النسخ: حدّد الرابط وانسخه يدوياً",
-      linkCopied: "تم نسخ الرابط"
+      linkCopied: "تم نسخ الرابط",
     },
     planLimit: {
       title: "خطتك ممتلئة",
-      seePlans: "عرض الخطط والترقية"
+      seePlans: "عرض الخطط والترقية",
     },
     members: {
       title: "الأعضاء",
@@ -130,7 +130,7 @@ export const appUi = {
       withdrawnToast: "تم سحب الدعوة لـ {email}",
       resentToast: "تم إرسال دعوة جديدة إلى {email}",
       newLinkManual: "الرابط الجديد جاهز: البريد الإلكتروني غير مُعدّ، فانسخه من الأسفل",
-      newLinkCopied: "تم نسخ الرابط الجديد. لم يعد الرابط السابق يعمل."
+      newLinkCopied: "تم نسخ الرابط الجديد. لم يعد الرابط السابق يعمل.",
     },
     danger: {
       title: "منطقة الخطر",
@@ -163,11 +163,12 @@ export const appUi = {
       transferConfirm: "نقل الملكية",
       cancel: "إلغاء",
       deleteDialogTitle: "حذف {workspace}؟",
-      deleteDialogBody: "تُحذف كل الحسابات والمعاملات والمرفقات والميزانيات والتقارير في مساحة العمل هذه لجميع أعضائها. لا يمكن التراجع عن ذلك. صدّر أي شيء تريد الاحتفاظ به أولاً.",
+      deleteDialogBody:
+        "تُحذف كل الحسابات والمعاملات والمرفقات والميزانيات والتقارير في مساحة العمل هذه لجميع أعضائها. لا يمكن التراجع عن ذلك. صدّر أي شيء تريد الاحتفاظ به أولاً.",
       typePrefix: "اكتب",
       typeSuffix: "للتأكيد",
       deletedToast: "تم حذف {workspace}",
-      deleteConfirm: "حذف مساحة العمل"
+      deleteConfirm: "حذف مساحة العمل",
     },
     invite: {
       withdrawnTitle: "تم سحب هذه الدعوة",
@@ -206,13 +207,13 @@ export const appUi = {
       invalidBody: "قد يكون غير مكتمل، أو ربما استبدلته دعوة أحدث. افتح آخر بريد دعوة، أو اطلب من الشخص الذي دعاك إرسالها من جديد.",
       goToApp: "الانتقال إلى FinanceOS",
       signIn: "تسجيل الدخول",
-      genericError: "حدث خطأ ما. حاول مرة أخرى."
-    }
+      genericError: "حدث خطأ ما. حاول مرة أخرى.",
+    },
   },
   welcome: {
-    previewLine: "৳15,000.00 · إيجار المكتب · من bKash · اليوم"
+    previewLine: "৳15,000.00 · إيجار المكتب · من bKash · اليوم",
   },
   workspaceSettings: {
-    namePlaceholder: "شركة الأفق"
-  }
+    namePlaceholder: "شركة الأفق",
+  },
 } as const;

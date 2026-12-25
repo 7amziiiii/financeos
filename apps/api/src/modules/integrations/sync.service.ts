@@ -8,6 +8,7 @@ import { assertFound, badRequest, conflict } from "../../common/errors.js";
 import { db } from "../../db/index.js";
 import { integrationConnections, syncRuns } from "../../db/schema/index.js";
 import { env } from "../../env.js";
+import { pick } from "../../i18n/locale.js";
 import { SchedulerService } from "../jobs/scheduler.service.js";
 import { EventsService } from "../system/events.service.js";
 import { JobsService } from "../system/jobs.service.js";
@@ -395,6 +396,12 @@ export class SyncService implements OnModuleInit {
             severity: "critical",
             title: `${current.name} needs attention`,
             body: `The last ${failures} syncs failed: ${message}. Check the credentials and settings, or reconnect.`,
+            i18n: {
+              "ar-PS": {
+                title: `${current.name} يحتاج إلى انتباهك`,
+                body: `فشلت آخر ${failures} مزامنات: ${message}. تحقق من بيانات الاعتماد والإعدادات، أو أعد الربط.`,
+              },
+            },
             data: { connectionId: current.id, href: `/integrations/${current.id}?tab=runs&run=${runId}` },
             entityType: "integration_connection",
             entityId: current.id,
@@ -407,8 +414,12 @@ export class SyncService implements OnModuleInit {
             workspaceId: ctx.workspaceId,
             kind: "integration_error",
             severity: "critical",
-            title: `${current.name} stopped syncing`,
-            body: `${failures} syncs in a row failed: ${message}`,
+            title: (locale) => pick(locale, { en: `${current.name} stopped syncing`, ar: `توقفت مزامنة ${current.name}` }),
+            body: (locale) =>
+              pick(locale, {
+                en: `${failures} syncs in a row failed: ${message}`,
+                ar: `فشلت ${failures} مزامنات متتالية: ${message}`,
+              }),
             link: `/integrations/${current.id}?tab=runs&run=${runId}`,
             entityType: "integration_connection",
             entityId: current.id,

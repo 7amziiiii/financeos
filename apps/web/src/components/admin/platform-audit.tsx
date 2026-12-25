@@ -73,9 +73,7 @@ function summary(row: PlatformAuditRow, t: ReturnType<typeof useLocale>["t"], n:
         .filter(Boolean)
         .join(" · ");
     case "account.deleted":
-      return Array.isArray(d.workspacesDeleted)
-        ? t("adminUi.platformAudit.summary.workspacesDeleted", { count: n(d.workspacesDeleted.length) })
-        : null;
+      return Array.isArray(d.workspacesDeleted) ? t("adminUi.platformAudit.summary.workspacesDeleted", { count: n(d.workspacesDeleted.length) }) : null;
     default:
       return null;
   }

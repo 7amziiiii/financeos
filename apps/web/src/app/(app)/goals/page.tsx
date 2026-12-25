@@ -5,8 +5,8 @@ import { AddGoalButton, GoalsView } from "@/components/planning/goals-view";
 import { api } from "@/lib/api/server";
 import { fromSearchParams } from "@/lib/api/shared";
 import type { GoalList } from "@/lib/api/types/planning";
-import { getRequestLocale } from "@/lib/locale-server";
 import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
@@ -19,7 +19,12 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
   if (params.focus && /^[0-9a-f-]{36}$/i.test(params.focus)) redirect(`/goals/${params.focus}`);
   const list = await api<GoalList>("/goals");
   return (
-    <PageShell title={translate(locale, "planning.pages.financialGoals")} crumbs={[{ label: translate(locale, "planning.pages.goals") }]} actions={<AddGoalButton />} width="wide">
+    <PageShell
+      title={translate(locale, "planning.pages.financialGoals")}
+      crumbs={[{ label: translate(locale, "planning.pages.goals") }]}
+      actions={<AddGoalButton />}
+      width="wide"
+    >
       <GoalsView list={list} variant="all" />
     </PageShell>
   );

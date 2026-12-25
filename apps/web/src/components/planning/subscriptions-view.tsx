@@ -142,7 +142,11 @@ export function SubscriptionsView({
           icon={AlertTriangle}
           label={t("planning.subscriptionsView.unpaid")}
           value={analytics.overdue.count}
-          hint={analytics.overdue.count ? t("planning.subscriptionsView.overdueTotal", { amount: money(analytics.overdue.total) }) : t("planning.subscriptionsView.allRecorded")}
+          hint={
+            analytics.overdue.count
+              ? t("planning.subscriptionsView.overdueTotal", { amount: money(analytics.overdue.total) })
+              : t("planning.subscriptionsView.allRecorded")
+          }
           tone={analytics.overdue.count ? "danger" : "default"}
           href="/commitments?tab=upcoming&kind=subscription"
         />
@@ -179,7 +183,14 @@ export function SubscriptionsView({
         )}
         <div className="relative ms-auto w-full sm:w-60">
           <Search className="pointer-events-none absolute start-2.5 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input size="sm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("planning.subscriptionsView.search")} aria-label={t("planning.subscriptionsView.searchLabel")} className="ps-7" />
+          <Input
+            size="sm"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("planning.subscriptionsView.search")}
+            aria-label={t("planning.subscriptionsView.searchLabel")}
+            className="ps-7"
+          />
         </div>
       </div>
 
@@ -301,7 +312,9 @@ function SubscriptionRow({ subscription: s, today, onPay }: { subscription: Subs
         {s.daysUntilRenewal !== null && <Countdown days={s.daysUntilRenewal} />}
       </div>
       {s.cancellationDeadline && s.cancellationDeadline >= today && (
-        <span className="block text-xs text-muted-foreground">{t("planning.subscriptionsView.cancelBy", { date: formatDay(s.cancellationDeadline, "medium", dateLocale) })}</span>
+        <span className="block text-xs text-muted-foreground">
+          {t("planning.subscriptionsView.cancelBy", { date: formatDay(s.cancellationDeadline, "medium", dateLocale) })}
+        </span>
       )}
       {!s.autoRenew && <span className="block text-xs text-amber-600 dark:text-amber-400">{t("planning.subscriptionsView.manualPayment")}</span>}
     </div>
@@ -410,7 +423,9 @@ function Breakdown({ groups }: { groups: Array<{ key: string; label: string; row
                 </span>
               </div>
               <ProgressBar value={(row.monthly / max) * 100} className="mt-1" />
-              <div className="mt-0.5 text-end text-[11px] text-muted-foreground tabular-nums">{t("planning.subscriptionsView.perYear", { amount: money(row.annual) })}</div>
+              <div className="mt-0.5 text-end text-[11px] text-muted-foreground tabular-nums">
+                {t("planning.subscriptionsView.perYear", { amount: money(row.annual) })}
+              </div>
             </li>
           ))}
         </ul>

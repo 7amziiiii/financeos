@@ -110,9 +110,7 @@ function InviteForm({ onIssued }: { onIssued: (issued: InvitationIssued) => void
     try {
       const issued = await clientApi<InvitationIssued>("/workspaces/current/invitations", { method: "POST", body: { email: email.trim(), role } });
       onIssued(issued);
-      toast.success(
-        t(issued.emailSent ? "appUi.teams.members.sentToast" : "appUi.teams.members.readyToast", { email: issued.invitation.email }),
-      );
+      toast.success(t(issued.emailSent ? "appUi.teams.members.sentToast" : "appUi.teams.members.readyToast", { email: issued.invitation.email }));
       setEmail("");
       router.refresh();
     } catch (error) {
@@ -335,11 +333,7 @@ function InvitationRow({ invitation, onIssued }: { invitation: TeamInvitation; o
       const issued = await clientApi<InvitationIssued>(`/workspaces/current/invitations/${invitation.id}/resend`, { method: "POST", body: { sendEmail } });
       onIssued({ ...issued, resent: true });
       if (sendEmail) {
-        toast.success(
-          issued.emailSent
-            ? t("appUi.teams.members.resentToast", { email: invitation.email })
-            : t("appUi.teams.members.newLinkManual"),
-        );
+        toast.success(issued.emailSent ? t("appUi.teams.members.resentToast", { email: invitation.email }) : t("appUi.teams.members.newLinkManual"));
       } else await copy(issued.link, t, t("appUi.teams.members.newLinkCopied"));
       router.refresh();
     } catch (error) {

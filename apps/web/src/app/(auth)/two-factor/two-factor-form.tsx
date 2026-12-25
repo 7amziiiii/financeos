@@ -9,8 +9,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient, safeNext } from "@/lib/auth-client";
-import { AuthHeader, AuthNotice, authErrorMessage } from "../auth-form";
 import { useLocale } from "@/lib/locale-context";
+import { AuthHeader, AuthNotice, authErrorMessage } from "../auth-form";
 
 type Failure = { message: string; restart: boolean };
 
@@ -75,14 +75,7 @@ export function TwoFactorForm() {
       <span className="flex size-10 items-center justify-center rounded-xl bg-info/10 text-info-foreground">
         {mode === "totp" ? <ShieldCheck className="size-5" /> : <KeyRound className="size-5" />}
       </span>
-      <AuthHeader
-        title={t("public.auth.twoFactor")}
-        description={
-          mode === "totp"
-            ? t("public.auth.totpDescription")
-            : t("public.auth.backupDescription")
-        }
-      />
+      <AuthHeader title={t("public.auth.twoFactor")} description={mode === "totp" ? t("public.auth.totpDescription") : t("public.auth.backupDescription")} />
       <div className="space-y-1">
         <Label htmlFor={`${id}-code`}>{mode === "totp" ? t("public.auth.code") : t("public.auth.backupCode")}</Label>
         {mode === "totp" ? (

@@ -26,8 +26,8 @@ import type { TransactionDetail } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { formatBytes, formatDay } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
-import { toast } from "@/lib/toast";
 import { useLocale } from "@/lib/locale-context";
+import { toast } from "@/lib/toast";
 
 export function TransactionDetailDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const { money, canWrite, locale } = useApp();
@@ -93,7 +93,11 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
       <Dialog open={Boolean(id)} onOpenChange={(open) => !open && onClose()}>
         <DialogPopup className="w-full max-w-lg">
           <DialogHeader>
-            <DialogTitle>{detail ? (detail.counterpartyName ?? detail.merchant ?? t(`money.transactions.typeLabels.${detail.type}` as never)) : t("money.transactions.detail.title")}</DialogTitle>
+            <DialogTitle>
+              {detail
+                ? (detail.counterpartyName ?? detail.merchant ?? t(`money.transactions.typeLabels.${detail.type}` as never))
+                : t("money.transactions.detail.title")}
+            </DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-5">
             {error && <p className="text-sm text-destructive-foreground">{error}</p>}
@@ -118,12 +122,21 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                       <span>·</span>
                       {detail.type === "income" ? (
                         <span>
-                          {t("money.transactions.detail.profitMonth", { month: formatMonth(monthKey(detail.date), locale), date: new Date(detail.createdAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) })}
+                          {t("money.transactions.detail.profitMonth", {
+                            month: formatMonth(monthKey(detail.date), locale),
+                            date: new Date(detail.createdAt).toLocaleString(locale, {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                              hour: "numeric",
+                              minute: "2-digit",
+                            }),
+                          })}
                         </span>
                       ) : (
                         <span>{formatDay(detail.date, "long", locale)}</span>
                       )}
-              <StatusBadge status={detail.status} label={t(`money.transactions.statuses.${detail.status}` as never)} />
+                      <StatusBadge status={detail.status} label={t(`money.transactions.statuses.${detail.status}` as never)} />
                     </div>
                   </div>
                   {detail.aiConfidence && <ConfidenceMeter value={detail.aiConfidence.overall} />}
@@ -139,7 +152,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                 {detail.possibleDuplicates.length > 0 && (
                   <div className="space-y-1.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
                     <p className="flex items-center gap-1.5 text-sm font-medium text-amber-700 dark:text-amber-300">
-                <AlertTriangle className="size-4" /> {t("money.transactions.detail.possibleDuplicate")}
+                      <AlertTriangle className="size-4" /> {t("money.transactions.detail.possibleDuplicate")}
                     </p>
                     {detail.possibleDuplicates.map((match) => (
                       <p key={match.id} className="text-xs text-muted-foreground">
@@ -166,7 +179,9 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                     },
                     detail.projectName ? { label: t("money.transactions.detail.project"), value: detail.projectName } : false,
                     detail.merchant ? { label: t("money.transactions.detail.merchant"), value: detail.merchant } : false,
-                    detail.reference ? { label: t("money.transactions.detail.reference"), value: <span className="font-mono text-xs">{detail.reference}</span> } : false,
+                    detail.reference
+                      ? { label: t("money.transactions.detail.reference"), value: <span className="font-mono text-xs">{detail.reference}</span> }
+                      : false,
                     { label: t("money.transactions.detail.source"), value: t(`money.transactions.sources.${detail.source}` as never) },
                     detail.description ? { label: t("money.transactions.detail.description"), value: detail.description } : false,
                   ]}
@@ -181,10 +196,12 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                         detail.accountAmount !== null && detail.accountCurrency
                           ? { label: t("money.transactions.detail.chargedToAccount"), value: money(detail.accountAmount, detail.accountCurrency) }
                           : false,
-                        detail.baseAmount !== null ? { label: t("money.transactions.detail.inBaseCurrency"), value: money(detail.baseAmount, detail.baseCurrency ?? undefined) } : false,
+                        detail.baseAmount !== null
+                          ? { label: t("money.transactions.detail.inBaseCurrency"), value: money(detail.baseAmount, detail.baseCurrency ?? undefined) }
+                          : false,
                         detail.fxRate
                           ? {
-                            label: t("money.transactions.detail.rateUsed"),
+                              label: t("money.transactions.detail.rateUsed"),
                               value: `1 ${detail.currency} = ${Number(detail.fxRate).toLocaleString("en", { maximumFractionDigits: 4 })} ${detail.baseCurrency}`,
                             }
                           : false,
@@ -243,10 +260,31 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                     {detail.history.map((event) => (
                       <li key={event.id} className="text-xs">
                         <span className="absolute -start-1 mt-1 size-2 rounded-full bg-border" />
-                        <span className="font-medium">{event.action === "transaction.created" ? t("money.transactions.detail.created") : event.action === "transaction.imported" ? t("money.transactions.detail.imported") : event.action === "transaction.updated" ? t("money.transactions.detail.edited") : event.action === "transaction.amount_changed" ? t("money.transactions.detail.amountChanged") : event.action === "transaction.confirmed" ? t("money.transactions.detail.confirmed") : event.action === "transaction.deleted" ? t("money.transactions.detail.deleted") : event.action.split(".").pop()}</span>
+                        <span className="font-medium">
+                          {event.action === "transaction.created"
+                            ? t("money.transactions.detail.created")
+                            : event.action === "transaction.imported"
+                              ? t("money.transactions.detail.imported")
+                              : event.action === "transaction.updated"
+                                ? t("money.transactions.detail.edited")
+                                : event.action === "transaction.amount_changed"
+                                  ? t("money.transactions.detail.amountChanged")
+                                  : event.action === "transaction.confirmed"
+                                    ? t("money.transactions.detail.confirmed")
+                                    : event.action === "transaction.deleted"
+                                      ? t("money.transactions.detail.deleted")
+                                      : event.action.split(".").pop()}
+                        </span>
                         <span className="text-muted-foreground">
                           {" "}
-                          · {event.actorType === "user" ? t("money.transactions.detail.you") : event.actorType} · {new Date(event.createdAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
+                          · {event.actorType === "user" ? t("money.transactions.detail.you") : event.actorType} ·{" "}
+                          {new Date(event.createdAt).toLocaleString(locale, {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
                         </span>
                       </li>
                     ))}
@@ -289,12 +327,10 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
         <AlertDialogPopup>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("money.transactions.detail.deleteTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("money.transactions.detail.deleteHelp")}
-            </AlertDialogDescription>
+            <AlertDialogDescription>{t("money.transactions.detail.deleteHelp")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="outline" size="sm" />}>{t("money.transactions.detail.keep")}</AlertDialogClose>
+            <AlertDialogClose render={<Button variant="outline" size="sm" />}>{t("money.transactions.detail.keep")}</AlertDialogClose>
             <Button variant="destructive" size="sm" loading={busy} onClick={() => void remove()}>
               {t("money.transactions.detail.delete")}
             </Button>
@@ -341,7 +377,10 @@ function DetailAttachments({
     const uploaded: string[] = [];
     try {
       for (const file of chosen) uploaded.push((await uploadFile(file, "receipt")).id);
-      await link([...attachments.map((file) => file.id), ...uploaded], uploaded.length === 1 ? t("money.transactions.detail.fileAttached") : t("money.transactions.detail.filesAttached", { count: uploaded.length }));
+      await link(
+        [...attachments.map((file) => file.id), ...uploaded],
+        uploaded.length === 1 ? t("money.transactions.detail.fileAttached") : t("money.transactions.detail.filesAttached", { count: uploaded.length }),
+      );
     } catch (error) {
       for (const id of uploaded) void deleteFile(id).catch(() => undefined);
       toast.error(errorMessage(error));

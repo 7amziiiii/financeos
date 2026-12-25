@@ -1,5 +1,3 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import { type PeriodPreset, presetRange, today } from "@financeos/core";
 import { Suspense } from "react";
 import { PageShell } from "@/components/app/page-shell";
@@ -7,6 +5,8 @@ import { CashFlowView, ReportsTabs, SavedReports, SummaryView } from "@/componen
 import type { CashFlow, CashFlowPoint, CategoryShare, Compare, Merchant, MonthPoint, ReportSummary } from "@/components/reports/types";
 import { api } from "@/lib/api/server";
 import type { CurrentWorkspace } from "@/lib/api/types";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata() {
   return { title: translate(await getRequestLocale(), "routes.reports") };

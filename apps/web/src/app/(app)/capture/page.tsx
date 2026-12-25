@@ -1,10 +1,10 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { type CaptureMode, CaptureView } from "@/components/ai/capture-view";
 import { PageShell } from "@/components/app/page-shell";
 import { api } from "@/lib/api/server";
 import type { AiStatusView, CapturePage } from "@/lib/api/types/ai";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.capture") };

@@ -6,8 +6,8 @@ import { loadTransactions } from "@/components/transactions/load";
 import { TransactionsView } from "@/components/transactions/transactions-view";
 import { apiOrNull } from "@/lib/api/server";
 import type { AccountDetail } from "@/lib/api/types";
-import { getRequestLocale } from "@/lib/locale-server";
 import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();

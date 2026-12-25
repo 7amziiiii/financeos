@@ -77,15 +77,33 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
   const pages = Math.max(1, Math.ceil(page.total / page.pageSize));
   const net = page.totals.income - page.totals.expense;
   const activeChips: Array<{ key: string; label: string }> = [
-    filters.accountId ? { key: "accountId", label: `${t("money.transactions.filters.account")}: ${accounts.find((a) => a.id === filters.accountId)?.name ?? "…"}` } : null,
+    filters.accountId
+      ? { key: "accountId", label: `${t("money.transactions.filters.account")}: ${accounts.find((a) => a.id === filters.accountId)?.name ?? "…"}` }
+      : null,
     filters.categoryId
-      ? { key: "categoryId", label: filters.categoryId === "none" ? t("money.transactions.filters.uncategorized") : `${t("money.transactions.filters.category")}: ${categoryName(filters.categoryId) ?? "…"}` }
+      ? {
+          key: "categoryId",
+          label:
+            filters.categoryId === "none"
+              ? t("money.transactions.filters.uncategorized")
+              : `${t("money.transactions.filters.category")}: ${categoryName(filters.categoryId) ?? "…"}`,
+        }
       : null,
     filters.projectId
-      ? { key: "projectId", label: filters.projectId === "none" ? t("money.transactions.filters.noProject") : `${t("money.transactions.filters.project")}: ${projects.find((p) => p.id === filters.projectId)?.name ?? "…"}` }
+      ? {
+          key: "projectId",
+          label:
+            filters.projectId === "none"
+              ? t("money.transactions.filters.noProject")
+              : `${t("money.transactions.filters.project")}: ${projects.find((p) => p.id === filters.projectId)?.name ?? "…"}`,
+        }
       : null,
-    filters.status ? { key: "status", label: t("money.transactions.filters.status", { value: t(`money.transactions.statuses.${filters.status}` as never) }) } : null,
-    filters.source ? { key: "source", label: t("money.transactions.filters.source", { value: t(`money.transactions.sources.${filters.source}` as never) }) } : null,
+    filters.status
+      ? { key: "status", label: t("money.transactions.filters.status", { value: t(`money.transactions.statuses.${filters.status}` as never) }) }
+      : null,
+    filters.source
+      ? { key: "source", label: t("money.transactions.filters.source", { value: t(`money.transactions.sources.${filters.source}` as never) }) }
+      : null,
     filters.counterpartyId ? { key: "counterpartyId", label: t("money.transactions.filters.merchant") } : null,
     filters.commitmentId ? { key: "commitmentId", label: t("money.transactions.filters.commitment") } : null,
     filters.ids ? { key: "ids", label: t("money.transactions.filters.selected", { count: filters.ids.split(",").length }) } : null,
@@ -114,7 +132,11 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
         </Select>
         <Select value={filters.accountId ?? ALL} onValueChange={(value) => typeof value === "string" && update({ accountId: value })}>
           <SelectTrigger size="sm" className="w-40">
-          <SelectValue>{filters.accountId ? (accounts.find((a) => a.id === filters.accountId)?.name ?? t("money.transactions.filters.account")) : t("money.transactions.filters.allAccounts")}</SelectValue>
+            <SelectValue>
+              {filters.accountId
+                ? (accounts.find((a) => a.id === filters.accountId)?.name ?? t("money.transactions.filters.account"))
+                : t("money.transactions.filters.allAccounts")}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>{t("money.transactions.filters.allAccounts")}</SelectItem>
@@ -128,7 +150,11 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
         <Select value={filters.categoryId ?? ALL} onValueChange={(value) => typeof value === "string" && update({ categoryId: value })}>
           <SelectTrigger size="sm" className="w-44">
             <SelectValue>
-              {filters.categoryId ? (filters.categoryId === "none" ? t("money.transactions.filters.uncategorized") : (categoryName(filters.categoryId) ?? t("money.transactions.filters.category"))) : t("money.transactions.filters.allCategories")}
+              {filters.categoryId
+                ? filters.categoryId === "none"
+                  ? t("money.transactions.filters.uncategorized")
+                  : (categoryName(filters.categoryId) ?? t("money.transactions.filters.category"))
+                : t("money.transactions.filters.allCategories")}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -232,12 +258,7 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
         <EmptyState
           icon={ArrowLeftRight}
           title={emptyTitle ?? (filters.q || activeChips.length ? t("money.transactions.empty.filtered") : t("money.transactions.empty.period"))}
-          description={
-            emptyDescription ??
-            (filters.q || activeChips.length
-              ? t("money.transactions.empty.tryAnother")
-              : t("money.transactions.empty.addHint"))
-          }
+          description={emptyDescription ?? (filters.q || activeChips.length ? t("money.transactions.empty.tryAnother") : t("money.transactions.empty.addHint"))}
           action={
             canWrite ? (
               <div className="flex flex-wrap justify-center gap-2">
@@ -275,7 +296,11 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
       {pages > 1 && (
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span className="tabular-nums">
-            {t("money.transactions.pagination.range", { start: (page.page - 1) * page.pageSize + 1, end: Math.min(page.total, page.page * page.pageSize), total: page.total.toLocaleString(locale) })}
+            {t("money.transactions.pagination.range", {
+              start: (page.page - 1) * page.pageSize + 1,
+              end: Math.min(page.total, page.page * page.pageSize),
+              total: page.total.toLocaleString(locale),
+            })}
           </span>
           <div className="flex items-center gap-1">
             <Button variant="outline" size="xs" disabled={page.page <= 1} onClick={() => update({ page: String(page.page - 1) }, false)}>
@@ -324,10 +349,16 @@ function Row({ tx, isBusiness, onOpen }: { tx: TransactionListItem; isBusiness: 
           {tx.categoryName ? (
             <CategoryChip name={tx.categoryName} icon={tx.categoryIcon} />
           ) : ["expense", "income"].includes(tx.type) && tx.status === "posted" ? (
-            <span className="shrink-0 rounded-md border border-dashed border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">{t("money.transactions.filters.uncategorized")}</span>
+            <span className="shrink-0 rounded-md border border-dashed border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">
+              {t("money.transactions.filters.uncategorized")}
+            </span>
           ) : (
             tx.type !== "expense" &&
-            tx.type !== "income" && <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{t(`money.transactions.typeLabels.${tx.type}` as never)}</span>
+            tx.type !== "income" && (
+              <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                {t(`money.transactions.typeLabels.${tx.type}` as never)}
+              </span>
+            )
           )}
           {tx.status !== "posted" && <StatusBadge status={tx.status} label={t(`money.transactions.statuses.${tx.status}` as never)} />}
           {tx.attachmentFileId && <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />}
@@ -335,7 +366,9 @@ function Row({ tx, isBusiness, onOpen }: { tx: TransactionListItem; isBusiness: 
         </div>
         {secondary && <p className="truncate text-xs text-muted-foreground">{secondary}</p>}
       </td>
-      <td className="hidden max-w-0 truncate text-xs text-muted-foreground md:table-cell">{tx.type === "transfer" ? t("money.transactions.table.transfer") : tx.accountName}</td>
+      <td className="hidden max-w-0 truncate text-xs text-muted-foreground md:table-cell">
+        {tx.type === "transfer" ? t("money.transactions.table.transfer") : tx.accountName}
+      </td>
       {isBusiness && <td className="hidden max-w-0 truncate text-xs text-muted-foreground lg:table-cell">{tx.projectName ?? "—"}</td>}
       <td className="text-right">
         <div className={cn("font-medium tabular-nums", incoming && "text-money-in")}>

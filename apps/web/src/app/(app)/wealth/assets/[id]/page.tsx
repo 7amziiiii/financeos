@@ -1,11 +1,11 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/app/page-shell";
 import { AssetDetailView } from "@/components/wealth/assets";
 import { apiOrNull } from "@/lib/api/server";
 import type { AssetDetail } from "@/lib/api/types/wealth";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.asset") };

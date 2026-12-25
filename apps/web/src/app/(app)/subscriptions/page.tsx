@@ -7,8 +7,8 @@ import { api } from "@/lib/api/server";
 import { fromSearchParams } from "@/lib/api/shared";
 import type { CurrentWorkspace } from "@/lib/api/types";
 import type { SubscriptionAnalytics, SubscriptionList } from "@/lib/api/types/planning";
-import { getRequestLocale } from "@/lib/locale-server";
 import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();

@@ -1,8 +1,5 @@
 "use client";
 
-import { useLocale } from "@/lib/locale-context";
-import type { MessageKey } from "@/lib/i18n";
-
 import {
   CircleAlert,
   CircleCheck,
@@ -39,6 +36,8 @@ import type { Account, Project } from "@/lib/api/types";
 import type { CatalogEntry, ConnectionDetail, RemoveResult, SyncStart, TestResult, WebhookReveal, WebhookTestResult } from "@/lib/api/types/integrations";
 import { cn } from "@/lib/cn";
 import { formatDateTime, timeAgo } from "@/lib/format";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
 import { EditConnectionDialog, WebhookRevealPanel } from "./connection-form";
@@ -152,7 +151,9 @@ export function ConnectionDetailView({
         toast.success(t("integrations.connectionDetail.connectionDeleted"));
         router.push("/integrations");
       } else {
-        toast.info(t("integrations.connectionDetail.disconnectedInstead"), { description: result.reason ?? t("integrations.connectionDetail.importedTransactionsKeepTheirLinkTo") });
+        toast.info(t("integrations.connectionDetail.disconnectedInstead"), {
+          description: result.reason ?? t("integrations.connectionDetail.importedTransactionsKeepTheirLinkTo"),
+        });
       }
       router.refresh();
     });
@@ -174,11 +175,11 @@ export function ConnectionDetailView({
       {detail.webhook && !disconnected && (
         <>
           <DropdownMenuItem onClick={() => setConfirm("rotate")}>
-            <RotateCw />{" "}{t("integrations.connectionDetail.rotateWebhookSecret")}
+            <RotateCw /> {t("integrations.connectionDetail.rotateWebhookSecret")}
           </DropdownMenuItem>
           {detail.webhook.supportsTestEvent && (
             <DropdownMenuItem onClick={() => setTestingWebhook(true)}>
-              <Send />{" "}{t("integrations.connectionDetail.sendTestWebhook")}
+              <Send /> {t("integrations.connectionDetail.sendTestWebhook")}
             </DropdownMenuItem>
           )}
         </>
@@ -186,11 +187,11 @@ export function ConnectionDetailView({
       <DropdownMenuSeparator />
       {!disconnected && (
         <DropdownMenuItem onClick={() => setConfirm("disconnect")}>
-          <Unplug />{" "}{t("integrations.connectionDetail.disconnect")}
+          <Unplug /> {t("integrations.connectionDetail.disconnect")}
         </DropdownMenuItem>
       )}
       <DropdownMenuItem variant="destructive" onClick={() => setConfirm("delete")}>
-        <Trash2 />{" "}{t("integrations.connectionDetail.delete")}
+        <Trash2 /> {t("integrations.connectionDetail.delete")}
       </DropdownMenuItem>
     </>
   );
@@ -209,12 +210,12 @@ export function ConnectionDetailView({
           <>
             {detail.capabilities.sync && !disconnected && (
               <Button size="xs" loading={busy === "sync"} onClick={() => void syncNow()}>
-                <RefreshCw className="size-3.5" />{" "}{t("integrations.connectionDetail.syncNow")}
+                <RefreshCw className="size-3.5" /> {t("integrations.connectionDetail.syncNow")}
               </Button>
             )}
             {detail.capabilities.testConnection && !disconnected && (
               <Button size="xs" variant="outline" loading={busy === "test"} onClick={() => void testConnection()}>
-                <FlaskConical className="size-3.5" />{" "}{t("integrations.connectionDetail.test")}
+                <FlaskConical className="size-3.5" /> {t("integrations.connectionDetail.test")}
               </Button>
             )}
             <DropdownMenu>
@@ -230,7 +231,14 @@ export function ConnectionDetailView({
       }
       mobileActions={
         canManage && detail.capabilities.sync && !disconnected ? (
-          <Button aria-label={t("integrations.connectionDetail.syncNow")} className="size-10" size="icon" variant="ghost" loading={busy === "sync"} onClick={() => void syncNow()}>
+          <Button
+            aria-label={t("integrations.connectionDetail.syncNow")}
+            className="size-10"
+            size="icon"
+            variant="ghost"
+            loading={busy === "sync"}
+            onClick={() => void syncNow()}
+          >
             <RefreshCw className="size-5" />
           </Button>
         ) : undefined
@@ -240,7 +248,7 @@ export function ConnectionDetailView({
           <>
             {detail.capabilities.testConnection && !disconnected && (
               <DropdownMenuItem onClick={() => void testConnection()}>
-                <FlaskConical />{" "}{t("integrations.connectionDetail.testConnection")}
+                <FlaskConical /> {t("integrations.connectionDetail.testConnection")}
               </DropdownMenuItem>
             )}
             {menuItems}
@@ -258,18 +266,25 @@ export function ConnectionDetailView({
               {!disconnected && <HealthBadge health={detail.health} />}
             </div>
             <p className="text-xs text-muted-foreground">
-              {detail.displayName} · {t(CATEGORY_LABEL[detail.category])} · {detail.trustLevel === "trusted" ? t("integrations.connectionDetail.postsAutomatically") : t("integrations.connectionDetail.recordsWaitForReview")}
+              {detail.displayName} · {t(CATEGORY_LABEL[detail.category])} ·{" "}
+              {detail.trustLevel === "trusted"
+                ? t("integrations.connectionDetail.postsAutomatically")
+                : t("integrations.connectionDetail.recordsWaitForReview")}
             </p>
             <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
               <Clock className="size-3.5" />
-              {detail.lastSyncedAt ? t("integrations.connectionDetail.lastActivity", { time: timeAgo(detail.lastSyncedAt) }) : detail.capabilities.sync ? t("integrations.connectionDetail.notSyncedYet") : t("integrations.connectionDetail.noEventsReceivedYet")}
+              {detail.lastSyncedAt
+                ? t("integrations.connectionDetail.lastActivity", { time: timeAgo(detail.lastSyncedAt) })
+                : detail.capabilities.sync
+                  ? t("integrations.connectionDetail.notSyncedYet")
+                  : t("integrations.connectionDetail.noEventsReceivedYet")}
               {detail.capabilities.sync && ` · ${t(FREQUENCY_LABEL[detail.syncFrequency]!)?.toLowerCase()}`}
             </p>
           </div>
         </div>
         {canManage && !disconnected && detail.capabilities.sync && (
           <Button size="sm" variant="outline" className="md:hidden" loading={busy === "sync"} onClick={() => void syncNow()}>
-            <RefreshCw className="size-3.5" />{" "}{t("integrations.connectionDetail.syncNow")}
+            <RefreshCw className="size-3.5" /> {t("integrations.connectionDetail.syncNow")}
           </Button>
         )}
       </div>
@@ -282,16 +297,12 @@ export function ConnectionDetailView({
           </span>
           {canManage && (
             <Button size="sm" onClick={() => setEditing("reconnect")}>
-              <PlugZap className="size-3.5" />{" "}{t("integrations.connectionDetail.reconnect")}
+              <PlugZap className="size-3.5" /> {t("integrations.connectionDetail.reconnect")}
             </Button>
           )}
         </div>
       )}
-      {!disconnected && !detail.credentialsReadable && (
-        <Notice tone="danger">
-          {t("integrations.connectionDetail.theStoredCredentialsCanNoLonger")}
-        </Notice>
-      )}
+      {!disconnected && !detail.credentialsReadable && <Notice tone="danger">{t("integrations.connectionDetail.theStoredCredentialsCanNoLonger")}</Notice>}
       {!disconnected && detail.errorMessage && (
         <Notice tone={detail.status === "needs_attention" || detail.status === "error" ? "danger" : "warn"}>
           {detail.consecutiveFailures >= 2 ? t("integrations.connectionDetail.consecutiveFailures", { count: detail.consecutiveFailures }) : ""}
@@ -309,7 +320,8 @@ export function ConnectionDetailView({
         <TabsList variant="underline" className="border-b border-border">
           <TabsTab value="overview">{t("integrations.connectionDetail.overview")}</TabsTab>
           <TabsTab value="records">
-            {t("integrations.connectionDetail.records")}{" "}<span className="text-xs text-muted-foreground tabular-nums">{detail.stats.transactions.total.toLocaleString(locale)}</span>
+            {t("integrations.connectionDetail.records")}{" "}
+            <span className="text-xs text-muted-foreground tabular-nums">{detail.stats.transactions.total.toLocaleString(locale)}</span>
           </TabsTab>
           <TabsTab value="runs">{t("integrations.connectionDetail.syncRuns")}</TabsTab>
           {detail.capabilities.webhook && <TabsTab value="events">{t("integrations.connectionDetail.webhookEvents")}</TabsTab>}
@@ -351,7 +363,11 @@ export function ConnectionDetailView({
                       : t("integrations.connectionDetail.reported")
                   : "—"
               }
-              hint={detail.latestBalances[0]?.asOf ? t("integrations.connectionDetail.balanceDate", { date: detail.latestBalances[0].asOf }) : t("integrations.connectionDetail.theSourceReportsNoBalance")}
+              hint={
+                detail.latestBalances[0]?.asOf
+                  ? t("integrations.connectionDetail.balanceDate", { date: detail.latestBalances[0].asOf })
+                  : t("integrations.connectionDetail.theSourceReportsNoBalance")
+              }
               tone={detail.latestBalances.some((b) => b.difference) ? "warn" : detail.latestBalances.length ? "good" : "default"}
             />
           </div>
@@ -379,8 +395,15 @@ export function ConnectionDetailView({
                   },
                   detail.projectName ? { label: t("integrations.connectionDetail.project"), value: detail.projectName } : null,
                   detail.capabilities.sync && { label: t("integrations.connectionDetail.sync"), value: t(FREQUENCY_LABEL[detail.syncFrequency]!) },
-                  { label: t("integrations.connectionDetail.newRecords"), value: detail.trustLevel === "trusted" ? t("integrations.connectionDetail.postAutomatically") : t("integrations.connectionDetail.waitForReview") },
-                  { label: t("integrations.connectionDetail.recordsImported"), value: <span className="tabular-nums">{detail.recordsTotal.toLocaleString(locale)}</span> },
+                  {
+                    label: t("integrations.connectionDetail.newRecords"),
+                    value:
+                      detail.trustLevel === "trusted" ? t("integrations.connectionDetail.postAutomatically") : t("integrations.connectionDetail.waitForReview"),
+                  },
+                  {
+                    label: t("integrations.connectionDetail.recordsImported"),
+                    value: <span className="tabular-nums">{detail.recordsTotal.toLocaleString(locale)}</span>,
+                  },
                   { label: t("integrations.connectionDetail.lastSuccess"), value: detail.lastSuccessAt ? formatDateTime(detail.lastSuccessAt) : "—" },
                   { label: t("integrations.connectionDetail.connected"), value: formatDateTime(detail.createdAt) },
                 ]}
@@ -392,7 +415,7 @@ export function ConnectionDetailView({
               actions={
                 canManage && entry?.credentialFields.length ? (
                   <Button size="xs" variant="outline" onClick={() => setEditing(disconnected ? "reconnect" : "edit")}>
-                    <KeyRound className="size-3.5" />{" "}{t("integrations.connectionDetail.replace")}
+                    <KeyRound className="size-3.5" /> {t("integrations.connectionDetail.replace")}
                   </Button>
                 ) : undefined
               }
@@ -411,7 +434,9 @@ export function ConnectionDetailView({
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-muted-foreground">{detail.displayName}{" "}{t("integrations.connectionDetail.needsNoCredentials")}</p>
+                <p className="text-xs text-muted-foreground">
+                  {detail.displayName} {t("integrations.connectionDetail.needsNoCredentials")}
+                </p>
               )}
             </Section>
           </div>
@@ -429,11 +454,11 @@ export function ConnectionDetailView({
                   <>
                     {detail.webhook.supportsTestEvent && (
                       <Button size="xs" variant="outline" onClick={() => setTestingWebhook(true)}>
-                        <Send className="size-3.5" />{" "}{t("integrations.connectionDetail.sendTest")}
+                        <Send className="size-3.5" /> {t("integrations.connectionDetail.sendTest")}
                       </Button>
                     )}
                     <Button size="xs" variant="ghost" onClick={() => setConfirm("rotate")}>
-                      <RotateCw className="size-3.5" />{" "}{t("integrations.connectionDetail.rotate")}
+                      <RotateCw className="size-3.5" /> {t("integrations.connectionDetail.rotate")}
                     </Button>
                   </>
                 ) : undefined
@@ -462,11 +487,14 @@ export function ConnectionDetailView({
                 </div>
                 {detail.webhook.scheme && (
                   <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">{t("integrations.connectionDetail.signature")}{detail.webhook.signatureHeader})</p>
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {t("integrations.connectionDetail.signature")}
+                      {detail.webhook.signatureHeader})
+                    </p>
                     <p className="rounded-lg bg-muted/40 px-3 py-2 font-mono text-[11px] leading-relaxed break-words">{detail.webhook.scheme}</p>
                     {detail.provider === "generic_webhook" && (
                       <Link href="/integrations/api#webhooks" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-                        <FileText className="size-3.5" />{" "}{t("integrations.connectionDetail.codeSamplesForSigning")}
+                        <FileText className="size-3.5" /> {t("integrations.connectionDetail.codeSamplesForSigning")}
                       </Link>
                     )}
                   </div>
@@ -548,7 +576,9 @@ export function ConnectionDetailView({
         open={confirm === "rotate"}
         onOpenChange={(open) => !open && setConfirm(null)}
         title={t("integrations.connectionDetail.rotateTheWebhookSecret")}
-        description={t("integrations.connectionDetail.rotateDescription", { secret: detail.webhook?.secretSource === "generated" ? t("integrations.connectionDetail.andSigningSecret") : "" })}
+        description={t("integrations.connectionDetail.rotateDescription", {
+          secret: detail.webhook?.secretSource === "generated" ? t("integrations.connectionDetail.andSigningSecret") : "",
+        })}
         confirmLabel={t("integrations.connectionDetail.rotate")}
         destructive={false}
         busy={busy === "rotate"}
@@ -559,7 +589,10 @@ export function ConnectionDetailView({
         <DialogPopup className="w-full max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("integrations.connectionDetail.newWebhookEndpoint")}</DialogTitle>
-            <DialogDescription>{t("integrations.connectionDetail.updateTheSenderWithTheNew")}{reveal?.secretSource === "generated" ? t("integrations.connectionDetail.andSecret") : ""}.</DialogDescription>
+            <DialogDescription>
+              {t("integrations.connectionDetail.updateTheSenderWithTheNew")}
+              {reveal?.secretSource === "generated" ? t("integrations.connectionDetail.andSecret") : ""}.
+            </DialogDescription>
           </DialogHeader>
           <DialogPanel>{reveal && <WebhookRevealPanel reveal={reveal} providerName={detail.displayName} />}</DialogPanel>
           <DialogFooter>
@@ -659,11 +692,9 @@ function TestWebhookDialog({
       <DialogPopup className="w-full max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Webhook className="size-4" />{" "}{t("integrations.connectionDetail.sendATestWebhook")}
+            <Webhook className="size-4" /> {t("integrations.connectionDetail.sendATestWebhook")}
           </DialogTitle>
-          <DialogDescription>
-            {t("integrations.connectionDetail.aRealisticEventIsSignedWith")}
-          </DialogDescription>
+          <DialogDescription>{t("integrations.connectionDetail.aRealisticEventIsSignedWith")}</DialogDescription>
         </DialogHeader>
         <DialogPanel className="space-y-3">
           {events.length > 0 && (
@@ -684,11 +715,11 @@ function TestWebhookDialog({
             <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
               <p className="flex items-center gap-2">
                 <CircleCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
-                {t("integrations.connectionDetail.delivered")}{" "}<code className="font-mono text-xs">{result.delivery.eventId}</code> ({result.delivery.status})
+                {t("integrations.connectionDetail.delivered")} <code className="font-mono text-xs">{result.delivery.eventId}</code> ({result.delivery.status})
               </p>
               {result.processing && (
                 <p className="text-xs text-muted-foreground">
-                  {t("integrations.connectionDetail.processing")}{" "}{result.processing.status}
+                  {t("integrations.connectionDetail.processing")} {result.processing.status}
                   {result.processing.run &&
                     `: ${t("integrations.detailExtra.runResult", { created: result.processing.run.created, skipped: result.processing.run.skipped, errors: result.processing.run.errors })}`}
                   .

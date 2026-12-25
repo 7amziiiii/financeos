@@ -1,8 +1,5 @@
 "use client";
 
-import { useLocale } from "@/lib/locale-context";
-import type { MessageKey } from "@/lib/i18n";
-
 import { CircleAlert, History, ListChecks, Plug, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -15,6 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { Account } from "@/lib/api/types";
 import type { Connection, Page, RunSummary, SyncTrigger } from "@/lib/api/types/integrations";
 import { cn } from "@/lib/cn";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { Pager } from "./detail-tabs";
 import { RunDetailDialog, RunsTable } from "./runs";
 import { TRIGGER_LABEL } from "./shared";
@@ -86,7 +85,7 @@ export function SyncHistoryView({
         description={t("integrations.syncHistoryView.connectABankAWalletStripe")}
         action={
           <Button size="sm" render={<Link href="/integrations" />}>
-            <Plug className="size-3.5" />{" "}{t("integrations.syncHistoryView.connectAnApp")}
+            <Plug className="size-3.5" /> {t("integrations.syncHistoryView.connectAnApp")}
           </Button>
         }
       />
@@ -99,7 +98,9 @@ export function SyncHistoryView({
         <Select value={filters.connectionId ?? ALL} onValueChange={(v) => typeof v === "string" && update({ connectionId: v })}>
           <SelectTrigger size="sm" className="w-48">
             <SelectValue>
-              {filters.connectionId ? (connections.find((c) => c.id === filters.connectionId)?.name ?? t("integrations.syncHistoryView.connection")) : t("integrations.syncHistoryView.allConnections")}
+              {filters.connectionId
+                ? (connections.find((c) => c.id === filters.connectionId)?.name ?? t("integrations.syncHistoryView.connection"))
+                : t("integrations.syncHistoryView.allConnections")}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -125,7 +126,13 @@ export function SyncHistoryView({
         </Select>
         <Select value={filters.trigger ?? ALL} onValueChange={(v) => typeof v === "string" && update({ trigger: v })}>
           <SelectTrigger size="sm" className="w-36">
-            <SelectValue>{filters.trigger ? (TRIGGER_LABEL[filters.trigger as SyncTrigger] ? t(TRIGGER_LABEL[filters.trigger as SyncTrigger]) : filters.trigger) : t("integrations.syncHistoryView.anyTrigger")}</SelectValue>
+            <SelectValue>
+              {filters.trigger
+                ? TRIGGER_LABEL[filters.trigger as SyncTrigger]
+                  ? t(TRIGGER_LABEL[filters.trigger as SyncTrigger])
+                  : filters.trigger
+                : t("integrations.syncHistoryView.anyTrigger")}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>{t("integrations.syncHistoryView.anyTrigger")}</SelectItem>
@@ -146,17 +153,28 @@ export function SyncHistoryView({
             onChange={(e) => update({ from: e.target.value || null })}
           />
           <span className="text-xs text-muted-foreground">{t("integrations.syncHistoryView.to")}</span>
-          <Input size="sm" type="date" aria-label={t("integrations.syncHistoryView.toDetail")} className="w-36" value={filters.to ?? ""} onChange={(e) => update({ to: e.target.value || null })} />
+          <Input
+            size="sm"
+            type="date"
+            aria-label={t("integrations.syncHistoryView.toDetail")}
+            className="w-36"
+            value={filters.to ?? ""}
+            onChange={(e) => update({ to: e.target.value || null })}
+          />
         </div>
         {filtered && (
           <Button size="xs" variant="ghost" onClick={() => update({ connectionId: null, status: null, trigger: null, from: null, to: null })}>
-            <X className="size-3.5" />{" "}{t("integrations.syncHistoryView.clear")}
+            <X className="size-3.5" /> {t("integrations.syncHistoryView.clear")}
           </Button>
         )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={History} label={filtered ? t("integrations.syncHistoryView.matchingRuns") : t("integrations.syncHistoryView.runs")} value={runs.total.toLocaleString(locale)} />
+        <StatCard
+          icon={History}
+          label={filtered ? t("integrations.syncHistoryView.matchingRuns") : t("integrations.syncHistoryView.runs")}
+          value={runs.total.toLocaleString(locale)}
+        />
         <StatCard icon={ListChecks} label={t("integrations.syncHistoryView.recordsAddedThisPage")} value={created.toLocaleString(locale)} tone="good" />
         <StatCard
           icon={CircleAlert}
@@ -165,7 +183,12 @@ export function SyncHistoryView({
           tone={failed ? "danger" : "default"}
           href={failed ? "/integrations/sync-history?status=failed" : undefined}
         />
-        <StatCard icon={TriangleAlert} label={t("integrations.syncHistoryView.recordErrorsThisPage")} value={errors.toLocaleString(locale)} tone={errors ? "warn" : "default"} />
+        <StatCard
+          icon={TriangleAlert}
+          label={t("integrations.syncHistoryView.recordErrorsThisPage")}
+          value={errors.toLocaleString(locale)}
+          tone={errors ? "warn" : "default"}
+        />
       </div>
 
       {pageRuns.length === 0 ? (

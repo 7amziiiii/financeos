@@ -17,8 +17,8 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui
 import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { initials } from "@/lib/format";
-import { toast } from "@/lib/toast";
 import { useLocale } from "@/lib/locale-context";
+import { toast } from "@/lib/toast";
 
 /** A workspace reads as a mark before it reads as a name, as in TeamOS. */
 export function WorkspaceMark({ workspace, className }: { workspace: { id: string; name: string }; className?: string }) {
@@ -84,7 +84,13 @@ export function WorkspaceSwitcher() {
                   >
                     <WorkspaceMark workspace={ws} />
                     <span className="min-w-0 flex-1 truncate font-medium">{ws.name}</span>
-                    <span className="text-muted-foreground" aria-label={t(ws.kind === "business" ? "shell.workspace.business" : "shell.workspace.personal")}>{ws.kind === "business" ? <Briefcase className="size-3.5" /> : <User className="size-3.5" />}</span>
+                    <span
+                      className="text-muted-foreground"
+                      role="img"
+                      aria-label={t(ws.kind === "business" ? "shell.workspace.business" : "shell.workspace.personal")}
+                    >
+                      {ws.kind === "business" ? <Briefcase className="size-3.5" /> : <User className="size-3.5" />}
+                    </span>
                     {switchingTo === ws.id ? (
                       <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
                     ) : current ? (

@@ -77,17 +77,7 @@ export function Legend({ series }: { series: Series[] }) {
 }
 
 /** Every chart's data is also readable as a table. */
-export function DataTable({
-  data,
-  series,
-  format,
-  labelHeader,
-}: {
-  data: Datum[];
-  series: Series[];
-  format: (value: number) => string;
-  labelHeader?: string;
-}) {
+export function DataTable({ data, series, format, labelHeader }: { data: Datum[]; series: Series[]; format: (value: number) => string; labelHeader?: string }) {
   const [open, setOpen] = useState(false);
   const { t } = useLocale();
   return (

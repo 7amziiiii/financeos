@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { authAccounts, authRateLimits, sessions, twoFactors, userSettings, users, verifications } from "../db/schema/index.js";
 import { env, requireEmailVerification } from "../env.js";
+import { localeForUser, pick } from "../i18n/locale.js";
 import { appLink, type EmailMessage, sendEmail } from "../modules/system/email.service.js";
 import { PlatformAuditService } from "../modules/system/platform-audit.service.js";
 import { provisionUser } from "../modules/workspaces/provisioning.js";
@@ -155,44 +156,78 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: RESET_TTL_SECONDS,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, token }) => {
+      const locale = await localeForUser(user.id);
       await authMail.send({
         to: user.email,
-        subject: "Reset your FinanceOS password",
-        preview: "Choose a new password for your account.",
-        heading: "Reset your password",
+        locale,
+        subject: pick(locale, { en: "Reset your FinanceOS password", ar: "إعادة تعيين كلمة مرور FinanceOS" }),
+        preview: pick(locale, { en: "Choose a new password for your account.", ar: "اختر كلمة مرور جديدة لحسابك." }),
+        heading: pick(locale, { en: "Reset your password", ar: "إعادة تعيين كلمة المرور" }),
         paragraphs: [
-          `Hi ${firstName(user.name)},`,
-          "We got a request to reset the password of your FinanceOS account. Choose a new one with the button below.",
+          pick(locale, { en: `Hi ${firstName(user.name)},`, ar: `مرحباً ${firstName(user.name)}،` }),
+          pick(locale, {
+            en: "We got a request to reset the password of your FinanceOS account. Choose a new one with the button below.",
+            ar: "وصلنا طلب لإعادة تعيين كلمة مرور حسابك في FinanceOS. اختر كلمة مرور جديدة بالزر أدناه.",
+          }),
         ],
-        action: { label: "Choose a new password", url: appLink(`/reset-password?token=${encodeURIComponent(token)}`) },
-        footnote: "This link works once and expires in 1 hour. If you did not ask for a reset, ignore this email: your password stays the same.",
+        action: {
+          label: pick(locale, { en: "Choose a new password", ar: "اختر كلمة مرور جديدة" }),
+          url: appLink(`/reset-password?token=${encodeURIComponent(token)}`),
+        },
+        footnote: pick(locale, {
+          en: "This link works once and expires in 1 hour. If you did not ask for a reset, ignore this email: your password stays the same.",
+          ar: "يعمل هذا الرابط مرة واحدة وتنتهي صلاحيته خلال ساعة. إن لم تطلب إعادة التعيين فتجاهل هذه الرسالة: تبقى كلمة مرورك كما هي.",
+        }),
       });
     },
     onPasswordReset: async ({ user }) => {
+      const locale = await localeForUser(user.id);
       await authMail.send({
         to: user.email,
-        subject: "Your FinanceOS password was changed",
-        heading: "Your password was changed",
+        locale,
+        subject: pick(locale, { en: "Your FinanceOS password was changed", ar: "تم تغيير كلمة مرور FinanceOS الخاصة بك" }),
+        heading: pick(locale, { en: "Your password was changed", ar: "تم تغيير كلمة المرور" }),
         paragraphs: [
-          `Hi ${firstName(user.name)},`,
-          "The password of your FinanceOS account was just reset, and every device was signed out.",
-          "If this was not you, reset your password again right away and tell us.",
+          pick(locale, { en: `Hi ${firstName(user.name)},`, ar: `مرحباً ${firstName(user.name)}،` }),
+          pick(locale, {
+            en: "The password of your FinanceOS account was just reset, and every device was signed out.",
+            ar: "أُعيد تعيين كلمة مرور حسابك في FinanceOS للتو، وتم تسجيل الخروج من كل الأجهزة.",
+          }),
+          pick(locale, {
+            en: "If this was not you, reset your password again right away and tell us.",
+            ar: "إن لم تكن أنت، فأعد تعيين كلمة المرور فوراً وأخبرنا.",
+          }),
         ],
-        action: { label: "Sign in", url: appLink("/sign-in") },
-        ...(env.SUPPORT_EMAIL ? { footnote: `Questions? Write to ${env.SUPPORT_EMAIL}.` } : {}),
+        action: { label: pick(locale, { en: "Sign in", ar: "تسجيل الدخول" }), url: appLink("/sign-in") },
+        ...(env.SUPPORT_EMAIL
+          ? {
+              footnote: pick(locale, { en: `Questions? Write to ${env.SUPPORT_EMAIL}.`, ar: `لديك سؤال؟ راسلنا على ${env.SUPPORT_EMAIL}.` }),
+            }
+          : {}),
       });
     },
     onExistingUserSignUp: async ({ user }) => {
+      const locale = await localeForUser(user.id);
       await authMail.send({
         to: user.email,
-        subject: "You already have an FinanceOS account",
-        heading: "You already have an account",
+        locale,
+        subject: pick(locale, { en: "You already have an FinanceOS account", ar: "لديك حساب FinanceOS بالفعل" }),
+        heading: pick(locale, { en: "You already have an account", ar: "لديك حساب بالفعل" }),
         paragraphs: [
-          "Someone tried to create an FinanceOS account with this email address, but it already has one.",
-          "If that was you, sign in instead, or reset your password if you have forgotten it.",
+          pick(locale, {
+            en: "Someone tried to create an FinanceOS account with this email address, but it already has one.",
+            ar: "حاول أحد إنشاء حساب FinanceOS بعنوان البريد هذا، لكن لديه حساب بالفعل.",
+          }),
+          pick(locale, {
+            en: "If that was you, sign in instead, or reset your password if you have forgotten it.",
+            ar: "إن كنت أنت، فسجّل الدخول، أو أعد تعيين كلمة المرور إن نسيتها.",
+          }),
         ],
-        action: { label: "Sign in", url: appLink("/sign-in") },
-        footnote: "If this was not you, you can ignore this email. Nothing has changed.",
+        action: { label: pick(locale, { en: "Sign in", ar: "تسجيل الدخول" }), url: appLink("/sign-in") },
+        footnote: pick(locale, {
+          en: "If this was not you, you can ignore this email. Nothing has changed.",
+          ar: "إن لم تكن أنت، فيمكنك تجاهل هذه الرسالة. لم يتغيّر شيء.",
+        }),
       });
     },
   },
@@ -202,25 +237,45 @@ export const auth = betterAuth({
     expiresIn: VERIFICATION_TTL_SECONDS,
     sendVerificationEmail: async ({ user, url, token }) => {
       const claims = tokenClaims(token);
+      const locale = await localeForUser(user.id);
       if (claims.updateTo && claims.requestType === "change-email-verification") {
         await authMail.send({
           to: claims.updateTo,
-          subject: "Confirm your new email address",
-          heading: "Confirm your new email address",
-          paragraphs: [`Confirm ${claims.updateTo} as the new sign-in address of your FinanceOS account.`],
-          action: { label: "Confirm new email", url: landOn(url, "email-changed") },
-          footnote: "This link expires in 24 hours. Until you confirm, you keep signing in with your current address.",
+          locale,
+          subject: pick(locale, { en: "Confirm your new email address", ar: "أكّد عنوان بريدك الجديد" }),
+          heading: pick(locale, { en: "Confirm your new email address", ar: "أكّد عنوان بريدك الجديد" }),
+          paragraphs: [
+            pick(locale, {
+              en: `Confirm ${claims.updateTo} as the new sign-in address of your FinanceOS account.`,
+              ar: `أكّد أن ${claims.updateTo} هو عنوان تسجيل الدخول الجديد لحسابك في FinanceOS.`,
+            }),
+          ],
+          action: { label: pick(locale, { en: "Confirm new email", ar: "أكّد البريد الجديد" }), url: landOn(url, "email-changed") },
+          footnote: pick(locale, {
+            en: "This link expires in 24 hours. Until you confirm, you keep signing in with your current address.",
+            ar: "تنتهي صلاحية هذا الرابط خلال 24 ساعة. إلى أن تؤكّد، ستبقى تسجّل الدخول بعنوانك الحالي.",
+          }),
         });
         return;
       }
       await authMail.send({
         to: user.email,
-        subject: "Verify your email for FinanceOS",
-        preview: "One click to finish setting up your account.",
-        heading: "Confirm your email address",
-        paragraphs: [`Hi ${firstName(user.name)},`, "Confirm this is your email address to finish setting up FinanceOS."],
-        action: { label: "Verify email", url: landOn(url, "verified") },
-        footnote: "This link expires in 24 hours. If you did not create an FinanceOS account, you can ignore this email.",
+        locale,
+        subject: pick(locale, { en: "Verify your email for FinanceOS", ar: "تحقق من بريدك الإلكتروني في FinanceOS" }),
+        preview: pick(locale, { en: "One click to finish setting up your account.", ar: "نقرة واحدة لإكمال إعداد حسابك." }),
+        heading: pick(locale, { en: "Confirm your email address", ar: "أكّد عنوان بريدك الإلكتروني" }),
+        paragraphs: [
+          pick(locale, { en: `Hi ${firstName(user.name)},`, ar: `مرحباً ${firstName(user.name)}،` }),
+          pick(locale, {
+            en: "Confirm this is your email address to finish setting up FinanceOS.",
+            ar: "أكّد أن هذا عنوان بريدك الإلكتروني لإكمال إعداد FinanceOS.",
+          }),
+        ],
+        action: { label: pick(locale, { en: "Verify email", ar: "تحقق من البريد" }), url: landOn(url, "verified") },
+        footnote: pick(locale, {
+          en: "This link expires in 24 hours. If you did not create an FinanceOS account, you can ignore this email.",
+          ar: "تنتهي صلاحية هذا الرابط خلال 24 ساعة. إن لم تنشئ حساب FinanceOS، فيمكنك تجاهل هذه الرسالة.",
+        }),
       });
     },
   },
@@ -229,20 +284,28 @@ export const auth = betterAuth({
       enabled: true,
       // A verified address approves the change first; the new address then confirms it.
       sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
+        const locale = await localeForUser(user.id);
         await authMail.send({
           to: user.email,
-          subject: "Approve your email change",
-          heading: "Approve your email change",
+          locale,
+          subject: pick(locale, { en: "Approve your email change", ar: "وافق على تغيير بريدك الإلكتروني" }),
+          heading: pick(locale, { en: "Approve your email change", ar: "وافق على تغيير بريدك الإلكتروني" }),
           paragraphs: [
-            `Hi ${firstName(user.name)},`,
-            "Someone, hopefully you, asked to change the sign-in email of your FinanceOS account. If this was you, approve it below and we will send a last link to the new address.",
+            pick(locale, { en: `Hi ${firstName(user.name)},`, ar: `مرحباً ${firstName(user.name)}،` }),
+            pick(locale, {
+              en: "Someone, hopefully you, asked to change the sign-in email of your FinanceOS account. If this was you, approve it below and we will send a last link to the new address.",
+              ar: "طلب شخص ما، نأمل أن يكون أنت، تغيير بريد تسجيل الدخول في حساب FinanceOS. إن كنت أنت، فوافق بالزر أدناه وسنرسل رابطاً أخيراً إلى البريد الجديد.",
+            }),
           ],
           details: [
-            { label: "Current email", value: user.email },
-            { label: "New email", value: newEmail },
+            { label: pick(locale, { en: "Current email", ar: "البريد الحالي" }), value: user.email },
+            { label: pick(locale, { en: "New email", ar: "البريد الجديد" }), value: newEmail },
           ],
-          action: { label: "Approve the change", url: landOn(url, "change-confirmed") },
-          footnote: "If you did not ask for this, ignore this email and consider changing your password. Your email stays the same.",
+          action: { label: pick(locale, { en: "Approve the change", ar: "وافق على التغيير" }), url: landOn(url, "change-confirmed") },
+          footnote: pick(locale, {
+            en: "If you did not ask for this, ignore this email and consider changing your password. Your email stays the same.",
+            ar: "إن لم تطلب ذلك، فتجاهل هذه الرسالة وفكّر في تغيير كلمة المرور. يبقى بريدك كما هو.",
+          }),
         });
       },
     },

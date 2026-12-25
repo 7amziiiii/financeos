@@ -3,8 +3,8 @@ import { PageShell } from "@/components/app/page-shell";
 import { AddGoalButton, GoalsView } from "@/components/planning/goals-view";
 import { api } from "@/lib/api/server";
 import type { GoalList } from "@/lib/api/types/planning";
-import { getRequestLocale } from "@/lib/locale-server";
 import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();

@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient, safeNext } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
-import { AuthHeader, ResendVerification } from "../auth-form";
 import { useLocale } from "@/lib/locale-context";
+import { AuthHeader, ResendVerification } from "../auth-form";
 
 const TONES = {
   success: "bg-success/10 text-success-foreground",
@@ -88,11 +88,7 @@ export function VerifyEmailView() {
         icon={expired ? Clock : TriangleAlert}
         tone={expired ? "warning" : "error"}
         title={expired ? t("public.auth.expired") : t("public.auth.verifyDoesNotWork")}
-        description={
-          expired
-            ? t("public.auth.verifyExpired")
-            : t("public.auth.verifyInvalid")
-        }
+        description={expired ? t("public.auth.verifyExpired") : t("public.auth.verifyInvalid")}
       >
         <ResendForAddress next={next} initial={email} />
         <p className="text-center text-sm text-muted-foreground">
@@ -106,12 +102,7 @@ export function VerifyEmailView() {
 
   if (status === "verified" || (!status && sessionUser?.emailVerified)) {
     return (
-      <Frame
-        icon={CircleCheck}
-        tone="success"
-        title={t("public.auth.verified")}
-        description={t("public.auth.verifiedDescription")}
-      >
+      <Frame icon={CircleCheck} tone="success" title={t("public.auth.verified")} description={t("public.auth.verifiedDescription")}>
         {/* A full page load, so the app renders with the new session. */}
         <Button className="w-full" render={<a href={next} />}>
           {t("public.auth.continue")}
@@ -122,12 +113,7 @@ export function VerifyEmailView() {
 
   if (status === "change-confirmed") {
     return (
-      <Frame
-        icon={MailCheck}
-        tone="info"
-        title={t("public.auth.changeEmailTitle")}
-        description={t("public.auth.changeEmailDescription")}
-      >
+      <Frame icon={MailCheck} tone="info" title={t("public.auth.changeEmailTitle")} description={t("public.auth.changeEmailDescription")}>
         <Button variant="outline" className="w-full" render={<a href={next === "/" ? "/settings/profile" : next} />}>
           {t("public.auth.backSettings")}
         </Button>
@@ -151,17 +137,7 @@ export function VerifyEmailView() {
         icon={MailCheck}
         tone="info"
         title={params.get("email") ? t("public.auth.checkInbox") : t("public.auth.verifyEmail")}
-        description={
-          params.get("email") ? (
-            <>
-              {t("public.auth.verifyToContinue", { email })}
-            </>
-          ) : (
-            <>
-              {t("public.auth.confirmWithLink", { email })}
-            </>
-          )
-        }
+        description={params.get("email") ? <>{t("public.auth.verifyToContinue", { email })}</> : <>{t("public.auth.confirmWithLink", { email })}</>}
       >
         <ResendVerification email={email} next={next} label={params.get("email") ? t("public.auth.resend") : t("public.auth.sendLink")} />
       </Frame>

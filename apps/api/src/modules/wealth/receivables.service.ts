@@ -7,6 +7,7 @@ import { contextFor, todayFor, type WorkspaceContext } from "../../common/contex
 import { assertFound, conflict, unprocessable } from "../../common/errors.js";
 import { db, type Executor } from "../../db/index.js";
 import { categories, counterparties, financialAccounts, inboxItems, projects, receivables, transactions, workspaces } from "../../db/schema/index.js";
+import { pick } from "../../i18n/locale.js";
 import { CounterpartiesService } from "../ledger/catalog.service.js";
 import { FxService } from "../ledger/fx.service.js";
 import { assertInWorkspace } from "../ledger/references.js";
@@ -490,6 +491,8 @@ export class ReceivablesService {
         const what = item.kind === "invoice" ? `${item.title}${item.reference ? ` (${item.reference})` : ""}` : item.title;
         const title = `${what} is ${item.daysOverdue} day${item.daysOverdue === 1 ? "" : "s"} overdue`;
         const body = `${item.counterpartyName} still owes ${owed}, due ${item.dueDate}.`;
+        const titleAr = `${what} متأخر ${item.daysOverdue === 1 ? "يوماً واحداً" : item.daysOverdue === 2 ? "يومين" : `${item.daysOverdue} أيام`}`;
+        const bodyAr = `ما زال ${item.counterpartyName} مديناً بمبلغ ${owed}، والاستحقاق في ${item.dueDate}.`;
         const severity = milestone >= 30 ? ("critical" as const) : ("warning" as const);
         const href = `/wealth/receivables?focus=${item.id}`;
         await this.inbox.upsert(
@@ -499,6 +502,7 @@ export class ReceivablesService {
             severity,
             title,
             body,
+            i18n: { "ar-PS": { title: titleAr, body: bodyAr } },
             data: { receivableId: item.id, amount: item.remaining, currency: item.currency, daysOverdue: item.daysOverdue, milestone, href },
             entityType: "receivable",
             entityId: item.id,
@@ -511,8 +515,8 @@ export class ReceivablesService {
             workspaceId: ctx.workspaceId,
             kind: "receivable_overdue",
             severity,
-            title,
-            body,
+            title: (locale) => pick(locale, { en: title, ar: titleAr }),
+            body: (locale) => pick(locale, { en: body, ar: bodyAr }),
             link: href,
             entityType: "receivable",
             entityId: item.id,

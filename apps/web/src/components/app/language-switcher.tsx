@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import type { LOCALES } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
-import { LOCALES } from "@/lib/i18n";
 
 export function LanguageSwitcher({ className }: { className?: string }) {
   const { locale, setLocale, t } = useLocale();

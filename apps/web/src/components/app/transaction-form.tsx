@@ -26,9 +26,9 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Account, Category, Project, Transaction, TransactionDetail } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { formatMonth } from "@/lib/format-client";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache, useApi } from "@/lib/use-api";
-import { useLocale } from "@/lib/locale-context";
 
 const NONE = "__none__";
 const PRIMARY: TransactionType[] = ["expense", "income", "transfer"];
@@ -36,7 +36,18 @@ const PRIMARY: TransactionType[] = ["expense", "income", "transfer"];
 const NEEDS_PROOF: TransactionType[] = ["income", "expense"];
 const MORE: TransactionType[] = ["refund", "adjustment", "investment", "asset_purchase", "debt_payment", "loan", "equity"];
 
-const TYPE_KEYS: Record<TransactionType, string> = { expense: "expense", income: "income", transfer: "transfer", refund: "refund", adjustment: "adjustment", investment: "investment", asset_purchase: "assetPurchase", debt_payment: "debtPayment", loan: "loan", equity: "equity" };
+const TYPE_KEYS: Record<TransactionType, string> = {
+  expense: "expense",
+  income: "income",
+  transfer: "transfer",
+  refund: "refund",
+  adjustment: "adjustment",
+  investment: "investment",
+  asset_purchase: "assetPurchase",
+  debt_payment: "debtPayment",
+  loan: "loan",
+  equity: "equity",
+};
 
 type FormState = {
   type: TransactionType;
@@ -199,9 +210,7 @@ export function TransactionFormDialog({
     // Income and expenses need their invoice, receipt or proof of payment. Edits wait until the saved files have loaded.
     const attachmentsKnown = !transaction || Boolean(savedAttachments || detail.data || attachmentsTouched);
     if (NEEDS_PROOF.includes(form.type) && attachmentsKnown && attachments.length === 0)
-      return setError(
-        t("shell.form.attachProof", { proof: t(form.type === "income" ? "shell.form.proof" : "shell.form.receipt") }),
-      );
+      return setError(t("shell.form.attachProof", { proof: t(form.type === "income" ? "shell.form.proof" : "shell.form.receipt") }));
     const accountAmount = needsAccountAmount && form.accountAmount ? parseMoneyInput(form.accountAmount, account?.currency ?? form.currency) : null;
     const toAccountAmount = needsToAmount && form.toAccountAmount ? parseMoneyInput(form.toAccountAmount, toAccount?.currency ?? form.currency) : null;
 
@@ -228,7 +237,9 @@ export function TransactionFormDialog({
       const saved = transaction
         ? await clientApi<Transaction>(`/transactions/${transaction.id}`, { method: "PATCH", body })
         : await clientApi<Transaction>("/transactions", { method: "POST", body });
-      toast.success(transaction ? t("shell.form.transactionUpdated") : t("shell.form.transactionRecorded", { type: t(`shell.form.${TYPE_KEYS[form.type]}` as never) }));
+      toast.success(
+        transaction ? t("shell.form.transactionUpdated") : t("shell.form.transactionRecorded", { type: t(`shell.form.${TYPE_KEYS[form.type]}` as never) }),
+      );
       invalidateApiCache("/accounts");
       if (transaction) invalidateApiCache(`/transactions/${transaction.id}`);
       savedRef.current = true;
@@ -317,7 +328,9 @@ export function TransactionFormDialog({
                       variant={form.direction === direction ? "default" : "outline"}
                       onClick={() => set("direction", direction)}
                     >
-                      {t(`shell.form.${({ refund: direction === "in" ? "refundReceived" : "refundIssued", adjustment: direction === "in" ? "increaseBalance" : "decreaseBalance", investment: direction === "in" ? "withdrawalSale" : "contribution", debt_payment: direction === "in" ? "repaymentReceived" : "paymentMade", loan: direction === "in" ? "borrowed" : "lent", equity: direction === "in" ? "ownerCapitalIn" : "ownerDrawingOut" } as Record<string, string>)[form.type]}` as never)}
+                      {t(
+                        `shell.form.${({ refund: direction === "in" ? "refundReceived" : "refundIssued", adjustment: direction === "in" ? "increaseBalance" : "decreaseBalance", investment: direction === "in" ? "withdrawalSale" : "contribution", debt_payment: direction === "in" ? "repaymentReceived" : "paymentMade", loan: direction === "in" ? "borrowed" : "lent", equity: direction === "in" ? "ownerCapitalIn" : "ownerDrawingOut" } as Record<string, string>)[form.type]}` as never,
+                      )}
                     </Button>
                   ))}
                 </div>
@@ -357,7 +370,11 @@ export function TransactionFormDialog({
             <div className={cn("grid gap-3", form.type === "transfer" ? "grid-cols-2" : "grid-cols-1")}>
               <div className="space-y-1">
                 <Label htmlFor={`${id}-account`}>
-                  {form.type === "transfer" ? t("shell.form.from") : rules.directions.includes("in") && form.direction === "in" ? t("shell.form.intoAccount") : t("shell.form.account")}
+                  {form.type === "transfer"
+                    ? t("shell.form.from")
+                    : rules.directions.includes("in") && form.direction === "in"
+                      ? t("shell.form.intoAccount")
+                      : t("shell.form.account")}
                 </Label>
                 {accountSelect(form.accountId, (v) => set("accountId", v), undefined, `${id}-account`)}
               </div>
@@ -371,9 +388,7 @@ export function TransactionFormDialog({
 
             {needsAccountAmount && account && (
               <div className="space-y-1">
-                <Label htmlFor={`${id}-charged`}>
-                  {t("shell.form.chargedTo", { name: account.name, currency: account.currency })}
-                </Label>
+                <Label htmlFor={`${id}-charged`}>{t("shell.form.chargedTo", { name: account.name, currency: account.currency })}</Label>
                 <Input
                   id={`${id}-charged`}
                   inputMode="decimal"
@@ -386,9 +401,7 @@ export function TransactionFormDialog({
             )}
             {needsToAmount && toAccount && (
               <div className="space-y-1">
-                <Label htmlFor={`${id}-received`}>
-                  {t("shell.form.receivedIn", { name: toAccount.name, currency: toAccount.currency })}
-                </Label>
+                <Label htmlFor={`${id}-received`}>{t("shell.form.receivedIn", { name: toAccount.name, currency: toAccount.currency })}</Label>
                 <Input
                   id={`${id}-received`}
                   inputMode="decimal"
@@ -481,7 +494,12 @@ export function TransactionFormDialog({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor={`${id}-reference`}>{t("shell.form.reference")}</Label>
-                <Input id={`${id}-reference`} value={form.reference} onChange={(e) => set("reference", e.target.value)} placeholder={t("shell.form.referencePlaceholder")} />
+                <Input
+                  id={`${id}-reference`}
+                  value={form.reference}
+                  onChange={(e) => set("reference", e.target.value)}
+                  placeholder={t("shell.form.referencePlaceholder")}
+                />
               </div>
             </div>
             <div className="space-y-1">
@@ -493,11 +511,7 @@ export function TransactionFormDialog({
               onChange={changeAttachments}
               label={`${t(form.type === "income" ? "shell.form.invoiceProof" : "shell.form.invoiceReceipt")}${NEEDS_PROOF.includes(form.type) ? t("shell.form.required") : ""}`}
               disabled={Boolean(transaction && !savedAttachments && !detail.data && !attachmentsTouched)}
-              hint={
-                transaction && !savedAttachments && !detail.data
-                  ? t("shell.form.loadingAttachments")
-                  : t("shell.form.attachmentHint")
-              }
+              hint={transaction && !savedAttachments && !detail.data ? t("shell.form.loadingAttachments") : t("shell.form.attachmentHint")}
             />
             {error && (
               <p role="alert" className="rounded-lg bg-destructive/8 px-3 py-2 text-sm text-destructive-foreground">

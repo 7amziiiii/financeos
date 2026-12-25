@@ -161,7 +161,9 @@ export function MarkPaidDialog({ target, onClose, onDone }: { target: PayTarget 
             <DialogTitle>{target ? pk(t, "recordTitle", { name: target.name, noun }) : pk(t, "recordGeneric")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
-            {target && <p className="text-sm text-muted-foreground">{pk(t, "dueLine", { date: day(target.dueDate), amount: money(target.amount, target.currency) })}</p>}
+            {target && (
+              <p className="text-sm text-muted-foreground">{pk(t, "dueLine", { date: day(target.dueDate), amount: money(target.amount, target.currency) })}</p>
+            )}
             {candidates && (
               <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
                 <p className="flex items-center gap-1.5 text-sm font-medium text-amber-700 dark:text-amber-300">
@@ -175,7 +177,8 @@ export function MarkPaidDialog({ target, onClose, onDone }: { target: PayTarget 
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium">{candidate.merchant ?? candidate.description ?? pk(t, "transaction")}</p>
                           <p className="text-xs text-muted-foreground">
-                            {day(candidate.date)} · {candidate.accountName ?? pk(t, "noAccount")} · {pk(t, "match", { percent: Math.round(candidate.score * 100) })}
+                            {day(candidate.date)} · {candidate.accountName ?? pk(t, "noAccount")} ·{" "}
+                            {pk(t, "match", { percent: Math.round(candidate.score * 100) })}
                           </p>
                           <p className="text-[11px] text-muted-foreground">{candidate.reasons.join(" · ")}</p>
                         </div>
@@ -240,9 +243,7 @@ export function MarkPaidDialog({ target, onClose, onDone }: { target: PayTarget 
                     amount: money(parsed, target.currency),
                     what: pk(t, target.renewal ? "futureRenewals" : "futurePayments"),
                   })}
-                  <span className="block text-xs text-muted-foreground">
-                    {pk(t, "keepOld", { noun, amount: money(target.amount, target.currency) })}
-                  </span>
+                  <span className="block text-xs text-muted-foreground">{pk(t, "keepOld", { noun, amount: money(target.amount, target.currency) })}</span>
                 </span>
               </label>
             )}
@@ -313,9 +314,7 @@ export function SkipDialog({ target, onClose }: { target: SkipTarget | null; onC
           <CenterTitle>{pk(t, "skipTitle", { name: target?.name ?? "" })}</CenterTitle>
         </CenterHeader>
         <CenterPanel className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            {pk(t, "skipBody", { date: target ? formatDay(target.dueDate, "medium", dateLocale) : "" })}
-          </p>
+          <p className="text-sm text-muted-foreground">{pk(t, "skipBody", { date: target ? formatDay(target.dueDate, "medium", dateLocale) : "" })}</p>
           <Field label={pk(t, "skipWhy")} htmlFor={`${id}-note`}>
             <Input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} placeholder={pk(t, "skipPlaceholder")} />
           </Field>
@@ -334,19 +333,17 @@ export function SkipDialog({ target, onClose }: { target: SkipTarget | null; onC
 }
 
 /** Puts a paid or skipped occurrence back to scheduled. */
-export async function undoPayment(occurrenceId: string, router: ReturnType<typeof useRouter>, t: (key: MessageKey, vars?: Record<string, string | number>) => string) {
+export async function undoPayment(
+  occurrenceId: string,
+  router: ReturnType<typeof useRouter>,
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string,
+) {
   try {
     const result = await clientApi<{ voidedTransactionId: string | null; unlinkedTransactionId: string | null }>(`/occurrences/${occurrenceId}/undo`, {
       method: "POST",
       body: {},
     });
-    toast.success(
-      result.voidedTransactionId
-        ? pk(t, "undoneVoid")
-        : result.unlinkedTransactionId
-          ? pk(t, "undoneUnlinked")
-          : pk(t, "backScheduled"),
-    );
+    toast.success(result.voidedTransactionId ? pk(t, "undoneVoid") : result.unlinkedTransactionId ? pk(t, "undoneUnlinked") : pk(t, "backScheduled"));
     refreshPlanning(router);
     return true;
   } catch (err) {

@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteSection } from "@/components/marketing/site-chrome";
 import { SupportForm } from "@/components/marketing/support-form";
+import { type MessageKey, translate } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/locale-server";
-import { translate, type MessageKey } from "@/lib/i18n";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
@@ -27,6 +27,7 @@ export default async function ContactPage() {
           </div>
           <ul className="space-y-4">
             {TOPIC_ICONS.map((Icon, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never reorders
               <li key={index} className="flex gap-3">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
                   <Icon className="size-4.5" aria-hidden />

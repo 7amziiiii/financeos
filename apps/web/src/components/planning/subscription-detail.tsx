@@ -14,8 +14,8 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import { fileUrl } from "@/lib/api/files";
 import type { OccurrenceView, SubscriptionDetail } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
-import { useLocale } from "@/lib/locale-context";
 import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
 import { ConfirmDialog, OccurrenceTable } from "./occurrence-history";
@@ -76,14 +76,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
   };
 
   const cancel = async () => {
-    if (
-      await act(
-        "cancel",
-        `/subscriptions/${s.id}/cancel`,
-        { effectiveDate: effectiveDate || null, reason: reason.trim() || null },
-        d("cancelledToast"),
-      )
-    ) {
+    if (await act("cancel", `/subscriptions/${s.id}/cancel`, { effectiveDate: effectiveDate || null, reason: reason.trim() || null }, d("cancelledToast"))) {
       setCancelOpen(false);
     }
   };
@@ -354,9 +347,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
         open={undoing !== null}
         onOpenChange={(open) => !open && setUndoing(null)}
         title={d("undo.title")}
-        description={
-          undoing?.transaction?.createdByPayment ? d("undo.createdByPayment") : undoing?.transaction ? d("undo.linked") : d("undo.plain")
-        }
+        description={undoing?.transaction?.createdByPayment ? d("undo.createdByPayment") : undoing?.transaction ? d("undo.linked") : d("undo.plain")}
         confirmLabel={d("undo.confirm")}
         busy={busy === "undo"}
         onConfirm={async () => {

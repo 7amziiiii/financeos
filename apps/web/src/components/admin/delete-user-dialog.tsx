@@ -69,11 +69,7 @@ export function DeleteUserDialog({ user, onOpenChange }: { user: { id: string; e
         <AlertDialogHeader>
           <AlertDialogTitle>{t("adminUi.deleteUser.title", { email: user?.email ?? "" })}</AlertDialogTitle>
           <AlertDialogDescription>
-            {!check
-              ? t("adminUi.deleteUser.checking")
-              : !check.canDelete
-                ? t("adminUi.deleteUser.blocked")
-                : t("adminUi.deleteUser.deletable")}
+            {!check ? t("adminUi.deleteUser.checking") : !check.canDelete ? t("adminUi.deleteUser.blocked") : t("adminUi.deleteUser.deletable")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {check && (
@@ -81,9 +77,7 @@ export function DeleteUserDialog({ user, onOpenChange }: { user: { id: string; e
             {check.blocking.length > 0 && (
               <p className="rounded-lg bg-destructive/8 px-3 py-2 text-destructive-foreground">
                 {t("adminUi.deleteUser.shared", {
-                  list: check.blocking
-                    .map((w) => t("adminUi.deleteUser.sharedItem", { name: w.name, count: n(w.otherMembers) }))
-                    .join(", "),
+                  list: check.blocking.map((w) => t("adminUi.deleteUser.sharedItem", { name: w.name, count: n(w.otherMembers) })).join(", "),
                 })}
               </p>
             )}

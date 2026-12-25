@@ -10,8 +10,8 @@ import { ForecastChart } from "@/components/charts/charts";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 import { formatDay } from "@/lib/format";
-import { useLocale } from "@/lib/locale-context";
 import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import type { Forecast } from "./types";
 
 const KIND_KEYS: Record<string, MessageKey> = {
@@ -72,17 +72,28 @@ export function ForecastView({ forecast }: { forecast: Forecast }) {
                 date: formatDay(forecast.lowest.date, "medium", dateLocale),
                 floor: money(forecast.threshold),
               })
-            : t("planningUi.forecastScreen.belowNoFloor", { amount: money(forecast.lowest.balance), date: formatDay(forecast.lowest.date, "medium", dateLocale) })}
+            : t("planningUi.forecastScreen.belowNoFloor", {
+                amount: money(forecast.lowest.balance),
+                date: formatDay(forecast.lowest.date, "medium", dateLocale),
+              })}
         </p>
       )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Wallet} label={t("planningUi.forecastScreen.cashToday")} value={compact(forecast.startBalance)} hint={t("planningUi.forecastScreen.cashTodayHint")} href="/accounts" />
+        <StatCard
+          icon={Wallet}
+          label={t("planningUi.forecastScreen.cashToday")}
+          value={compact(forecast.startBalance)}
+          hint={t("planningUi.forecastScreen.cashTodayHint")}
+          href="/accounts"
+        />
         <StatCard
           icon={forecast.endBalance >= forecast.startBalance ? TrendingUp : TrendingDown}
           label={t("planningUi.forecastScreen.inDaysEstimate", { days: forecast.horizonDays })}
           value={compact(forecast.endBalance)}
-          hint={t("planningUi.forecastScreen.changeLabel", { amount: money(forecast.endBalance - forecast.startBalance, undefined, { signed: true, compact: true }) })}
+          hint={t("planningUi.forecastScreen.changeLabel", {
+            amount: money(forecast.endBalance - forecast.startBalance, undefined, { signed: true, compact: true }),
+          })}
         />
         <StatCard
           icon={AlertTriangle}
@@ -124,7 +135,9 @@ export function ForecastView({ forecast }: { forecast: Forecast }) {
                       <span className="text-xs text-muted-foreground">
                         {t("planningUi.forecastScreen.eventMeta", {
                           kind: KIND_KEYS[event.kind] ? t(KIND_KEYS[event.kind] as MessageKey) : event.kind,
-                          certainty: t(event.certainty === "confirmed" ? "planningUi.forecastScreen.certaintyConfirmed" : "planningUi.forecastScreen.certaintyExpected"),
+                          certainty: t(
+                            event.certainty === "confirmed" ? "planningUi.forecastScreen.certaintyConfirmed" : "planningUi.forecastScreen.certaintyExpected",
+                          ),
                         })}
                       </span>
                     </span>

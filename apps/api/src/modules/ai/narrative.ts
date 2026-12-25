@@ -1,5 +1,7 @@
 import { formatMoney } from "@financeos/core";
 import type { WorkspaceContext } from "../../common/context.js";
+import { type Locale, localeForUser } from "../../i18n/locale.js";
+import { NARRATIVE_SYSTEM_PROMPT_AR, reportFactsAr } from "../../i18n/report-copy.ar.js";
 import type { ReportData } from "../analytics/reports.service.js";
 import type { AiGateway } from "./gateway/ai.gateway.js";
 
@@ -17,8 +19,9 @@ function pct(current: number, previous: number): string | null {
 }
 
 /** The report snapshot as sentences of fact, with every number already formatted. */
-export function reportFacts(data: ReportData, locale = "en-IN"): string[] {
+export function reportFacts(data: ReportData, locale = "en-IN", uiLocale: Locale = "en"): string[] {
   const money = (minor: number) => formatMoney(minor, data.baseCurrency, { locale });
+  if (uiLocale === "ar-PS") return reportFactsAr(data, money);
   const business = data.workspaceKind === "business";
   const facts: string[] = [`Period: ${data.range.from} to ${data.range.to}.`];
   const incomeChange = pct(data.income, data.previous.income);
@@ -63,10 +66,11 @@ export function onlyKnownNumbers(narrative: string, facts: string[]): boolean {
 export function narrativeWriter(gateway: AiGateway) {
   return async (ctx: WorkspaceContext, data: ReportData): Promise<{ text: string; provider: string; model: string } | null> => {
     if (!gateway.configured) return null;
-    const facts = reportFacts(data);
+    const uiLocale = await localeForUser(ctx.userId);
+    const facts = reportFacts(data, "en-IN", uiLocale);
     const result = await gateway.summarize(ctx, {
-      system: NARRATIVE_SYSTEM_PROMPT,
-      prompt: `Facts:\n${facts.map((fact) => `- ${fact}`).join("\n")}\n\nWrite the narrative.`,
+      system: uiLocale === "ar-PS" ? NARRATIVE_SYSTEM_PROMPT_AR : NARRATIVE_SYSTEM_PROMPT,
+      prompt: `Facts:\n${facts.map((fact) => `- ${fact}`).join("\n")}\n\n${uiLocale === "ar-PS" ? "اكتب الفقرة الموجزة بالعربية." : "Write the narrative."}`,
       maxTokens: 4000,
       effort: "low",
       feature: "report.narrative",

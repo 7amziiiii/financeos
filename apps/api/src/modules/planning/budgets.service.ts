@@ -17,6 +17,7 @@ import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { assertFound, unprocessable } from "../../common/errors.js";
 import { db, type Executor } from "../../db/index.js";
 import { budgets, categories, inboxItems, projects, transactions } from "../../db/schema/index.js";
+import { pick } from "../../i18n/locale.js";
 import { CategoriesService } from "../ledger/catalog.service.js";
 import { assertInWorkspace } from "../ledger/references.js";
 import { AuditService } from "../system/audit.service.js";
@@ -333,6 +334,13 @@ export class BudgetsService {
               : `${budget.name} has used its whole budget`
             : `${budget.name} has used ${metrics.utilization}% of its budget`;
         const body = `Spent ${money(metrics.actual)} of ${money(budget.amount)} between ${range.from} and ${range.to === OPEN_END ? "now" : range.to} (${metrics.utilization}%).`;
+        const titleAr =
+          level >= 100
+            ? over
+              ? `تجاوزت ميزانية ${budget.name} حدّها`
+              : `استنفدت ميزانية ${budget.name} بالكامل`
+            : `استخدمت ${budget.name} ${metrics.utilization}% من ميزانيتها`;
+        const bodyAr = `أنفقت ${money(metrics.actual)} من أصل ${money(budget.amount)} بين ${range.from} و${range.to === OPEN_END ? "الآن" : range.to} (${metrics.utilization}%).`;
         await db.transaction(async (tx) => {
           await this.inbox.upsert(
             {
@@ -341,6 +349,7 @@ export class BudgetsService {
               severity: level >= 100 ? "critical" : "warning",
               title,
               body,
+              i18n: { "ar-PS": { title: titleAr, body: bodyAr } },
               data: {
                 budgetId: budget.id,
                 categoryId: budget.categoryId ?? undefined,
@@ -367,8 +376,8 @@ export class BudgetsService {
               workspaceId: ctx.workspaceId,
               kind: "budget_warning",
               severity: level >= 100 ? "critical" : "warning",
-              title,
-              body,
+              title: (locale) => pick(locale, { en: title, ar: titleAr }),
+              body: (locale) => pick(locale, { en: body, ar: bodyAr }),
               link: links.budget(budget.id),
               entityType: "budget",
               entityId: budget.id,

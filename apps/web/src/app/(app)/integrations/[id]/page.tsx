@@ -1,5 +1,3 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ConnectionDetailView, type DetailTab } from "@/components/integrations/connection-detail";
@@ -7,6 +5,8 @@ import { api, apiOrNull } from "@/lib/api/server";
 import { fromSearchParams } from "@/lib/api/shared";
 import type { Account, CurrentWorkspace, Project } from "@/lib/api/types";
 import type { CatalogEntry, ConnectionDetail } from "@/lib/api/types/integrations";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.connection") };

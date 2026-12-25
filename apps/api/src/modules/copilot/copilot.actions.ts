@@ -46,6 +46,7 @@ import { StorageService } from "../storage/storage.service.js";
 import { LiabilitiesService } from "../wealth/liabilities.service.js";
 import { ReceivablesService } from "../wealth/receivables.service.js";
 import { AgentMemoryService } from "./agent-memory.service.js";
+import { AR_CARD, type CardLang } from "./i18n.ar.js";
 
 type Detail = { label: string; value: string };
 /** A value that becomes a real id once the action it names is applied (a category created in the same answer). */
@@ -129,7 +130,7 @@ type Spec = {
   contractPath?: string;
   /** Business workspaces only. */
   business?: boolean;
-  prepare: (ctx: WorkspaceContext, input: never, book: ProposalBook) => Promise<Prepared>;
+  prepare: (ctx: WorkspaceContext, input: never, book: ProposalBook, lang: CardLang) => Promise<Prepared>;
   apply: (ctx: WorkspaceContext, payload: never, meta: ApplyMeta) => Promise<Applied>;
 };
 
@@ -173,10 +174,10 @@ export class CopilotActions {
   }
 
   /** Validates an input and describes the change, without making it. */
-  async prepare(ctx: WorkspaceContext, kind: CopilotActionKind, input: unknown, book = new ProposalBook()): Promise<Prepared> {
+  async prepare(ctx: WorkspaceContext, kind: CopilotActionKind, input: unknown, book = new ProposalBook(), lang: CardLang = "en"): Promise<Prepared> {
     const spec = this.spec(kind);
     const parsed = spec.inputSchema.parse(input);
-    const prepared = await spec.prepare(ctx, parsed as never, book);
+    const prepared = await spec.prepare(ctx, parsed as never, book, lang);
     const concrete = resolveRefs(prepared.payload, () => PLACEHOLDER);
     const checked = spec.contract.safeParse(spec.contractPath ? concrete[spec.contractPath] : concrete);
     if (!checked.success) {
@@ -191,14 +192,14 @@ export class CopilotActions {
   }
 
   /** Chat tools: each prepares an action and adds it to the book as a proposal. */
-  proposalTools(ctx: WorkspaceContext, book: ProposalBook): ToolDefinition[] {
+  proposalTools(ctx: WorkspaceContext, book: ProposalBook, lang: CardLang = "en"): ToolDefinition[] {
     return this.available(ctx).map((spec) => ({
       name: spec.kind,
       description: `${spec.description} Shown to the user as a card to confirm; nothing is saved until they do.`,
       inputSchema: spec.inputSchema,
       run: (input: unknown) =>
         book.serial(async () => {
-          const prepared = await this.prepare(ctx, spec.kind, input, book);
+          const prepared = await this.prepare(ctx, spec.kind, input, book, lang);
           const action: CopilotAction = { id: uuidv7(), kind: spec.kind, ...prepared, status: "proposed", result: null, error: null, updatedAt: null };
           book.actions.push(action);
           return {
@@ -415,7 +416,12 @@ export class CopilotActions {
       contract: z.ZodType;
       contractPath?: string;
       business?: boolean;
-      prepare: (ctx: WorkspaceContext, input: z.output<S>, book: ProposalBook) => Promise<Omit<Prepared, "dependsOn" | "payload"> & { payload: P }>;
+      prepare: (
+        ctx: WorkspaceContext,
+        input: z.output<S>,
+        book: ProposalBook,
+        lang: CardLang,
+      ) => Promise<Omit<Prepared, "dependsOn" | "payload"> & { payload: P }>;
       apply: (ctx: WorkspaceContext, payload: P, meta: ApplyMeta) => Promise<Applied>;
     }) => specs.push(spec as unknown as Spec);
 
@@ -439,7 +445,7 @@ export class CopilotActions {
         notes: z.string().max(2000).nullish(),
         reference: z.string().max(120).nullish().describe("bKash TrxID, invoice number…"),
       }),
-      prepare: async (ctx, input, book) => {
+      prepare: async (ctx, input, book, lang) => {
         const type = input.type as TransactionType;
         const rules = TYPE_RULES[type];
         const direction =
@@ -458,10 +464,16 @@ export class CopilotActions {
         const categoryKind = type === "income" || (type === "refund" && direction === "out") ? "income" : "expense";
         const category = usesCategory ? await this.category(ctx, input.category, categoryKind, book) : null;
         const project = await this.project(ctx, input.project, book);
+        const ar = lang === "ar";
         const warnings: string[] = [];
-        if (date > todayFor(ctx)) warnings.push(`Dated in the future (${dayText(date)})`);
-        if (code !== from.currency) warnings.push(`In ${code}; the ${from.currency} amount charged to ${from.name} is converted at your saved rate`);
-        if (usesCategory && !category) warnings.push("No category: it will be uncategorized");
+        if (date > todayFor(ctx)) warnings.push(ar ? AR_CARD.futureDated(dayText(date)) : `Dated in the future (${dayText(date)})`);
+        if (code !== from.currency)
+          warnings.push(
+            ar
+              ? AR_CARD.otherCurrency(code, from.currency, from.name)
+              : `In ${code}; the ${from.currency} amount charged to ${from.name} is converted at your saved rate`,
+          );
+        if (usesCategory && !category) warnings.push(ar ? AR_CARD.uncategorizedWarning : "No category: it will be uncategorized");
         if (typeof from.id === "string") {
           const duplicates = await this.transactions.findDuplicates(ctx, {
             date,
@@ -473,28 +485,50 @@ export class CopilotActions {
           });
           const best = duplicates[0];
           if (best && best.score >= 0.6) {
+            const what = best.transaction.merchant ?? best.transaction.description ?? (ar ? AR_CARD.unnamedTransaction : "a transaction");
+            const amountText = formatMoney(best.transaction.amount, best.transaction.currency);
             warnings.push(
-              `Possibly already recorded: ${best.transaction.merchant ?? best.transaction.description ?? "a transaction"} ${formatMoney(best.transaction.amount, best.transaction.currency)} on ${dayText(best.transaction.date)}`,
+              ar
+                ? AR_CARD.possibleDuplicate(what, amountText, dayText(best.transaction.date))
+                : `Possibly already recorded: ${what} ${amountText} on ${dayText(best.transaction.date)}`,
             );
           }
         }
         const label = TYPE_LABELS[type];
-        const where = type === "transfer" ? `${from.name} → ${to?.name}` : `${direction === "in" ? "into" : "from"} ${from.name}`;
+        const where =
+          type === "transfer"
+            ? `${from.name} → ${to?.name}`
+            : ar
+              ? `${direction === "in" ? "إلى" : "من"} ${from.name}`
+              : `${direction === "in" ? "into" : "from"} ${from.name}`;
         return {
-          title: `Record ${/^[aeiou]/i.test(label) ? "an" : "a"} ${label.toLowerCase()}`,
+          title: ar ? AR_CARD.recordTitle(AR_CARD.types[type] ?? label) : `Record ${/^[aeiou]/i.test(label) ? "an" : "a"} ${label.toLowerCase()}`,
           summary: `${formatMoney(amount, code)}${input.merchant ? ` · ${input.merchant}` : ""} · ${where} · ${dayText(date)}`,
-          details: [
-            { label: "Amount", value: formatMoney(amount, code) },
-            { label: type === "transfer" ? "From" : "Account", value: from.name },
-            ...detail("To", to?.name),
-            { label: "Date", value: dayText(date) },
-            ...detail(type === "income" ? "From" : "Merchant", input.merchant),
-            ...detail("Category", category?.name),
-            ...detail("Project", project?.name),
-            ...detail("Description", input.description),
-            ...detail("Reference", input.reference),
-            ...detail("Notes", input.notes),
-          ],
+          details: ar
+            ? [
+                { label: "المبلغ", value: formatMoney(amount, code) },
+                { label: type === "transfer" ? "من" : "الحساب", value: from.name },
+                ...detail("إلى", to?.name),
+                { label: "التاريخ", value: dayText(date) },
+                ...detail(type === "income" ? "من" : "التاجر", input.merchant),
+                ...detail("الفئة", category?.name),
+                ...detail("المشروع", project?.name),
+                ...detail("الوصف", input.description),
+                ...detail("المرجع", input.reference),
+                ...detail("ملاحظات", input.notes),
+              ]
+            : [
+                { label: "Amount", value: formatMoney(amount, code) },
+                { label: type === "transfer" ? "From" : "Account", value: from.name },
+                ...detail("To", to?.name),
+                { label: "Date", value: dayText(date) },
+                ...detail(type === "income" ? "From" : "Merchant", input.merchant),
+                ...detail("Category", category?.name),
+                ...detail("Project", project?.name),
+                ...detail("Description", input.description),
+                ...detail("Reference", input.reference),
+                ...detail("Notes", input.notes),
+              ],
           warnings,
           payload: {
             type,
@@ -546,12 +580,14 @@ export class CopilotActions {
         reference: z.string().max(120).nullish(),
         reason: z.string().max(200).nullish().describe("Why it changed, kept in the history"),
       }),
-      prepare: async (ctx, input, book) => {
+      prepare: async (ctx, input, book, lang) => {
         const before = await this.transactions.get(ctx, input.transactionId);
         if (before.status === "void") throw new Error("That transaction was voided and can't be changed");
         const changes: Record<string, unknown> = {};
         const details: Detail[] = [];
-        const change = (label: string, from: string | null, to: string) => details.push({ label, value: `${from ?? "—"} → ${to}` });
+        const ar = lang === "ar";
+        const L = (en: string) => (ar ? (AR_CARD.changeTitleAmountLabels[en] ?? en) : en);
+        const change = (label: string, from: string | null, to: string) => details.push({ label: L(label), value: `${from ?? "—"} → ${to}` });
         if (input.amount !== undefined && input.amount !== null) {
           const code = this.currencyFor(ctx, input.currency, before.currency);
           changes.amount = toMinor(input.amount, code);
@@ -575,12 +611,12 @@ export class CopilotActions {
           const kind = before.type === "income" || (before.type === "refund" && before.direction === "out") ? "income" : "expense";
           const category = await this.category(ctx, input.category, kind, book);
           changes.categoryId = category?.id ?? null;
-          change("Category", null, category?.name ?? "Uncategorized");
+          change("Category", null, category?.name ?? (ar ? AR_CARD.uncategorized : "Uncategorized"));
         }
         if (input.project) {
           const project = await this.project(ctx, input.project, book);
           changes.projectId = project?.id ?? null;
-          change("Project", null, project?.name ?? "None");
+          change("Project", null, project?.name ?? (ar ? AR_CARD.none : "None"));
         }
         for (const key of ["description", "notes", "reference"] as const) {
           const value = input[key];
@@ -592,10 +628,10 @@ export class CopilotActions {
         if (!details.length) throw new Error("Say what to change");
         if (input.reason) changes.reason = input.reason;
         return {
-          title: "Change a transaction",
-          summary: `${before.merchant ?? before.description ?? TYPE_LABELS[before.type]} ${formatMoney(before.amount, before.currency)} on ${dayText(before.date)}`,
+          title: ar ? AR_CARD.change : "Change a transaction",
+          summary: `${before.merchant ?? before.description ?? (ar ? (AR_CARD.types[before.type] ?? TYPE_LABELS[before.type]) : TYPE_LABELS[before.type])} ${formatMoney(before.amount, before.currency)} ${ar ? "بتاريخ" : "on"} ${dayText(before.date)}`,
           details,
-          warnings: changes.amount !== undefined && before.status === "posted" ? ["Changes a posted amount: balances move"] : [],
+          warnings: changes.amount !== undefined && before.status === "posted" ? [ar ? AR_CARD.balancesMove : "Changes a posted amount: balances move"] : [],
           payload: { transactionId: before.id, changes },
         };
       },
@@ -614,20 +650,29 @@ export class CopilotActions {
         transactionId: z.uuid().describe("The id from search_transactions"),
         reason: z.string().max(120).nullish().describe('Why, kept in the history: "duplicate", "wrong amount, re-recorded"…'),
       }),
-      prepare: async (ctx, input) => {
+      prepare: async (ctx, input, _book, lang) => {
         const before = await this.transactions.get(ctx, input.transactionId);
         if (before.status === "void") throw new Error("That transaction is already voided");
-        const what = before.merchant ?? before.description ?? TYPE_LABELS[before.type];
+
+        const ar = lang === "ar";
+        const what = before.merchant ?? before.description ?? (ar ? (AR_CARD.types[before.type] ?? TYPE_LABELS[before.type]) : TYPE_LABELS[before.type]);
         return {
-          title: "Void a transaction",
-          summary: `${what} ${formatMoney(before.amount, before.currency)} on ${dayText(before.date)}`,
-          details: [
-            { label: "Transaction", value: what },
-            { label: "Amount", value: formatMoney(before.amount, before.currency) },
-            { label: "Date", value: dayText(before.date) },
-            ...detail("Reason", input.reason),
-          ],
-          warnings: before.status === "posted" ? ["Balances move back as if it never happened"] : [],
+          title: ar ? AR_CARD.voidTitle : "Void a transaction",
+          summary: `${what} ${formatMoney(before.amount, before.currency)} ${ar ? "بتاريخ" : "on"} ${dayText(before.date)}`,
+          details: ar
+            ? [
+                { label: "المعاملة", value: what },
+                { label: "المبلغ", value: formatMoney(before.amount, before.currency) },
+                { label: "التاريخ", value: dayText(before.date) },
+                ...detail("السبب", input.reason),
+              ]
+            : [
+                { label: "Transaction", value: what },
+                { label: "Amount", value: formatMoney(before.amount, before.currency) },
+                { label: "Date", value: dayText(before.date) },
+                ...detail("Reason", input.reason),
+              ],
+          warnings: before.status === "posted" ? [ar ? AR_CARD.voidBalances : "Balances move back as if it never happened"] : [],
           payload: { transactionId: before.id, reason: input.reason ?? null },
         };
       },
@@ -650,19 +695,19 @@ export class CopilotActions {
         kind: z.enum(["expense", "income"]).nullish().describe("Defaults to expense"),
         parent: z.string().nullish().describe("An existing top-level category to nest it under"),
       }),
-      prepare: async (ctx, input, book) => {
+      prepare: async (ctx, input, book, lang) => {
         const kind = input.kind ?? "expense";
         const existing = (await this.categories.list(ctx)).find((c) => c.kind === kind && normalizeName(c.name) === normalizeName(input.name));
         if (existing) throw new Error(`The ${kind} category "${existing.name}" already exists; use it.`);
         const parent = input.parent ? await this.category(ctx, input.parent, kind, book) : null;
+        const ar = lang === "ar";
+        const kindText = ar ? (kind === "income" ? "دخل" : "مصروف") : kind;
         return {
-          title: "Create a category",
-          summary: `${parent ? `${parent.name} › ` : ""}${input.name} (${kind})`,
-          details: [
-            { label: "Name", value: input.name },
-            { label: "Kind", value: kind === "income" ? "Income" : "Expense" },
-            ...detail("Inside", parent?.name),
-          ],
+          title: ar ? AR_CARD.categoryTitle : "Create a category",
+          summary: `${parent ? `${parent.name} › ` : ""}${input.name} (${kindText})`,
+          details: ar
+            ? [{ label: "الاسم", value: input.name }, { label: "النوع", value: kind === "income" ? "دخل" : "مصروف" }, ...detail("ضمن", parent?.name)]
+            : [{ label: "Name", value: input.name }, { label: "Kind", value: kind === "income" ? "Income" : "Expense" }, ...detail("Inside", parent?.name)],
           warnings: [],
           payload: { name: input.name, kind, parentId: parent?.id ?? null },
         };
@@ -688,23 +733,34 @@ export class CopilotActions {
         provider: z.string().max(60).nullish().describe("bkash, nagad, rocket, brac, city, stripe…"),
         institution: z.string().max(120).nullish(),
       }),
-      prepare: async (ctx, input) => {
+      prepare: async (ctx, input, _book, lang) => {
         const existing = (await this.accounts.list(ctx, { includeArchived: true })).find((a) => normalizeName(a.name) === normalizeName(input.name));
         if (existing) throw new Error(`An account called "${existing.name}" already exists.`);
         const code = this.currencyFor(ctx, input.currency);
         const opening = toMinor(input.openingBalance ?? 0, code);
         const openingDate = this.date(ctx, input.openingDate, "opening date");
+        const ar = lang === "ar";
+        const kindText = ar ? (AR_CARD.accountKinds[input.kind] ?? input.kind) : input.kind.replace(/_/g, " ");
         return {
-          title: "Add an account",
-          summary: `${input.name} · ${input.kind.replace(/_/g, " ")} · ${formatMoney(opening, code)} on ${dayText(openingDate)}`,
-          details: [
-            { label: "Name", value: input.name },
-            { label: "Kind", value: input.kind.replace(/_/g, " ") },
-            { label: "Opening balance", value: formatMoney(opening, code) },
-            { label: "As of", value: dayText(openingDate) },
-            ...detail("Provider", input.provider),
-            ...detail("Institution", input.institution),
-          ],
+          title: ar ? AR_CARD.accountTitle : "Add an account",
+          summary: `${input.name} · ${kindText} · ${formatMoney(opening, code)} ${ar ? "بتاريخ" : "on"} ${dayText(openingDate)}`,
+          details: ar
+            ? [
+                { label: "الاسم", value: input.name },
+                { label: "النوع", value: kindText },
+                { label: "الرصيد الافتتاحي", value: formatMoney(opening, code) },
+                { label: "اعتباراً من", value: dayText(openingDate) },
+                ...detail("المزوّد", input.provider),
+                ...detail("المؤسسة", input.institution),
+              ]
+            : [
+                { label: "Name", value: input.name },
+                { label: "Kind", value: kindText },
+                { label: "Opening balance", value: formatMoney(opening, code) },
+                { label: "As of", value: dayText(openingDate) },
+                ...detail("Provider", input.provider),
+                ...detail("Institution", input.institution),
+              ],
           warnings: [],
           payload: {
             name: input.name,
@@ -734,18 +790,21 @@ export class CopilotActions {
         description: z.string().max(2000).nullish(),
         budget: money.nullish().describe("Optional budget in the workspace currency"),
       }),
-      prepare: async (ctx, input) => {
+      prepare: async (ctx, input, _book, lang) => {
         const existing = (await this.projects.list(ctx, { includeArchived: true })).find((p) => normalizeName(p.name) === normalizeName(input.name));
         if (existing) throw new Error(`A project called "${existing.name}" already exists.`);
         const budget = input.budget ? toMinor(input.budget, ctx.baseCurrency) : null;
+        const ar = lang === "ar";
         return {
-          title: "Create a project",
+          title: ar ? AR_CARD.projectTitle : "Create a project",
           summary: input.name,
-          details: [
-            { label: "Name", value: input.name },
-            ...detail("Code", input.code),
-            ...detail("Budget", budget ? formatMoney(budget, ctx.baseCurrency) : null),
-          ],
+          details: ar
+            ? [
+                { label: "الاسم", value: input.name },
+                ...detail("الرمز", input.code),
+                ...detail("الميزانية", budget ? formatMoney(budget, ctx.baseCurrency) : null),
+              ]
+            : [{ label: "Name", value: input.name }, ...detail("Code", input.code), ...detail("Budget", budget ? formatMoney(budget, ctx.baseCurrency) : null)],
           warnings: [],
           payload: { name: input.name, code: input.code ?? null, description: input.description ?? null, budgetAmount: budget },
         };
@@ -773,7 +832,7 @@ export class CopilotActions {
         autoRenew: z.boolean().nullish(),
         notes: z.string().max(2000).nullish(),
       }),
-      prepare: async (ctx, input, book) => {
+      prepare: async (ctx, input, book, lang) => {
         const account = input.account ? await this.account(ctx, input.account, book) : null;
         const code = this.currencyFor(ctx, input.currency, account?.currency);
         const amount = toMinor(input.amount, code);
@@ -781,18 +840,32 @@ export class CopilotActions {
         const startDate = this.date(ctx, input.startDate, "start date");
         const category = await this.category(ctx, input.category, "expense", book);
         const cycle = { monthly: "month", quarterly: "quarter", half_yearly: "6 months", yearly: "year" }[input.billingCycle];
+        const ar = lang === "ar";
+        const cycleAr = AR_CARD.cycles[input.billingCycle] ?? cycle;
         return {
-          title: "Track a subscription",
-          summary: `${input.provider}${input.planName ? ` ${input.planName}` : ""} · ${formatMoney(amount, code)} a ${cycle} · renews ${dayText(nextRenewalDate)}`,
-          details: [
-            { label: "Provider", value: input.provider },
-            ...detail("Plan", input.planName),
-            { label: "Price", value: `${formatMoney(amount, code)} / ${cycle}` },
-            { label: "Next renewal", value: dayText(nextRenewalDate) },
-            ...detail("Paid from", account?.name),
-            ...detail("Category", category?.name),
-            { label: "Auto-renews", value: input.autoRenew === false ? "No" : "Yes" },
-          ],
+          title: ar ? AR_CARD.subscriptionTitle : "Track a subscription",
+          summary: ar
+            ? `${input.provider}${input.planName ? ` ${input.planName}` : ""} · ${formatMoney(amount, code)} لكل ${cycleAr} · تجديد ${dayText(nextRenewalDate)}`
+            : `${input.provider}${input.planName ? ` ${input.planName}` : ""} · ${formatMoney(amount, code)} a ${cycle} · renews ${dayText(nextRenewalDate)}`,
+          details: ar
+            ? [
+                { label: "المزوّد", value: input.provider },
+                ...detail("الخطة", input.planName),
+                { label: "السعر", value: `${formatMoney(amount, code)} / ${cycleAr}` },
+                { label: "التجديد القادم", value: dayText(nextRenewalDate) },
+                ...detail("يُدفع من", account?.name),
+                ...detail("الفئة", category?.name),
+                { label: "تجديد تلقائي", value: input.autoRenew === false ? AR_CARD.no : AR_CARD.yes },
+              ]
+            : [
+                { label: "Provider", value: input.provider },
+                ...detail("Plan", input.planName),
+                { label: "Price", value: `${formatMoney(amount, code)} / ${cycle}` },
+                { label: "Next renewal", value: dayText(nextRenewalDate) },
+                ...detail("Paid from", account?.name),
+                ...detail("Category", category?.name),
+                { label: "Auto-renews", value: input.autoRenew === false ? "No" : "Yes" },
+              ],
           warnings: [],
           payload: {
             provider: input.provider,
@@ -834,25 +907,45 @@ export class CopilotActions {
         category: z.string().nullish(),
         autoPay: z.boolean().nullish().describe("Paid automatically (standing order, auto-debit)"),
       }),
-      prepare: async (ctx, input, book) => {
+      prepare: async (ctx, input, book, lang) => {
         const direction = input.kind === "salary" || input.kind === "income" ? "in" : "out";
         const account = input.account ? await this.account(ctx, input.account, book) : null;
         const code = this.currencyFor(ctx, input.currency, account?.currency);
         const amount = toMinor(input.amount, code);
         const due = this.date(ctx, input.nextDueDate, "next due date");
         const category = await this.category(ctx, input.category, direction === "in" ? "income" : "expense", book);
+        const ar = lang === "ar";
+        const freqAr = AR_CARD.frequencies[input.frequency] ?? input.frequency;
         return {
-          title: direction === "in" ? "Schedule expected income" : "Schedule a recurring bill",
-          summary: `${input.name} · ${formatMoney(amount, code)} ${input.frequency.replace("_", "-")} · next ${dayText(due)}`,
-          details: [
-            { label: "Name", value: input.name },
-            { label: "Amount", value: formatMoney(amount, code) },
-            { label: "Repeats", value: input.frequency.replace("_", "-") },
-            { label: "Next due", value: dayText(due) },
-            ...detail(direction === "in" ? "From" : "Payee", input.payee),
-            ...detail(direction === "in" ? "Into" : "Paid from", account?.name),
-            ...detail("Category", category?.name),
-          ],
+          title: ar
+            ? direction === "in"
+              ? AR_CARD.incomeScheduled
+              : AR_CARD.billScheduled
+            : direction === "in"
+              ? "Schedule expected income"
+              : "Schedule a recurring bill",
+          summary: ar
+            ? `${input.name} · ${formatMoney(amount, code)} ${freqAr} · التالي ${dayText(due)}`
+            : `${input.name} · ${formatMoney(amount, code)} ${input.frequency.replace("_", "-")} · next ${dayText(due)}`,
+          details: ar
+            ? [
+                { label: "الاسم", value: input.name },
+                { label: "المبلغ", value: formatMoney(amount, code) },
+                { label: "التكرار", value: freqAr },
+                { label: "الاستحقاق القادم", value: dayText(due) },
+                ...detail(direction === "in" ? "من" : "المستفيد", input.payee),
+                ...detail(direction === "in" ? "إلى" : "يُدفع من", account?.name),
+                ...detail("الفئة", category?.name),
+              ]
+            : [
+                { label: "Name", value: input.name },
+                { label: "Amount", value: formatMoney(amount, code) },
+                { label: "Repeats", value: input.frequency.replace("_", "-") },
+                { label: "Next due", value: dayText(due) },
+                ...detail(direction === "in" ? "From" : "Payee", input.payee),
+                ...detail(direction === "in" ? "Into" : "Paid from", account?.name),
+                ...detail("Category", category?.name),
+              ],
           warnings: [],
           payload: {
             kind: input.kind,
@@ -889,24 +982,37 @@ export class CopilotActions {
         startDate: day.nullish().describe("Defaults to the first of this month"),
         alertAtPercent: z.number().int().min(1).max(200).nullish(),
       }),
-      prepare: async (ctx, input, book) => {
+      prepare: async (ctx, input, book, lang) => {
         const category = await this.category(ctx, input.category, "expense", book);
         const project = await this.project(ctx, input.project, book);
         const amount = toMinor(input.amount, ctx.baseCurrency);
         const period = input.period ?? "monthly";
         const startDate = input.startDate ? this.date(ctx, input.startDate, "start date") : startOfMonth(todayFor(ctx));
         const name = input.name ?? `${category?.name ?? project?.name ?? "All spending"}`;
+        const ar = lang === "ar";
+        const periodAr = AR_CARD.periods[period] ?? period;
         return {
-          title: "Set a budget",
-          summary: `${name} · ${formatMoney(amount, ctx.baseCurrency)} ${period === "total" ? "in total" : period}`,
-          details: [
-            { label: "Name", value: name },
-            { label: "Limit", value: formatMoney(amount, ctx.baseCurrency) },
-            { label: "Period", value: period },
-            ...detail("Category", category?.name),
-            ...detail("Project", project?.name),
-            { label: "Starts", value: dayText(startDate) },
-          ],
+          title: ar ? AR_CARD.budgetTitle : "Set a budget",
+          summary: ar
+            ? `${name} · ${formatMoney(amount, ctx.baseCurrency)} ${periodAr}`
+            : `${name} · ${formatMoney(amount, ctx.baseCurrency)} ${period === "total" ? "in total" : period}`,
+          details: ar
+            ? [
+                { label: "الاسم", value: name },
+                { label: "الحد", value: formatMoney(amount, ctx.baseCurrency) },
+                { label: "الفترة", value: periodAr },
+                ...detail("الفئة", category?.name),
+                ...detail("المشروع", project?.name),
+                { label: "تبدأ", value: dayText(startDate) },
+              ]
+            : [
+                { label: "Name", value: name },
+                { label: "Limit", value: formatMoney(amount, ctx.baseCurrency) },
+                { label: "Period", value: period },
+                ...detail("Category", category?.name),
+                ...detail("Project", project?.name),
+                { label: "Starts", value: dayText(startDate) },
+              ],
           warnings: [],
           payload: {
             name,
@@ -942,22 +1048,34 @@ export class CopilotActions {
         alreadySaved: z.number().min(0).nullish(),
         linkedAccount: z.string().nullish().describe("A savings account whose balance is the progress"),
       }),
-      prepare: async (ctx, input, book) => {
+      prepare: async (ctx, input, book, lang) => {
         const code = this.currencyFor(ctx, input.currency);
         const linked = input.linkedAccount ? await this.account(ctx, input.linkedAccount, book) : null;
         const target = toMinor(input.targetAmount, code);
         const targetDate = input.targetDate ? this.date(ctx, input.targetDate, "target date") : null;
+        const ar = lang === "ar";
         return {
-          title: "Set a goal",
-          summary: `${input.name} · ${formatMoney(target, code)}${targetDate ? ` by ${dayText(targetDate)}` : ""}`,
-          details: [
-            { label: "Goal", value: input.name },
-            { label: "Target", value: formatMoney(target, code) },
-            ...detail("By", targetDate ? dayText(targetDate) : null),
-            ...detail("Monthly plan", input.monthlyPlan ? formatMoney(toMinor(input.monthlyPlan, code), code) : null),
-            ...detail("Already saved", input.alreadySaved ? formatMoney(toMinor(input.alreadySaved, code), code) : null),
-            ...detail("Tracks", linked?.name),
-          ],
+          title: ar ? AR_CARD.goalTitle : "Set a goal",
+          summary: ar
+            ? `${input.name} · ${formatMoney(target, code)}${targetDate ? ` بحلول ${dayText(targetDate)}` : ""}`
+            : `${input.name} · ${formatMoney(target, code)}${targetDate ? ` by ${dayText(targetDate)}` : ""}`,
+          details: ar
+            ? [
+                { label: "الهدف", value: input.name },
+                { label: "المستهدف", value: formatMoney(target, code) },
+                ...detail("بحلول", targetDate ? dayText(targetDate) : null),
+                ...detail("الخطة الشهرية", input.monthlyPlan ? formatMoney(toMinor(input.monthlyPlan, code), code) : null),
+                ...detail("المدخر حتى الآن", input.alreadySaved ? formatMoney(toMinor(input.alreadySaved, code), code) : null),
+                ...detail("يتابع", linked?.name),
+              ]
+            : [
+                { label: "Goal", value: input.name },
+                { label: "Target", value: formatMoney(target, code) },
+                ...detail("By", targetDate ? dayText(targetDate) : null),
+                ...detail("Monthly plan", input.monthlyPlan ? formatMoney(toMinor(input.monthlyPlan, code), code) : null),
+                ...detail("Already saved", input.alreadySaved ? formatMoney(toMinor(input.alreadySaved, code), code) : null),
+                ...detail("Tracks", linked?.name),
+              ],
           warnings: [],
           payload: {
             kind: input.kind ?? "savings",
@@ -1000,7 +1118,7 @@ export class CopilotActions {
         type: z.enum(["expense", "income", "transfer", "refund", "investment", "asset_purchase", "debt_payment"]).nullish(),
         name: z.string().max(80).nullish(),
       }),
-      prepare: async (ctx, input, book) => {
+      prepare: async (ctx, input, book, lang) => {
         const category = await this.category(ctx, input.category, input.categoryKind ?? (input.type === "income" ? "income" : "expense"), book);
         const project = await this.project(ctx, input.project, book);
         const account = input.account ? await this.account(ctx, input.account, book) : null;
@@ -1016,14 +1134,28 @@ export class CopilotActions {
           .filter(Boolean)
           .join(", ");
         const name = input.name ?? `${conditions[0]?.value} → ${category?.name ?? project?.name ?? account?.name ?? input.type}`;
+        const ar = lang === "ar";
+        const thenAr = [
+          category && `${AR_CARD.rule.category} ${category.name}`,
+          project && `${AR_CARD.rule.project} ${project.name}`,
+          account && `${AR_CARD.rule.account} ${account.name}`,
+          input.type && `${AR_CARD.rule.type} ${AR_CARD.types[input.type] ?? input.type}`,
+        ]
+          .filter(Boolean)
+          .join("، ");
         return {
-          title: "Add a rule",
-          summary: `When ${when}, set ${then}`,
-          details: [
-            { label: "When", value: when },
-            { label: "Set", value: then },
-          ],
-          warnings: ["Applies to transactions recorded from now on"],
+          title: ar ? AR_CARD.ruleTitle : "Add a rule",
+          summary: ar ? `عندما ${when}، اضبط ${thenAr}` : `When ${when}, set ${then}`,
+          details: ar
+            ? [
+                { label: "الشرط", value: when },
+                { label: "الضبط", value: thenAr },
+              ]
+            : [
+                { label: "When", value: when },
+                { label: "Set", value: then },
+              ],
+          warnings: [ar ? AR_CARD.ruleFuture : "Applies to transactions recorded from now on"],
           payload: {
             name: name.slice(0, 80),
             match: "all",
@@ -1059,7 +1191,7 @@ export class CopilotActions {
         reference: z.string().max(120).nullish(),
         notes: z.string().max(2000).nullish(),
       }),
-      prepare: async (ctx, input, book) => {
+      prepare: async (ctx, input, book, lang) => {
         const kind = input.kind ?? "loan";
         const from = input.lentFrom && kind === "loan" ? await this.account(ctx, input.lentFrom, book) : null;
         const code = this.currencyFor(ctx, input.currency, from?.currency);
@@ -1067,18 +1199,39 @@ export class CopilotActions {
         const issueDate = this.date(ctx, input.issueDate, "issue date");
         const dueDate = input.dueDate ? this.date(ctx, input.dueDate, "due date") : null;
         const title = input.title ?? (kind === "loan" ? `Loan to ${input.who}` : `Invoice to ${input.who}`);
+        const ar = lang === "ar";
         return {
-          title: kind === "invoice" ? "Record an unpaid invoice" : "Record money owed to you",
-          summary: `${input.who} owes ${formatMoney(amount, code)}${dueDate ? ` · due ${dayText(dueDate)}` : ""}`,
-          details: [
-            { label: "Who", value: input.who },
-            { label: "Amount", value: formatMoney(amount, code) },
-            { label: "Since", value: dayText(issueDate) },
-            ...detail("Due", dueDate ? dayText(dueDate) : null),
-            ...detail("Lent from", from?.name),
-            ...detail("Reference", input.reference),
-          ],
-          warnings: from ? [] : kind === "loan" ? ["The money leaving an account isn't recorded; say which account to include it"] : [],
+          title: ar
+            ? kind === "invoice"
+              ? AR_CARD.invoiceTitle
+              : AR_CARD.receivableTitle
+            : kind === "invoice"
+              ? "Record an unpaid invoice"
+              : "Record money owed to you",
+          summary: ar
+            ? `${input.who} مدين بمبلغ ${formatMoney(amount, code)}${dueDate ? ` · مستحق ${dayText(dueDate)}` : ""}`
+            : `${input.who} owes ${formatMoney(amount, code)}${dueDate ? ` · due ${dayText(dueDate)}` : ""}`,
+          details: ar
+            ? [
+                { label: "من", value: input.who },
+                { label: "المبلغ", value: formatMoney(amount, code) },
+                { label: "منذ", value: dayText(issueDate) },
+                ...detail("الاستحقاق", dueDate ? dayText(dueDate) : null),
+                ...detail("أُقرض من", from?.name),
+                ...detail("المرجع", input.reference),
+              ]
+            : [
+                { label: "Who", value: input.who },
+                { label: "Amount", value: formatMoney(amount, code) },
+                { label: "Since", value: dayText(issueDate) },
+                ...detail("Due", dueDate ? dayText(dueDate) : null),
+                ...detail("Lent from", from?.name),
+                ...detail("Reference", input.reference),
+              ],
+          warnings:
+            from || kind !== "loan"
+              ? []
+              : [lang === "ar" ? AR_CARD.invoiceOwedNoAccount : "The money leaving an account isn't recorded; say which account to include it"],
           payload: {
             kind,
             counterpartyName: input.who,
@@ -1115,24 +1268,37 @@ export class CopilotActions {
         dueDate: day.nullish(),
         receivedInto: z.string().nullish().describe("The account the borrowed money arrived in, to record it"),
       }),
-      prepare: async (ctx, input, book) => {
+      prepare: async (ctx, input, book, lang) => {
         const into = input.receivedInto ? await this.account(ctx, input.receivedInto, book) : null;
         const code = this.currencyFor(ctx, input.currency, into?.currency);
         const principal = toMinor(input.principal, code);
         const outstanding = input.outstanding !== undefined && input.outstanding !== null ? toMinor(input.outstanding, code) : principal;
         const dueDate = input.dueDate ? this.date(ctx, input.dueDate, "due date") : null;
+        const ar = lang === "ar";
         return {
-          title: "Record money you owe",
-          summary: `${input.name} · ${formatMoney(outstanding, code)} owed${dueDate ? ` · due ${dayText(dueDate)}` : ""}`,
-          details: [
-            { label: "Name", value: input.name },
-            ...detail("Owed to", input.lender),
-            { label: "Borrowed", value: formatMoney(principal, code) },
-            { label: "Still owed", value: formatMoney(outstanding, code) },
-            ...detail("Interest", input.interestRatePercent ? `${input.interestRatePercent}%` : null),
-            ...detail("Due", dueDate ? dayText(dueDate) : null),
-            ...detail("Received into", into?.name),
-          ],
+          title: ar ? AR_CARD.liabilityTitle : "Record money you owe",
+          summary: ar
+            ? `${input.name} · ${formatMoney(outstanding, code)} مستحق${dueDate ? ` · مستحق ${dayText(dueDate)}` : ""}`
+            : `${input.name} · ${formatMoney(outstanding, code)} owed${dueDate ? ` · due ${dayText(dueDate)}` : ""}`,
+          details: ar
+            ? [
+                { label: "الاسم", value: input.name },
+                ...detail("مستحق لـ", input.lender),
+                { label: "المقترض", value: formatMoney(principal, code) },
+                { label: "المتبقي", value: formatMoney(outstanding, code) },
+                ...detail("الفائدة", input.interestRatePercent ? `${input.interestRatePercent}%` : null),
+                ...detail("الاستحقاق", dueDate ? dayText(dueDate) : null),
+                ...detail("استُلم في", into?.name),
+              ]
+            : [
+                { label: "Name", value: input.name },
+                ...detail("Owed to", input.lender),
+                { label: "Borrowed", value: formatMoney(principal, code) },
+                { label: "Still owed", value: formatMoney(outstanding, code) },
+                ...detail("Interest", input.interestRatePercent ? `${input.interestRatePercent}%` : null),
+                ...detail("Due", dueDate ? dayText(dueDate) : null),
+                ...detail("Received into", into?.name),
+              ],
           warnings: [],
           payload: {
             kind: input.kind ?? "personal_debt",

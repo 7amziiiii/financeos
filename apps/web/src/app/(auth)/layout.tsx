@@ -1,8 +1,8 @@
 import { Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import { LanguageSwitcher } from "@/components/app/language-switcher";
-import { getRequestLocale } from "@/lib/locale-server";
 import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export default async function AuthLayout({ children }: { children: ReactNode }) {
   const locale = await getRequestLocale();
@@ -16,9 +16,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
         <LanguageSwitcher />
       </div>
       <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-xs/5">{children}</div>
-      <p className="mt-6 max-w-sm text-center text-xs text-muted-foreground">
-        {translate(locale, "public.site.footer")}
-      </p>
+      <p className="mt-6 max-w-sm text-center text-xs text-muted-foreground">{translate(locale, "public.site.footer")}</p>
     </div>
   );
 }

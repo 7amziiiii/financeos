@@ -23,8 +23,8 @@ import { Button } from "@/components/ui/button";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { BillingInterval, BillingOverview, BillingPaymentView, CheckoutInput, PublicPlan } from "@/lib/api/types/billing";
 import { cn } from "@/lib/cn";
-import type { Locale } from "@/lib/i18n";
 import { formatBytes } from "@/lib/format";
+import type { Locale } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 
@@ -442,11 +442,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
                       ? money(price.amount, currency, { trimZeroFraction: true })
                       : "—"}
                   <span className="text-xs font-normal text-muted-foreground">
-                    {plan.id === "free"
-                      ? t("billingUi.period.forever")
-                      : interval === "year"
-                        ? t("billingUi.period.perYear")
-                        : t("billingUi.period.perMonth")}
+                    {plan.id === "free" ? t("billingUi.period.forever") : interval === "year" ? t("billingUi.period.perYear") : t("billingUi.period.perMonth")}
                   </span>
                 </p>
                 <ul className="flex-1 space-y-1.5 text-xs">

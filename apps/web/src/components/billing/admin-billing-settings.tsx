@@ -305,7 +305,11 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
               : t("billingUi.settings.lastSaved", { when: timeAgo(view.updatedAt, locale) })
             : t("billingUi.settings.offDefault")
         }
-        actions={<Badge variant={view.enabled ? "success" : "secondary"}>{view.enabled ? t("billingUi.settings.billingOn") : t("billingUi.settings.billingOff")}</Badge>}
+        actions={
+          <Badge variant={view.enabled ? "success" : "secondary"}>
+            {view.enabled ? t("billingUi.settings.billingOn") : t("billingUi.settings.billingOff")}
+          </Badge>
+        }
       >
         <Toggle
           label={t("billingUi.settings.chargeTitle")}
@@ -496,7 +500,12 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
               >
                 <Plus aria-hidden /> {t("billingUi.settings.addPrice")}
               </Button>
-              <Button size="icon-sm" variant="ghost" aria-label={t("billingUi.settings.removePack")} onClick={() => set({ packs: form.packs.filter((_, i) => i !== index) })}>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={t("billingUi.settings.removePack")}
+                onClick={() => set({ packs: form.packs.filter((_, i) => i !== index) })}
+              >
                 <Trash2 aria-hidden />
               </Button>
             </div>
@@ -534,9 +543,16 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
           </Button>
         }
       >
-        <Toggle label={t("billingUi.settings.stripeToggle")} checked={form.stripe.enabled} onChange={(enabled) => set({ stripe: { ...form.stripe, enabled } })} />
+        <Toggle
+          label={t("billingUi.settings.stripeToggle")}
+          checked={form.stripe.enabled}
+          onChange={(enabled) => set({ stripe: { ...form.stripe, enabled } })}
+        />
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t("billingUi.settings.stripeSecret")} hint={secretHint(view.providers.stripe.secretKey, () => void removeSecret("stripe", "secretKey"))}>
+          <Field
+            label={t("billingUi.settings.stripeSecret")}
+            hint={secretHint(view.providers.stripe.secretKey, () => void removeSecret("stripe", "secretKey"))}
+          >
             <Input
               type="password"
               dir="ltr"
@@ -596,7 +612,10 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
           <Field label={t("billingUi.settings.storeId")}>
             <Input dir="ltr" value={form.sslcommerz.storeId} onChange={(e) => set({ sslcommerz: { ...form.sslcommerz, storeId: e.target.value } })} />
           </Field>
-          <Field label={t("billingUi.settings.storePassword")} hint={secretHint(view.providers.sslcommerz.storePassword, () => void removeSecret("sslcommerz", "storePassword"))}>
+          <Field
+            label={t("billingUi.settings.storePassword")}
+            hint={secretHint(view.providers.sslcommerz.storePassword, () => void removeSecret("sslcommerz", "storePassword"))}
+          >
             <Input
               type="password"
               dir="ltr"
@@ -620,7 +639,11 @@ export function AdminBillingSettings({ view }: { view: BillingConfigView }) {
       </Section>
 
       <Section title={t("billingUi.settings.manualTitle")} hint={t("billingUi.settings.manualHint")}>
-        <Toggle label={t("billingUi.settings.manualToggle")} checked={form.manual.enabled} onChange={(enabled) => set({ manual: { ...form.manual, enabled } })} />
+        <Toggle
+          label={t("billingUi.settings.manualToggle")}
+          checked={form.manual.enabled}
+          onChange={(enabled) => set({ manual: { ...form.manual, enabled } })}
+        />
         <Textarea
           rows={3}
           placeholder={t("billingUi.settings.manualPlaceholder")}

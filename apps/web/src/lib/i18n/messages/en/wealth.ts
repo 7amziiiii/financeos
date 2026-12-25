@@ -170,7 +170,8 @@ export const wealth = {
     openAccount: "Open account",
     review: "Review",
     emptyTitle: "Your net worth starts with what you have",
-    emptyDescription: "Add your accounts with their balances, then what you own and owe. Net worth is everything you own minus everything you owe — and it says so when something cannot be valued.",
+    emptyDescription:
+      "Add your accounts with their balances, then what you own and owe. Net worth is everything you own minus everything you owe — and it says so when something cannot be valued.",
     addAccounts: "Add accounts",
     addAsset: "Add an asset",
     addInvestment: "Add an investment",

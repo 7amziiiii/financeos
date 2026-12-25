@@ -4,7 +4,16 @@ import { db, type Executor } from "../../db/index.js";
 import { inboxItems, notifications, userSettings, users, workspaceMembers } from "../../db/schema/index.js";
 import type { InboxData } from "../../db/schema/types.js";
 import { env } from "../../env.js";
+import { type Locale, localesForUsers, pick } from "../../i18n/locale.js";
 import { appLink, sendEmail } from "./email.service.js";
+
+/** Text in the recipient's language: a plain string, or a function of the locale that renders it. */
+export type Localized = string | ((locale: Locale) => string);
+
+export const renderText = (text: Localized | undefined, locale: Locale): string | null => {
+  if (text === undefined) return null;
+  return typeof text === "function" ? text(locale) : text;
+};
 
 export type Notice = {
   workspaceId: string;
@@ -12,8 +21,9 @@ export type Notice = {
   userIds?: string[];
   kind: string;
   severity?: "info" | "success" | "warning" | "critical";
-  title: string;
-  body?: string;
+  /** Rendered per recipient at insert and email time, in each recipient's locale. */
+  title: Localized;
+  body?: Localized;
   link?: string;
   entityType?: string;
   entityId?: string;
@@ -37,21 +47,25 @@ export class NotificationsService {
       ).map((row) => row.userId);
     if (!recipients.length) return 0;
 
+    const locales = await localesForUsers(recipients, exec);
     const inserted = await exec
       .insert(notifications)
       .values(
-        recipients.map((userId) => ({
-          workspaceId: notice.workspaceId,
-          userId,
-          kind: notice.kind,
-          severity: notice.severity ?? "info",
-          title: notice.title,
-          body: notice.body ?? null,
-          link: notice.link ?? null,
-          entityType: notice.entityType ?? null,
-          entityId: notice.entityId ?? null,
-          dedupeKey: notice.dedupeKey,
-        })),
+        recipients.map((userId) => {
+          const locale = locales.get(userId) ?? "en";
+          return {
+            workspaceId: notice.workspaceId,
+            userId,
+            kind: notice.kind,
+            severity: notice.severity ?? "info",
+            title: renderText(notice.title, locale) ?? "",
+            body: renderText(notice.body, locale),
+            link: notice.link ?? null,
+            entityType: notice.entityType ?? null,
+            entityId: notice.entityId ?? null,
+            dedupeKey: notice.dedupeKey,
+          };
+        }),
       )
       .onConflictDoNothing()
       .returning({ id: notifications.id, userId: notifications.userId });
@@ -60,13 +74,14 @@ export class NotificationsService {
       void this.email(
         inserted.map((row) => row.userId),
         notice,
+        locales,
       ).catch((error) => this.logger.warn(`Email for ${notice.dedupeKey} failed: ${error instanceof Error ? error.message : error}`));
     }
     return inserted.length;
   }
 
   /** Optional email channel, honouring each user's preference. */
-  private async email(userIds: string[], notice: Notice) {
+  private async email(userIds: string[], notice: Notice, locales: Map<string, Locale>) {
     const rows = await db
       .select({ id: users.id, email: users.email, preferences: userSettings.preferences })
       .from(users)
@@ -74,14 +89,24 @@ export class NotificationsService {
       .where(inArray(users.id, userIds));
     for (const row of rows) {
       if (row.preferences?.notifications?.email === false) continue;
+      const locale = locales.get(row.id) ?? "en";
+      const title = renderText(notice.title, locale) ?? "";
+      const body = renderText(notice.body, locale);
       const result = await sendEmail({
         to: row.email,
-        subject: notice.title,
-        preview: notice.body ?? undefined,
-        heading: notice.title,
-        paragraphs: notice.body ? [notice.body] : [],
-        action: { label: "Open in FinanceOS", url: appLink(notice.link ?? "/") },
-        footnote: "You get these because email alerts are on. Turn them off in Settings → Notifications.",
+        locale,
+        subject: title,
+        preview: body ?? undefined,
+        heading: title,
+        paragraphs: body ? [body] : [],
+        action: {
+          label: pick(locale, { en: "Open in FinanceOS", ar: "افتح في FinanceOS" }),
+          url: appLink(notice.link ?? "/"),
+        },
+        footnote: pick(locale, {
+          en: "You get these because email alerts are on. Turn them off in Settings → Notifications.",
+          ar: "تصلك هذه الرسائل لأن تنبيهات البريد مفعّلة. أوقفها من الإعدادات ← الإشعارات.",
+        }),
       });
       if (result.delivered) {
         await db
@@ -140,12 +165,22 @@ export type InboxUpsert = {
     | "receivable_overdue"
     | "observation";
   severity?: "info" | "success" | "warning" | "critical";
+  /** English title and body, stored as is. */
   title: string;
   body?: string;
+  /** Arabic (ar-PS) title and body, stored in `data.i18n`; the inbox shows them to Arabic users. */
+  i18n?: InboxData["i18n"];
   data?: InboxData;
   entityType?: string;
   entityId?: string;
   dedupeKey: string;
+};
+
+/** The item's stored data, with its translations merged in. */
+const dataWithI18n = (item: InboxUpsert): InboxData => {
+  const data: InboxData = { ...(item.data ?? {}) };
+  if (item.i18n) data.i18n = item.i18n;
+  return data;
 };
 
 @Injectable()
@@ -163,14 +198,14 @@ export class InboxService {
         severity: item.severity ?? "info",
         title: item.title,
         body: item.body ?? null,
-        data: item.data ?? {},
+        data: dataWithI18n(item),
         entityType: item.entityType ?? null,
         entityId: item.entityId ?? null,
         dedupeKey: item.dedupeKey,
       })
       .onConflictDoUpdate({
         target: [inboxItems.workspaceId, inboxItems.dedupeKey],
-        set: { title: item.title, body: item.body ?? null, data: item.data ?? {}, severity: item.severity ?? "info", updatedAt: new Date() },
+        set: { title: item.title, body: item.body ?? null, data: dataWithI18n(item), severity: item.severity ?? "info", updatedAt: new Date() },
         setWhere: sql`${inboxItems.status} = 'open'`,
       })
       .returning({ id: inboxItems.id });

@@ -163,11 +163,7 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
             ) : (
               <p className="mt-1 text-xs text-muted-foreground">{t("wealth.netWorth.noChange")}</p>
             )}
-            {!current.complete && (
-              <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
-                {t("wealth.netWorth.lowerBound")}
-              </p>
-            )}
+            {!current.complete && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{t("wealth.netWorth.lowerBound")}</p>}
           </div>
           <div className="grid grid-cols-2 gap-3 border-t border-border pt-3 text-sm">
             <div>
@@ -183,7 +179,10 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
 
         <Section
           title={t("wealth.netWorth.overTime")}
-          hint={t("wealth.netWorth.monthEnd", { count: history.points.length }) + (incompleteMonths ? t("wealth.netWorth.monthIncomplete", { count: incompleteMonths }) : "")}
+          hint={
+            t("wealth.netWorth.monthEnd", { count: history.points.length }) +
+            (incompleteMonths ? t("wealth.netWorth.monthIncomplete", { count: incompleteMonths }) : "")
+          }
         >
           <TrendChart
             data={history.points.map((p) => ({
@@ -209,7 +208,9 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
           <div className="flex items-center gap-2">
             <CircleAlert className={cn("size-4", blocking.length ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")} />
             <h2 className="text-sm font-semibold">
-              {blocking.length ? t(blocking.length === 1 ? "wealth.netWorth.attentionOne" : "wealth.netWorth.attentionMany", { count: blocking.length }) : t("wealth.netWorth.worthLook")}
+              {blocking.length
+                ? t(blocking.length === 1 ? "wealth.netWorth.attentionOne" : "wealth.netWorth.attentionMany", { count: blocking.length })
+                : t("wealth.netWorth.worthLook")}
             </h2>
           </div>
           <ul className="divide-y divide-border/60">
@@ -288,7 +289,11 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
                     label={kind === "accounts" ? t("wealth.netWorth.cardsOverdrawn") : (kinds.liabilities[kind] ?? kind)}
                     value={money(value ?? 0)}
                     share={((value ?? 0) / oweTotal) * 100}
-                    hint={kind === "accounts" ? t("wealth.netWorth.accountsCount", { count: accountsWithDebt.length }) : t("wealth.netWorth.debtsCount", { count: components.liabilities.filter((l) => l.kind === kind).length })}
+                    hint={
+                      kind === "accounts"
+                        ? t("wealth.netWorth.accountsCount", { count: accountsWithDebt.length })
+                        : t("wealth.netWorth.debtsCount", { count: components.liabilities.filter((l) => l.kind === kind).length })
+                    }
                     tone="danger"
                   />
                 ))}
@@ -412,7 +417,9 @@ function ComponentList({
           <li key={row.id}>
             <Link href={row.href} className="flex items-center justify-between gap-3 py-1.5 hover:opacity-80">
               <span className="min-w-0">
-                <span dir="auto" className="block truncate text-sm">{row.name}</span>
+                <span dir="auto" className="block truncate text-sm">
+                  {row.name}
+                </span>
                 {row.detail && <span className="block truncate text-xs text-muted-foreground">{row.detail}</span>}
               </span>
               <span className="shrink-0 text-end">

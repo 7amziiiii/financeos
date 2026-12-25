@@ -143,6 +143,21 @@ const SOURCE_FOR: Record<CaptureRow["kind"], TransactionSource> = {
 const IMAGE_TYPES = ALLOWED_TYPES.image ?? [];
 const MODEL_IMAGE_TYPE = "image/jpeg" as const;
 
+function cycleLabelAr(cycle: SubscriptionSuggestion["billingCycle"]): string {
+  switch (cycle) {
+    case "monthly":
+      return "شهري";
+    case "quarterly":
+      return "ربع سنوي";
+    case "half_yearly":
+      return "نصف سنوي";
+    case "yearly":
+      return "سنوي";
+    default:
+      return "دوري";
+  }
+}
+
 function cycleLabel(cycle: SubscriptionSuggestion["billingCycle"]): string {
   switch (cycle) {
     case "monthly":
@@ -939,6 +954,12 @@ export class CaptureService implements OnModuleInit {
         severity: "info",
         title: `Track ${suggestion.provider}${suggestion.planName ? ` ${suggestion.planName}` : ""} as a subscription?`,
         body: `${cycleLabel(suggestion.billingCycle)}${renewal}. Detected from a ${capture.kind} capture.`,
+        i18n: {
+          "ar-PS": {
+            title: `هل تريد تتبّع ${suggestion.provider}${suggestion.planName ? ` ${suggestion.planName}` : ""} كاشتراك؟`,
+            body: `${cycleLabelAr(suggestion.billingCycle)}${suggestion.nextRenewalDate ? ` · التجديد القادم ${suggestion.renewalDateEstimated ? "حوالي " : ""}${suggestion.nextRenewalDate}` : ""}. رُصد من التقاط المستند.`,
+          },
+        },
         data: {
           captureId: capture.id,
           purchaseTransactionId: purchaseId,

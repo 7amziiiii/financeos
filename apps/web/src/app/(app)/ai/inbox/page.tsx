@@ -1,11 +1,11 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { InboxView } from "@/components/ai/inbox-view";
 import { PageShell } from "@/components/app/page-shell";
 import { api } from "@/lib/api/server";
 import type { Category, CurrentWorkspace, Project } from "@/lib/api/types";
 import type { AiStatusView, InboxView as InboxData, InboxShow, InboxStatus, UncategorizedView } from "@/lib/api/types/ai";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.aiInbox") };

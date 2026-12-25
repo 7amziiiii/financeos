@@ -5,8 +5,8 @@ import Link from "next/link";
 import { PricingTable } from "@/components/marketing/pricing-table";
 import { SiteSection } from "@/components/marketing/site-chrome";
 import { publicApi } from "@/lib/api/public";
+import { type MessageKey, translate } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/locale-server";
-import { translate, type MessageKey } from "@/lib/i18n";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
@@ -28,9 +28,7 @@ export default async function PricingPage() {
     <>
       <SiteSection className="py-14 text-center md:py-20">
         <h1 className="font-semibold text-4xl tracking-tight">{t("public.pricing.heading")}</h1>
-        <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-          {t("public.pricing.intro")}
-        </p>
+        <p className="mx-auto mt-3 max-w-xl text-muted-foreground">{t("public.pricing.intro")}</p>
         {!billed && (
           <p className="mx-auto mt-5 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-sm text-emerald-700 dark:text-emerald-400">
             <Sparkles className="size-4" aria-hidden /> {t("public.pricing.earlyAccess")}
@@ -54,6 +52,7 @@ export default async function PricingPage() {
           </div>
           <dl className="divide-y divide-border rounded-xl border border-border bg-card">
             {Array.from({ length: FAQ_COUNT }, (_, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never reorders
               <div key={index} className="p-4">
                 <dt className="font-medium">{t(`public.pricing.faq.${index}.q`)}</dt>
                 <dd className="mt-1 text-sm text-muted-foreground">{t(`public.pricing.faq.${index}.a`, { creditsPerUsd: DEFAULT_CREDITS_PER_USD })}</dd>

@@ -21,8 +21,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteSection } from "@/components/marketing/site-chrome";
 import { Button } from "@/components/ui/button";
+import { type MessageKey, translate } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/locale-server";
-import { translate, type MessageKey } from "@/lib/i18n";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
@@ -64,11 +64,15 @@ function ProductPreview({ t }: { t: (key: Parameters<typeof translate>[1]) => st
           </div>
         </div>
         <div className="space-y-2 rounded-xl bg-muted/40 p-3">
-          <p dir="auto" className="ms-auto w-fit rounded-2xl rounded-br-md bg-primary px-3 py-1.5 text-xs text-primary-foreground">{t("public.welcome.captureExample")}</p>
+          <p dir="auto" className="ms-auto w-fit rounded-2xl rounded-br-md bg-primary px-3 py-1.5 text-xs text-primary-foreground">
+            {t("public.welcome.captureExample")}
+          </p>
           <div className="rounded-xl border border-violet-500/30 bg-card p-2.5">
             <p className="flex items-center gap-1.5 text-xs font-medium">
               <Sparkles className="size-3.5 text-violet-500" /> {t("public.welcome.recordExpense")}
-              <span className="rounded-full bg-violet-500/10 px-1.5 text-[10px] font-normal text-violet-700 dark:text-violet-300">{t("public.welcome.notSaved")}</span>
+              <span className="rounded-full bg-violet-500/10 px-1.5 text-[10px] font-normal text-violet-700 dark:text-violet-300">
+                {t("public.welcome.notSaved")}
+              </span>
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{t("appUi.welcome.previewLine")}</p>
             <div className="mt-2 flex gap-1.5">
@@ -108,9 +112,7 @@ export default async function WelcomePage() {
             <Sparkles className="size-3.5 text-violet-500" aria-hidden /> {t("public.welcome.badge")}
           </p>
           <h1 className="font-semibold text-4xl tracking-tight md:text-5xl">{t("public.welcome.headline")}</h1>
-          <p className="max-w-xl text-lg text-muted-foreground">
-            {t("public.welcome.intro")}
-          </p>
+          <p className="max-w-xl text-lg text-muted-foreground">{t("public.welcome.intro")}</p>
           <div className="flex flex-wrap gap-3">
             <Button size="lg" render={<Link href="/sign-up" />}>
               {t("public.welcome.startFree")} <ArrowRight aria-hidden />
@@ -127,6 +129,7 @@ export default async function WelcomePage() {
       <SiteSection className="py-10">
         <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: STEP_COUNT }, (_, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never reorders
             <li key={index} className="rounded-xl border border-border bg-card p-4">
               <p className="text-xs text-muted-foreground tabular-nums">0{index + 1}</p>
               <p className="mt-1 font-semibold">{t(`public.welcome.steps.${index}.title`)}</p>
@@ -143,6 +146,7 @@ export default async function WelcomePage() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((feature, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never reorders
             <div key={index} className="rounded-xl border border-border bg-card p-5">
               <span className={`flex size-9 items-center justify-center rounded-lg ${feature.tone}`}>
                 <feature.icon className="size-4.5" aria-hidden />
@@ -161,7 +165,8 @@ export default async function WelcomePage() {
             <p className="text-muted-foreground">{t("public.welcome.trustIntro")}</p>
           </div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {TRUST.map((Icon, index) => (
+            {TRUST.map((Icon, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never reorders
               <div key={index} className="space-y-1.5">
                 <Icon className="size-5 text-foreground/70" aria-hidden />
                 <p className="font-medium">{t(`public.welcome.trust.${index}.title`)}</p>
@@ -186,6 +191,7 @@ export default async function WelcomePage() {
           </div>
           <dl className="divide-y divide-border rounded-xl border border-border bg-card">
             {Array.from({ length: FAQ_COUNT }, (_, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never reorders
               <div key={index} className="p-4">
                 <dt className="font-medium">{t(`public.welcome.faq.${index}.q`)}</dt>
                 <dd className="mt-1 text-sm text-muted-foreground">{t(`public.welcome.faq.${index}.a`)}</dd>

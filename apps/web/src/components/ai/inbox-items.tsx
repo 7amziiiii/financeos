@@ -168,6 +168,8 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
   const captureHref = typeof data.captureId === "string" ? `/capture/${data.captureId}?from=inbox` : null;
   const otherHref = typeof data.href === "string" && !data.href.startsWith("/transactions") && !data.href.startsWith("/capture") ? data.href : null;
   const closed = item.status === "resolved" || item.status === "dismissed";
+  // The API stores the English title and body, plus translations in data.i18n; show the user's language when present.
+  const copy = (data as { i18n?: Partial<Record<string, { title?: string; body?: string }>> }).i18n?.[locale];
 
   return (
     <li className={cn("rounded-xl border border-border bg-card", closed && "opacity-75")}>
@@ -178,8 +180,8 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
             <div className="min-w-0">
-              <p className="text-sm font-medium">{item.title}</p>
-              {item.body && <p className="text-sm text-muted-foreground">{item.body}</p>}
+              <p className="text-sm font-medium">{copy?.title ?? item.title}</p>
+              {(copy?.body ?? item.body) && <p className="text-sm text-muted-foreground">{copy?.body ?? item.body}</p>}
             </div>
             <span className="shrink-0 text-xs text-muted-foreground">
               {t(`ai.inboxItems.${item.kind}`)} · {captureTimeAgo(item.createdAt, locale)}

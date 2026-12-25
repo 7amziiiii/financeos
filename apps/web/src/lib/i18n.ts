@@ -1,5 +1,5 @@
-import { en } from "./i18n/messages/en";
 import { arPS } from "./i18n/messages/ar-PS";
+import { en } from "./i18n/messages/en";
 
 export const LOCALE_COOKIE = "financeos-locale";
 export const LOCALES = ["en", "ar-PS"] as const;
@@ -42,9 +42,7 @@ export function missingTranslations(locale: Locale): MessageKey[] {
 
 export function translate(locale: Locale, key: MessageKey, vars: Record<string, string | number> = {}): string {
   const template = lookup(locale === "ar-PS" ? arPS : en, key) ?? lookup(en, key) ?? key;
-  return template.replace(/\{([\w]+)\}/g, (placeholder, name: string) =>
-    Object.hasOwn(vars, name) ? String(vars[name]) : placeholder,
-  );
+  return template.replace(/\{([\w]+)\}/g, (placeholder, name: string) => (Object.hasOwn(vars, name) ? String(vars[name]) : placeholder));
 }
 
 export function formatNumber(value: number, locale: Locale, options?: Intl.NumberFormatOptions): string {

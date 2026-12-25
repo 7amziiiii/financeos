@@ -11,9 +11,9 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { BudgetPeriod, BudgetView } from "@/lib/api/types/planning";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
-import { useLocale } from "@/lib/locale-context";
 import { categoryOptions, Field, FormError, fromOption, NONE, OptionSelect, projectOptions, useCatalog } from "./shared";
 
 type Scope = "workspace" | "category" | "project" | "category_project";
@@ -128,7 +128,13 @@ export function BudgetFormDialog({
           </DialogHeader>
           <DialogPanel className="space-y-4">
             <Field label={t("planning.budget.covers")} htmlFor={`${id}-scope`}>
-              <OptionSelect id={`${id}-scope`} value={scope} onChange={(v) => setScope(v as Scope)} options={scopes} placeholder={t("planning.budget.scopePlaceholder")} />
+              <OptionSelect
+                id={`${id}-scope`}
+                value={scope}
+                onChange={(v) => setScope(v as Scope)}
+                options={scopes}
+                placeholder={t("planning.budget.scopePlaceholder")}
+              />
             </Field>
             {usesCategory && (
               <Field label={t("planning.budget.category")} htmlFor={`${id}-category`} hint={t("planning.budget.categoryHint")}>
@@ -173,14 +179,28 @@ export function BudgetFormDialog({
               <Field
                 label={t("planning.budget.amount", { currency: workspace.baseCurrency })}
                 htmlFor={`${id}-amount`}
-                hint={period === "total" ? t("planning.budget.totalHint") : t(period === "monthly" ? "planningUi.budgetFormScreen.perMonth" : period === "quarterly" ? "planningUi.budgetFormScreen.perQuarter" : "planningUi.budgetFormScreen.perYear")}
+                hint={
+                  period === "total"
+                    ? t("planning.budget.totalHint")
+                    : t(
+                        period === "monthly"
+                          ? "planningUi.budgetFormScreen.perMonth"
+                          : period === "quarterly"
+                            ? "planningUi.budgetFormScreen.perQuarter"
+                            : "planningUi.budgetFormScreen.perYear",
+                      )
+                }
               >
                 <Input id={`${id}-amount`} inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} className="tabular-nums" />
               </Field>
               <Field label={t("planning.budget.starts")} htmlFor={`${id}-start`}>
                 <Input id={`${id}-start`} type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} />
               </Field>
-              <Field label={t("planning.budget.ends")} htmlFor={`${id}-end`} hint={period === "total" ? t("planning.budget.optionalOpen") : t("planning.budget.optional")}>
+              <Field
+                label={t("planning.budget.ends")}
+                htmlFor={`${id}-end`}
+                hint={period === "total" ? t("planning.budget.optionalOpen") : t("planning.budget.optional")}
+              >
                 <Input id={`${id}-end`} type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
               </Field>
             </div>

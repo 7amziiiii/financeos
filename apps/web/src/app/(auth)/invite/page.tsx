@@ -4,10 +4,12 @@ import { InviteCard, InviteNotFound } from "@/components/teams/invite-card";
 import type { InvitationLookup } from "@/components/teams/shared";
 import { api } from "@/lib/api/server";
 import { ApiError } from "@/lib/api/shared";
-import { getRequestLocale } from "@/lib/locale-server";
 import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
-export async function generateMetadata(): Promise<Metadata> { return { title: translate(await getRequestLocale(), "public.auth.metadataInvite"), robots: { index: false } }; }
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translate(await getRequestLocale(), "public.auth.metadataInvite"), robots: { index: false } };
+}
 export const dynamic = "force-dynamic";
 
 // Better Auth's session cookie (cookiePrefix "ew"; __Secure- over HTTPS).

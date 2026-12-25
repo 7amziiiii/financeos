@@ -256,7 +256,9 @@ export function LiabilitiesView({
           <section key={group.kind} className="space-y-2">
             <div className="flex items-baseline justify-between px-1">
               <h2 className="text-xs font-medium text-muted-foreground">{kindLabels[group.kind]}</h2>
-              {summary && <span className="text-xs text-muted-foreground tabular-nums">{t("liabilitiesUi.list.groupOwed", { amount: money(summary.outstanding) })}</span>}
+              {summary && (
+                <span className="text-xs text-muted-foreground tabular-nums">{t("liabilitiesUi.list.groupOwed", { amount: money(summary.outstanding) })}</span>
+              )}
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {group.items.map((item) => (
@@ -325,7 +327,12 @@ function PayablesTable({ payables, onPay, onCreate }: { payables: PayableList; o
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Receipt} label={t("liabilitiesUi.payables.stillToPay")} value={money(totals.remaining)} hint={t("liabilitiesUi.list.openCount", { count: totals.count })} />
+        <StatCard
+          icon={Receipt}
+          label={t("liabilitiesUi.payables.stillToPay")}
+          value={money(totals.remaining)}
+          hint={t("liabilitiesUi.list.openCount", { count: totals.count })}
+        />
         <StatCard
           icon={AlarmClock}
           label={t("liabilitiesUi.list.overdue")}
@@ -334,7 +341,12 @@ function PayablesTable({ payables, onPay, onCreate }: { payables: PayableList; o
           tone={totals.overdueCount ? "danger" : "default"}
         />
         <StatCard icon={CalendarClock} label={t("liabilitiesUi.payables.dueIn30Days")} value={money(totals.dueNext30Days)} />
-        <StatCard icon={Wallet} label={t("liabilitiesUi.payables.tracked")} value={String(payables.items.length)} hint={t("liabilitiesUi.payables.trackedHint")} />
+        <StatCard
+          icon={Wallet}
+          label={t("liabilitiesUi.payables.tracked")}
+          value={String(payables.items.length)}
+          hint={t("liabilitiesUi.payables.trackedHint")}
+        />
       </div>
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
@@ -360,10 +372,7 @@ function PayablesTable({ payables, onPay, onCreate }: { payables: PayableList; o
                   </Link>
                   <span className="block truncate text-xs text-muted-foreground">
                     {p.counterparty ? p.name : kindLabels[p.kind]}
-                    <span className="md:hidden">
-                      {" "}
-                      · {p.dueDate ? formatDay(p.dueDate, "short", dateLocale) : t("liabilitiesUi.due.noDueDate")}
-                    </span>
+                    <span className="md:hidden"> · {p.dueDate ? formatDay(p.dueDate, "short", dateLocale) : t("liabilitiesUi.due.noDueDate")}</span>
                   </span>
                 </td>
                 <td className="hidden md:table-cell">
@@ -974,13 +983,21 @@ export function LiabilityDetailView({ liability }: { liability: LiabilityDetail 
             icon={Percent}
             label={t("liabilitiesUi.detail.interestPaid")}
             value={money(liability.interestPaid, liability.currency)}
-            hint={liability.interestRate ? t("liabilitiesUi.detail.ratePerYear", { rate: Number(liability.interestRate) }) : t("liabilitiesUi.detail.recordedAsExpense")}
+            hint={
+              liability.interestRate
+                ? t("liabilitiesUi.detail.ratePerYear", { rate: Number(liability.interestRate) })
+                : t("liabilitiesUi.detail.recordedAsExpense")
+            }
           />
           <StatCard
             icon={CalendarClock}
             label={t("liabilitiesUi.detail.nextInstallment")}
             value={liability.nextDueDate ? formatDay(liability.nextDueDate, "medium", dateLocale) : "—"}
-            hint={liability.commitments.length ? t("liabilitiesUi.detail.scheduleCount", { count: liability.commitments.length }) : t("liabilitiesUi.detail.noSchedule")}
+            hint={
+              liability.commitments.length
+                ? t("liabilitiesUi.detail.scheduleCount", { count: liability.commitments.length })
+                : t("liabilitiesUi.detail.noSchedule")
+            }
             href={liability.commitments.length ? "/commitments?kind=loan_payment" : undefined}
           />
         </div>

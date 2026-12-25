@@ -58,7 +58,10 @@ export function paceStatement(
   dateLocale?: string,
 ): string {
   const p = goal.progress;
-  if (goal.status === "achieved") return goal.achievedAt ? t("planning.goalView.reachedOn", { date: formatDay(goal.achievedAt.slice(0, 10), "medium", dateLocale) }) : t("planning.goalView.reached");
+  if (goal.status === "achieved")
+    return goal.achievedAt
+      ? t("planning.goalView.reachedOn", { date: formatDay(goal.achievedAt.slice(0, 10), "medium", dateLocale) })
+      : t("planning.goalView.reached");
   if (p.remaining === 0) return t("planning.goalView.targetReached");
   if (goal.targetDate && p.requiredMonthly !== null) {
     return p.monthsLeft === 0
@@ -66,14 +69,18 @@ export function paceStatement(
       : t("planning.goalView.needPerMonth", { amount: money(p.requiredMonthly, goal.currency), date: formatDay(goal.targetDate, "medium", dateLocale) });
   }
   if (goal.monthlyPlan && p.projectedCompletion)
-    return t("planning.goalView.atPerMonth", { amount: money(goal.monthlyPlan, goal.currency), date: formatMonth(p.projectedCompletion.slice(0, 7), dateLocale) });
+    return t("planning.goalView.atPerMonth", {
+      amount: money(goal.monthlyPlan, goal.currency),
+      date: formatMonth(p.projectedCompletion.slice(0, 7), dateLocale),
+    });
   return t("planning.goalView.toGo", { amount: money(p.remaining, goal.currency) });
 }
 
 export function OnTrackBadge({ goal }: { goal: GoalView }) {
   const { t } = useLocale();
   if (goal.status === "achieved") return <StatusBadge status="paid" label={t("planning.goalView.achieved")} />;
-  if (goal.status !== "active") return <StatusBadge status="paused" label={t(goal.status === "paused" ? "planning.goalForm.paused" : "planning.goalForm.archived")} />;
+  if (goal.status !== "active")
+    return <StatusBadge status="paused" label={t(goal.status === "paused" ? "planning.goalForm.paused" : "planning.goalForm.archived")} />;
   if (goal.progress.onTrack === true) return <StatusBadge status="active" label={t("planning.goalView.onTrack")} />;
   if (goal.progress.onTrack === false) return <StatusBadge status="renewal_due" label={t("planning.goalView.behindPlan")} />;
   return null;
@@ -99,7 +106,12 @@ function GoalCard({ goal, onAdd }: { goal: GoalView; onAdd?: (goal: GoalView) =>
           <div className="min-w-0">
             <p className="truncate text-sm font-medium hover:underline">{goal.name}</p>
             <p className="truncate text-xs text-muted-foreground">
-              {t(GOAL_KIND_MESSAGE_KEYS[goal.kind])} · {t("planning.goalView.priority", { priority: t(goal.priority === "high" ? "planning.goalForm.high" : goal.priority === "medium" ? "planning.goalForm.medium" : "planning.goalForm.low") })}
+              {t(GOAL_KIND_MESSAGE_KEYS[goal.kind])} ·{" "}
+              {t("planning.goalView.priority", {
+                priority: t(
+                  goal.priority === "high" ? "planning.goalForm.high" : goal.priority === "medium" ? "planning.goalForm.medium" : "planning.goalForm.low",
+                ),
+              })}
             </p>
           </div>
         </div>
@@ -169,14 +181,26 @@ function DreamCard({ goal, onAdd }: { goal: GoalView; onAdd: (goal: GoalView) =>
         <div className="space-y-1.5">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-semibold tabular-nums">{goal.progress.progress}%</span>
-            <span className="text-sm tabular-nums text-muted-foreground">{money(goal.current, goal.currency)} {t("planning.goalView.saved")}</span>
+            <span className="text-sm tabular-nums text-muted-foreground">
+              {money(goal.current, goal.currency)} {t("planning.goalView.saved")}
+            </span>
           </div>
           <ProgressBar value={goal.progress.progress} tone={goal.status === "achieved" ? "good" : "info"} />
         </div>
         <p className="text-sm">{paceStatement(goal, money, t, dateLocale)}</p>
         <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
-          <span className="rounded-md bg-muted px-1.5 py-0.5">{t("planning.goalView.priority", { priority: t(goal.priority === "high" ? "planning.goalForm.high" : goal.priority === "medium" ? "planning.goalForm.medium" : "planning.goalForm.low") })}</span>
-          {goal.targetDate && <span className="rounded-md bg-muted px-1.5 py-0.5">{t("planning.goalView.target", { date: formatDay(goal.targetDate, "medium", dateLocale) })}</span>}
+          <span className="rounded-md bg-muted px-1.5 py-0.5">
+            {t("planning.goalView.priority", {
+              priority: t(
+                goal.priority === "high" ? "planning.goalForm.high" : goal.priority === "medium" ? "planning.goalForm.medium" : "planning.goalForm.low",
+              ),
+            })}
+          </span>
+          {goal.targetDate && (
+            <span className="rounded-md bg-muted px-1.5 py-0.5">
+              {t("planning.goalView.target", { date: formatDay(goal.targetDate, "medium", dateLocale) })}
+            </span>
+          )}
           {goal.currentSource === "account" && goal.linkedAccountName && (
             <span className="rounded-md bg-muted px-1.5 py-0.5">{t("planning.goalView.tracks", { name: goal.linkedAccountName })}</span>
           )}
@@ -220,7 +244,8 @@ function SavingsPlanCard({ goal, onAdd }: { goal: GoalDetail; onAdd: (goal: Goal
     >
       <ProgressBar value={goal.progress.progress} tone={goal.progress.onTrack === false ? "warn" : "default"} />
       <p className="text-xs text-muted-foreground">
-        {paceStatement(goal, money, t, dateLocale)} · {t("planning.goalView.planMet", { met, count: months.length, unit: t(months.length === 1 ? "planning.goalView.month" : "planning.goalView.months") })}
+        {paceStatement(goal, money, t, dateLocale)} ·{" "}
+        {t("planning.goalView.planMet", { met, count: months.length, unit: t(months.length === 1 ? "planning.goalView.month" : "planning.goalView.months") })}
       </p>
       {months.length > 0 ? (
         <BarsChart
@@ -300,14 +325,22 @@ export function GoalsView({ list, variant, details = [] }: { list: GoalList; var
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Target} label={t("planning.goalView.active")} value={list.summary.active} hint={t("planning.goalView.inTotal", { count: list.total })} />
+        <StatCard
+          icon={Target}
+          label={t("planning.goalView.active")}
+          value={list.summary.active}
+          hint={t("planning.goalView.inTotal", { count: list.total })}
+        />
         <StatCard
           icon={PiggyBank}
           label={t("planning.goalView.saved")}
           value={money(list.summary.currentBase)}
           hint={
             list.summary.targetBase
-              ? t("planningUi.goalsScreen.percentOf", { percent: Math.round((list.summary.currentBase / list.summary.targetBase) * 100), amount: money(list.summary.targetBase) })
+              ? t("planningUi.goalsScreen.percentOf", {
+                  percent: Math.round((list.summary.currentBase / list.summary.targetBase) * 100),
+                  amount: money(list.summary.targetBase),
+                })
               : t("planning.goalView.acrossActive")
           }
         />
@@ -361,7 +394,10 @@ export function GoalsView({ list, variant, details = [] }: { list: GoalList; var
       )}
       {archived.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          {t("planning.goalView.archivedCount", { count: archived.length, unit: t(archived.length === 1 ? "planning.goalView.goal" : "planning.goalView.goals") })}{" "}
+          {t("planning.goalView.archivedCount", {
+            count: archived.length,
+            unit: t(archived.length === 1 ? "planning.goalView.goal" : "planning.goalView.goals"),
+          })}{" "}
           {archived.map((g, index) => (
             <span key={g.id}>
               {index > 0 && ", "}

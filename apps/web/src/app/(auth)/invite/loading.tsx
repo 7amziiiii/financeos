@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { getRequestLocale } from "@/lib/locale-server";
 import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export default async function Loading() {
   const locale = await getRequestLocale();

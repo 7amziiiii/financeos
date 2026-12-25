@@ -1,5 +1,3 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import { isDay } from "@financeos/core";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -8,6 +6,8 @@ import { BudgetDetailView } from "@/components/planning/budget-detail";
 import { apiOrNull } from "@/lib/api/server";
 import { fromSearchParams } from "@/lib/api/shared";
 import type { BudgetDetail } from "@/lib/api/types/planning";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.budget") };

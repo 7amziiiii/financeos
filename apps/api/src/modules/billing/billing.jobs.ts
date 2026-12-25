@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { and, eq, gt, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { billingSubscriptions, creditTransactions, users } from "../../db/schema/index.js";
+import { localeForUser, pick } from "../../i18n/locale.js";
 import { SchedulerService } from "../jobs/scheduler.service.js";
 import { appLink, sendEmail } from "../system/email.service.js";
 import { JobsService } from "../system/jobs.service.js";
@@ -67,15 +68,30 @@ export class BillingJobs implements OnModuleInit {
       if (!user) continue;
       const days = daysUntil(row.trialEndsAt, now);
       const planName = config.plans[row.plan]?.name ?? row.plan;
+      const locale = await localeForUser(row.userId);
+      const endDate = row.trialEndsAt.toISOString().slice(0, 10);
       await sendEmail({
         to: user.email,
-        subject: `Your ${planName} trial ends in ${days} day${days === 1 ? "" : "s"}`,
-        heading: `${days} day${days === 1 ? "" : "s"} left on your ${planName} trial`,
+        locale,
+        subject: pick(locale, {
+          en: `Your ${planName} trial ends in ${days} day${days === 1 ? "" : "s"}`,
+          ar: `تنتهي فترتك التجريبية لخطة ${planName} بعد ${days === 1 ? "يوم واحد" : days === 2 ? "يومين" : `${days} أيام`}`,
+        }),
+        heading: pick(locale, {
+          en: `${days} day${days === 1 ? "" : "s"} left on your ${planName} trial`,
+          ar: `بقي ${days === 1 ? "يوم واحد" : days === 2 ? "يومان" : `${days} أيام`} على فترتك التجريبية لخطة ${planName}`,
+        }),
         paragraphs: [
-          `After ${row.trialEndsAt.toISOString().slice(0, 10)} your account moves to the Free plan. Nothing is deleted, but Free has lower limits on workspaces, people, storage and AI credits.`,
-          `Choose a plan to keep everything in ${planName}.`,
+          pick(locale, {
+            en: `After ${endDate} your account moves to the Free plan. Nothing is deleted, but Free has lower limits on workspaces, people, storage and AI credits.`,
+            ar: `بعد ${endDate} ينتقل حسابك إلى الخطة المجانية. لا يُحذف أي شيء، لكن الخطة المجانية لها حدود أقل للمساحات والأشخاص والتخزين ورصيد الذكاء الاصطناعي.`,
+          }),
+          pick(locale, {
+            en: `Choose a plan to keep everything in ${planName}.`,
+            ar: `اختر خطة للاحتفاظ بكل ما لديك في ${planName}.`,
+          }),
         ],
-        action: { label: "Choose a plan", url: appLink("/settings/billing") },
+        action: { label: pick(locale, { en: "Choose a plan", ar: "اختر خطة" }), url: appLink("/settings/billing") },
       });
       await this.payments.upsertSubscription(row.userId, { metadataPatch: { trialEndingNotified: true } });
       sent += 1;
@@ -105,16 +121,28 @@ export class BillingJobs implements OnModuleInit {
       if (!user) continue;
       const planName = config.plans[row.plan]?.name ?? row.plan;
       const days = daysUntil(end, now);
+      const locale = await localeForUser(row.userId);
+      const endDate = end.toISOString().slice(0, 10);
       await sendEmail({
         to: user.email,
-        subject: `Your ${planName} plan ends in ${days} day${days === 1 ? "" : "s"}`,
-        heading: `Renew ${planName} before ${end.toISOString().slice(0, 10)}`,
+        locale,
+        subject: pick(locale, {
+          en: `Your ${planName} plan ends in ${days} day${days === 1 ? "" : "s"}`,
+          ar: `تنتهي خطتك ${planName} بعد ${days === 1 ? "يوم واحد" : days === 2 ? "يومين" : `${days} أيام`}`,
+        }),
+        heading: pick(locale, { en: `Renew ${planName} before ${endDate}`, ar: `جدّد ${planName} قبل ${endDate}` }),
         paragraphs: [
           row.cancelAtPeriodEnd
-            ? `You chose not to renew. After ${end.toISOString().slice(0, 10)} your account moves to the Free plan.`
-            : `Your prepaid ${planName} period ends on ${end.toISOString().slice(0, 10)}. Pay for another month or year to keep it; a new payment adds to the time you have left.`,
+            ? pick(locale, {
+                en: `You chose not to renew. After ${endDate} your account moves to the Free plan.`,
+                ar: `اخترت عدم التجديد. بعد ${endDate} ينتقل حسابك إلى الخطة المجانية.`,
+              })
+            : pick(locale, {
+                en: `Your prepaid ${planName} period ends on ${endDate}. Pay for another month or year to keep it; a new payment adds to the time you have left.`,
+                ar: `تنتهي فترة ${planName} المدفوعة مسبقاً في ${endDate}. ادفع لشهر أو سنة أخرى للاحتفاظ بها؛ تُضاف الدفعة الجديدة إلى الوقت المتبقي لديك.`,
+              }),
         ],
-        action: { label: "Renew now", url: appLink("/settings/billing") },
+        action: { label: pick(locale, { en: "Renew now", ar: "جدّد الآن" }), url: appLink("/settings/billing") },
       });
       await this.payments.upsertSubscription(row.userId, { metadataPatch: { expiringNotifiedFor: end.toISOString() } });
       sent += 1;
@@ -140,15 +168,31 @@ export class BillingJobs implements OnModuleInit {
       if (row?.metadata?.lowCreditsNotifiedFor === summary.periodStart) continue;
       const user = await this.emailOf(userId);
       if (!user) continue;
+      const locale = await localeForUser(userId);
+      const allowance = summary.allowance.toLocaleString("en-US");
+      const renewal = summary.periodEnd.slice(0, 10);
       await sendEmail({
         to: user.email,
-        subject: remaining > 0 ? "Your AI credits are running low" : "Your AI credits are used up",
-        heading: remaining > 0 ? `${remaining.toLocaleString("en-US")} AI credits left` : "You're out of AI credits",
+        locale,
+        subject: pick(locale, {
+          en: remaining > 0 ? "Your AI credits are running low" : "Your AI credits are used up",
+          ar: remaining > 0 ? "رصيد الذكاء الاصطناعي لديك يقارب على النفاد" : "نفد رصيد الذكاء الاصطناعي لديك",
+        }),
+        heading: pick(locale, {
+          en: remaining > 0 ? `${remaining.toLocaleString("en-US")} AI credits left` : "You're out of AI credits",
+          ar: remaining > 0 ? `بقي ${remaining.toLocaleString("en-US")} رصيداً للذكاء الاصطناعي` : "نفد رصيدك من الذكاء الاصطناعي",
+        }),
         paragraphs: [
-          `Your plan includes ${summary.allowance.toLocaleString("en-US")} AI credits a month; they renew on ${summary.periodEnd.slice(0, 10)}.`,
-          "Until then, reading receipts, suggestions and the AI copilot pause when the credits run out; everything else keeps working. Buy a credit pack (it never expires) or upgrade your plan to keep using AI.",
+          pick(locale, {
+            en: `Your plan includes ${allowance} AI credits a month; they renew on ${renewal}.`,
+            ar: `تتضمن خطتك ${allowance} رصيداً للذكاء الاصطناعي شهرياً، يتجدد في ${renewal}.`,
+          }),
+          pick(locale, {
+            en: "Until then, reading receipts, suggestions and the AI copilot pause when the credits run out; everything else keeps working. Buy a credit pack (it never expires) or upgrade your plan to keep using AI.",
+            ar: "إلى ذلك الحين، تتوقف قراءة الإيصالات والاقتراحات والمساعد الذكي عند نفاد الرصيد، وتبقى كل الميزات الأخرى تعمل. اشترِ حزمة رصيد (لا تنتهي صلاحيتها) أو رقّ خطتك للاستمرار في استخدام الذكاء الاصطناعي.",
+          }),
         ],
-        action: { label: "Get more credits", url: appLink("/settings/billing") },
+        action: { label: pick(locale, { en: "Get more credits", ar: "احصل على رصيد إضافي" }), url: appLink("/settings/billing") },
       });
       if (row) await this.payments.upsertSubscription(userId, { metadataPatch: { lowCreditsNotifiedFor: summary.periodStart } });
       else await this.payments.upsertSubscription(userId, { plan: "free", status: "active", metadataPatch: { lowCreditsNotifiedFor: summary.periodStart } });

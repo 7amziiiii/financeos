@@ -1,16 +1,16 @@
 "use client";
 
-import { type AccountKind } from "@financeos/core";
+import type { AccountKind } from "@financeos/core";
 import { Banknote, Bitcoin, CheckCircle2, CircleAlert, CreditCard, Landmark, Plus, Smartphone, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "@/components/app/app-context";
-import { useLocale } from "@/lib/locale-context";
 import { EmptyState, StatCard } from "@/components/app/blocks";
 import { Button } from "@/components/ui/button";
 import type { Account } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { formatDay } from "@/lib/format";
+import { useLocale } from "@/lib/locale-context";
 import { AccountFormDialog } from "./account-form";
 import { relativeTime } from "./relative-time";
 
@@ -59,7 +59,13 @@ export function AccountsView({ accounts }: { accounts: Account[] }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Wallet} label={t("money.accounts.stats.cashPosition")} value={money(cash)} hint={t(assets.length === 1 ? "money.accounts.stats.oneAccount" : "money.accounts.stats.manyAccounts", { count: assets.length })} tone="good" />
+        <StatCard
+          icon={Wallet}
+          label={t("money.accounts.stats.cashPosition")}
+          value={money(cash)}
+          hint={t(assets.length === 1 ? "money.accounts.stats.oneAccount" : "money.accounts.stats.manyAccounts", { count: assets.length })}
+          tone="good"
+        />
         <StatCard
           icon={CreditCard}
           label={t("money.accounts.stats.owed")}

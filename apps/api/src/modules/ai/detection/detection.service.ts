@@ -82,6 +82,13 @@ const CADENCE_LABELS: Record<RecurringCandidate["cadence"], string> = {
   yearly: "yearly",
 };
 
+const CADENCE_LABELS_AR: Record<RecurringCandidate["cadence"], string> = {
+  weekly: "أسبوعية",
+  monthly: "شهرية",
+  quarterly: "ربع سنوية",
+  yearly: "سنوية",
+};
+
 /**
  * Daily detection over the ledger: recurring charges nobody tracks yet, and
  * anomalies (category and project spikes, unusually large payments, a revenue
@@ -213,6 +220,12 @@ export class DetectionService implements OnModuleInit {
         severity: "info",
         title: `Recurring ${CADENCE_LABELS[candidate.cadence]} payment to ${candidate.merchant}`,
         body: `${candidate.occurrences} payments of about ${money(candidate.typicalAmount)}${candidate.variableAmount ? " (the amount varies)" : ""}, the last on ${candidate.lastDate}. Next expected around ${candidate.nextExpected}. Track it to get reminders before it renews.`,
+        i18n: {
+          "ar-PS": {
+            title: `دفعة متكررة ${CADENCE_LABELS_AR[candidate.cadence]} إلى ${candidate.merchant}`,
+            body: `${candidate.occurrences} دفعات بقيمة تقارب ${money(candidate.typicalAmount)}${candidate.variableAmount ? " (المبلغ يتغيّر)" : ""}، آخرها في ${candidate.lastDate}. من المتوقع الدفعة التالية حوالي ${candidate.nextExpected}. تابعها لتصلك تذكيرات قبل التجديد.`,
+          },
+        },
         data: {
           merchant: candidate.merchant,
           counterpartyId: onlyCounterparty ?? undefined,
@@ -527,6 +540,12 @@ export class DetectionService implements OnModuleInit {
           severity: match.exact ? "warning" : "info",
           title: `Possible duplicate: ${newer.merchant ?? "a payment"} ${amount} on ${newer.date}`,
           body: `${match.reasons.join(", ")}. Keep both if they are two real payments, or keep one.`,
+          i18n: {
+            "ar-PS": {
+              title: `احتمال تكرار: ${newer.merchant ?? "دفعة"} ${amount} في ${newer.date}`,
+              body: `${match.reasons.join("، ")}. أبقِ الاثنتين إن كانتا دفعتين حقيقيتين، أو أبقِ إحداهما.`,
+            },
+          },
           data: {
             transactionIds: [older.id, newer.id],
             matchTransactionId: older.id,

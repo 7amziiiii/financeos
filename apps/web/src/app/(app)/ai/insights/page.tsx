@@ -1,5 +1,3 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import { addDays, diffDays, endOfMonth, minDay, startOfMonth, today } from "@financeos/core";
 import type { Metadata } from "next";
 import { InsightsView } from "@/components/ai/insights-view";
@@ -9,6 +7,8 @@ import { api } from "@/lib/api/server";
 import type { CurrentWorkspace } from "@/lib/api/types";
 import type { AiStatusView, AiUsageReportView, InboxView } from "@/lib/api/types/ai";
 import type { SubscriptionAnalytics } from "@/lib/api/types/planning";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.insights") };

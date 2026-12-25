@@ -476,6 +476,12 @@ export class PipelineService {
         severity: "warning",
         title: `Possible duplicate from ${connection.name}: ${match.transaction.merchant ?? match.transaction.description ?? "transaction"} ${amount}`,
         body: `${connection.name} sent a transaction that looks like one already in your books (${match.reasons.join(", ").toLowerCase()}). It was saved as a draft: confirm it if it is new money, or void it if it is the same.`,
+        i18n: {
+          "ar-PS": {
+            title: `احتمال أن تكون معاملة مكررة من ${connection.name}: ${match.transaction.merchant ?? match.transaction.description ?? "معاملة"} ${amount}`,
+            body: `أرسل ${connection.name} معاملة تشبه أخرى موجودة في دفترك (${match.reasons.join("، ").toLowerCase()}). حُفظت كمسودة: أكّدها إن كانت مالاً جديداً، أو ألغِها إن كانت المعاملة نفسها.`,
+          },
+        },
         data: {
           transactionIds: [transactionId, match.id],
           matchTransactionId: match.id,

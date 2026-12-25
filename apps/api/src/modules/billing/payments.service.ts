@@ -11,6 +11,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { and, eq, ne } from "drizzle-orm";
 import { db, type Executor } from "../../db/index.js";
 import { billingPayments, billingSubscriptions, users } from "../../db/schema/index.js";
+import { localeForUser, pick } from "../../i18n/locale.js";
 import { appLink, sendEmail } from "../system/email.service.js";
 import { loadBillingConfig } from "./billing-config.js";
 import { CreditsService } from "./credits.service.js";
@@ -224,22 +225,37 @@ export class PaymentsService {
         payment.purpose === "credits"
           ? `${(payment.credits ?? 0).toLocaleString("en-US")} AI credits`
           : `${config.plans[payment.plan ?? "pro"]?.name ?? payment.plan} plan${payment.interval ? ` (${payment.interval === "year" ? "yearly" : "monthly"})` : ""}`;
+      const locale = await localeForUser(payment.userId);
+      const amount = formatMoney(payment.amount, payment.currency);
+      const whatAr =
+        payment.purpose === "credits"
+          ? `${(payment.credits ?? 0).toLocaleString("en-US")} رصيداً للذكاء الاصطناعي`
+          : `خطة ${config.plans[payment.plan ?? "pro"]?.name ?? payment.plan}${payment.interval ? ` (${payment.interval === "year" ? "سنوية" : "شهرية"})` : ""}`;
       await sendEmail({
         to: user.email,
-        subject: `Receipt: ${what}`,
-        preview: `Thanks for your payment of ${formatMoney(payment.amount, payment.currency)}.`,
-        heading: "Thanks — payment received",
+        locale,
+        subject: pick(locale, { en: `Receipt: ${what}`, ar: `إيصال: ${whatAr}` }),
+        preview: pick(locale, { en: `Thanks for your payment of ${amount}.`, ar: `شكراً لدفعتك بقيمة ${amount}.` }),
+        heading: pick(locale, { en: "Thanks — payment received", ar: "شكراً، تم استلام الدفعة" }),
         paragraphs: [
-          payment.purpose === "credits" ? `Your ${what} are in your balance and never expire.` : `Your ${what} is active. It covers every workspace you own.`,
+          pick(locale, {
+            en:
+              payment.purpose === "credits"
+                ? `Your ${what} are in your balance and never expire.`
+                : `Your ${what} is active. It covers every workspace you own.`,
+            ar: payment.purpose === "credits" ? `${whatAr} أصبحت في رصيدك ولا تنتهي صلاحيتها.` : `${whatAr} فعّالة الآن، وتشمل كل مساحة عمل تملكها.`,
+          }),
         ],
         details: [
-          { label: "Item", value: what },
-          { label: "Amount", value: formatMoney(payment.amount, payment.currency) },
-          { label: "Paid", value: (payment.paidAt ?? new Date()).toISOString().slice(0, 10) },
-          { label: "Reference", value: payment.providerRef },
+          { label: pick(locale, { en: "Item", ar: "البند" }), value: pick(locale, { en: what, ar: whatAr }) },
+          { label: pick(locale, { en: "Amount", ar: "المبلغ" }), value: amount },
+          { label: pick(locale, { en: "Paid", ar: "تاريخ الدفع" }), value: (payment.paidAt ?? new Date()).toISOString().slice(0, 10) },
+          { label: pick(locale, { en: "Reference", ar: "المرجع" }), value: payment.providerRef },
         ],
-        action: payment.receiptUrl ? { label: "View receipt", url: payment.receiptUrl } : { label: "Plan & billing", url: appLink("/settings/billing") },
-        footnote: "Keep this email for your records.",
+        action: payment.receiptUrl
+          ? { label: pick(locale, { en: "View receipt", ar: "عرض الإيصال" }), url: payment.receiptUrl }
+          : { label: pick(locale, { en: "Plan & billing", ar: "الخطة والفوترة" }), url: appLink("/settings/billing") },
+        footnote: pick(locale, { en: "Keep this email for your records.", ar: "احتفظ بهذه الرسالة لسجلاتك." }),
       });
     } catch (error) {
       this.logger.warn(`Receipt for payment ${payment.id} not sent: ${error instanceof Error ? error.message : String(error)}`);

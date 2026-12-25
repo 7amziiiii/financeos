@@ -6,8 +6,8 @@ import { errorMessage } from "@/lib/api/client";
 import { ATTACHMENT_ACCEPT, attachmentProblem, deleteFile, fileUrl, IMAGE_ACCEPT, uploadFile } from "@/lib/api/files";
 import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format";
-import { toast } from "@/lib/toast";
 import { useLocale } from "@/lib/locale-context";
+import { toast } from "@/lib/toast";
 
 /** A file attached to a record. `isNew` marks one uploaded in this form and not yet saved with it. */
 export type Attachment = { id: string; filename: string; contentType: string; size: number; isNew?: boolean; duplicateOf?: string | null };
@@ -148,10 +148,7 @@ export function AttachmentField({
                 <p className="truncate text-xs text-muted-foreground tabular-nums">
                   {formatBytes(file.size)}
                   {file.duplicateOf && (
-                    <span
-                      className="ms-1 inline-flex items-center gap-0.5 text-amber-700 dark:text-amber-400"
-                      title={t("shell.attachments.duplicateTitle")}
-                    >
+                    <span className="ms-1 inline-flex items-center gap-0.5 text-amber-700 dark:text-amber-400" title={t("shell.attachments.duplicateTitle")}>
                       <Copy className="size-3" aria-hidden /> {t("shell.attachments.uploadedBefore")}
                     </span>
                   )}

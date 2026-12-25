@@ -421,12 +421,7 @@ export function AdminJobsView({ data }: { data: { stats: Record<string, number>;
       </div>
       <Section title={t("adminUi.jobs.scheduledTitle")} hint={t("adminUi.jobs.scheduledHint")}>
         <AdminTable
-          headers={[
-            t("adminUi.jobs.columns.task"),
-            t("adminUi.jobs.columns.schedule"),
-            t("adminUi.jobs.columns.lastRun"),
-            { label: "", align: "right" },
-          ]}
+          headers={[t("adminUi.jobs.columns.task"), t("adminUi.jobs.columns.schedule"), t("adminUi.jobs.columns.lastRun"), { label: "", align: "right" }]}
         >
           {data.schedules.map((task) => (
             <tr key={task.name}>
@@ -490,9 +485,7 @@ export function AdminJobsView({ data }: { data: { stats: Record<string, number>;
           ))}
         </AdminTable>
       </Section>
-      <p className="text-xs text-muted-foreground">
-        {t("adminUi.jobs.registered", { types: data.registered.join(", ") || t("adminUi.common.none") })}
-      </p>
+      <p className="text-xs text-muted-foreground">{t("adminUi.jobs.registered", { types: data.registered.join(", ") || t("adminUi.common.none") })}</p>
     </div>
   );
 }

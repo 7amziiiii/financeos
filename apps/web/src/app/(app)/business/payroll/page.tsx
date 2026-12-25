@@ -1,11 +1,11 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { PageShell } from "@/components/app/page-shell";
 import { PayrollUnavailable, PayrollView } from "@/components/business/payroll";
 import { api, apiOrNull } from "@/lib/api/server";
 import type { CurrentWorkspace } from "@/lib/api/types";
 import type { EmployeeList, PayrollRun, PayrollRunDetail } from "@/lib/api/types/business";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.payroll") };

@@ -65,7 +65,6 @@ export function ConfirmDialog({
   );
 }
 
-
 /**
  * Every due instance, newest first: what was expected, what was paid and
  * when, the transaction that settled it, and any price change against the

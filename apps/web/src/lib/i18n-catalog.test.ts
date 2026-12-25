@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { en } from "./i18n/messages/en";
 import { arPS } from "./i18n/messages/ar-PS";
+import { en } from "./i18n/messages/en";
 
 function leaves(value: unknown, prefix = "", out = new Map<string, string>()) {
   if (typeof value === "string") out.set(prefix, value);
-  else if (value && typeof value === "object")
-    for (const [key, child] of Object.entries(value)) leaves(child, prefix ? `${prefix}.${key}` : key, out);
+  else if (value && typeof value === "object") for (const [key, child] of Object.entries(value)) leaves(child, prefix ? `${prefix}.${key}` : key, out);
   return out;
 }
 
 const english = leaves(en);
 const arabic = leaves(arPS);
 // `{plural}` carries the English "s", and a singular sentence can spell out "one": Arabic words both without them.
-const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).filter((p) => p !== "{plural}").sort().join();
+const placeholders = (text: string) =>
+  (text.match(/\{\w+\}/g) ?? [])
+    .filter((p) => p !== "{plural}")
+    .sort()
+    .join();
 const SINGULAR = new Set(["planning.subscriptionsView.renewalOne"]);
 
 describe("message catalogs", () => {

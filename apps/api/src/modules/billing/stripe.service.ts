@@ -5,6 +5,7 @@ import { badRequest, unprocessable } from "../../common/errors.js";
 import { db } from "../../db/index.js";
 import { billingPayments, billingSubscriptions, users } from "../../db/schema/index.js";
 import { env } from "../../env.js";
+import { localeForUser, pick } from "../../i18n/locale.js";
 import { verifyTimestampedHeader } from "../integrations/connectors/signatures.js";
 import { appLink, sendEmail } from "../system/email.service.js";
 import { type BillingConfig, loadBillingConfig } from "./billing-config.js";
@@ -461,16 +462,27 @@ export class StripeService {
     const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, row.userId)).limit(1);
     if (!user) return;
     const planName = config.plans[row.plan]?.name ?? row.plan;
+    const locale = await localeForUser(row.userId);
     await sendEmail({
       to: user.email,
-      subject: "Your payment didn't go through",
-      heading: "We couldn't take your payment",
+      locale,
+      subject: pick(locale, { en: "Your payment didn't go through", ar: "لم تنجح عملية الدفع الخاصة بك" }),
+      heading: pick(locale, { en: "We couldn't take your payment", ar: "تعذّر علينا تحصيل دفعتك" }),
       paragraphs: [
-        `The renewal of your ${planName} plan failed. Your plan keeps working for 7 more days while you update your card.`,
-        "Stripe will try again automatically; you can also update your payment method now.",
+        pick(locale, {
+          en: `The renewal of your ${planName} plan failed. Your plan keeps working for 7 more days while you update your card.`,
+          ar: `فشل تجديد خطة ${planName}. ستبقى خطتك فعّالة لمدة 7 أيام أخرى بينما تحدّث بطاقتك.`,
+        }),
+        pick(locale, {
+          en: "Stripe will try again automatically; you can also update your payment method now.",
+          ar: "ستحاول Stripe مرة أخرى تلقائياً، ويمكنك أيضاً تحديث طريقة الدفع الآن.",
+        }),
       ],
-      action: { label: "Update payment method", url: appLink("/settings/billing") },
-      footnote: `Sent by ${new URL(env.APP_URL).host} because a payment for your plan failed.`,
+      action: { label: pick(locale, { en: "Update payment method", ar: "حدّث طريقة الدفع" }), url: appLink("/settings/billing") },
+      footnote: pick(locale, {
+        en: `Sent by ${new URL(env.APP_URL).host} because a payment for your plan failed.`,
+        ar: `أُرسلت من ${new URL(env.APP_URL).host} لأن دفعة خطتك فشلت.`,
+      }),
     });
   }
 }

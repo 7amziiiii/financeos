@@ -1,7 +1,5 @@
 "use client";
 
-import { useLocale } from "@/lib/locale-context";
-
 import { TRANSACTION_TYPES } from "@financeos/core";
 import { ChevronLeft, ChevronRight, History, ListChecks, RefreshCw, Search, Send, Webhook } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -16,6 +14,7 @@ import type { TransactionListItem } from "@/lib/api/types";
 import type { Page, RecordsPage, RunSummary, WebhookEventView } from "@/lib/api/types/integrations";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatDay, timeAgo } from "@/lib/format";
+import { useLocale } from "@/lib/locale-context";
 import { useApi } from "@/lib/use-api";
 import { RunDetailDialog, RunsTable } from "./runs";
 
@@ -36,14 +35,14 @@ export function Pager({ page, pageSize, total, onPage }: { page: number; pageSiz
   return (
     <div className="flex items-center justify-between text-xs text-muted-foreground">
       <span className="tabular-nums">
-        {(page - 1) * pageSize + 1}–{Math.min(total, page * pageSize)}{" "}{t("integrations.detailTabs.of")}{" "}{total.toLocaleString(locale)}
+        {(page - 1) * pageSize + 1}–{Math.min(total, page * pageSize)} {t("integrations.detailTabs.of")} {total.toLocaleString(locale)}
       </span>
       <div className="flex items-center gap-1">
         <Button variant="outline" size="xs" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          <ChevronLeft className="size-3.5" />{" "}{t("integrations.detailTabs.previous")}
+          <ChevronLeft className="size-3.5" /> {t("integrations.detailTabs.previous")}
         </Button>
         <Button variant="outline" size="xs" disabled={page >= pages} onClick={() => onPage(page + 1)}>
-          {t("integrations.detailTabs.next")}{" "}<ChevronRight className="size-3.5" />
+          {t("integrations.detailTabs.next")} <ChevronRight className="size-3.5" />
         </Button>
       </div>
     </div>
@@ -117,7 +116,9 @@ export function RecordsTab({ connectionId, initialStatus }: { connectionId: stri
           }}
         >
           <SelectTrigger size="sm" className="w-36">
-            <SelectValue>{type === ALL ? t("integrations.detailTabs.anyType") : t(`money.transactions.typeLabels.${type as (typeof TRANSACTION_TYPES)[number]}`)}</SelectValue>
+            <SelectValue>
+              {type === ALL ? t("integrations.detailTabs.anyType") : t(`money.transactions.typeLabels.${type as (typeof TRANSACTION_TYPES)[number]}`)}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>{t("integrations.detailTabs.anyType")}</SelectItem>
@@ -156,8 +157,14 @@ export function RecordsTab({ connectionId, initialStatus }: { connectionId: stri
       ) : data && data.items.length === 0 ? (
         <EmptyState
           icon={ListChecks}
-          title={status !== ALL || type !== ALL || q ? t("integrations.detailTabs.nothingMatchesTheseFilters") : t("integrations.detailTabs.nothingImportedYet")}
-          description={status !== ALL || type !== ALL || q ? t("integrations.detailTabs.clearAFilterToSeeMore") : t("integrations.detailTabs.recordsAppearHereAfterTheFirst")}
+          title={
+            status !== ALL || type !== ALL || q ? t("integrations.detailTabs.nothingMatchesTheseFilters") : t("integrations.detailTabs.nothingImportedYet")
+          }
+          description={
+            status !== ALL || type !== ALL || q
+              ? t("integrations.detailTabs.clearAFilterToSeeMore")
+              : t("integrations.detailTabs.recordsAppearHereAfterTheFirst")
+          }
         />
       ) : data ? (
         <>
@@ -268,7 +275,7 @@ export function RunsTab({
           action={
             canSync ? (
               <Button size="sm" onClick={onSync}>
-                <RefreshCw className="size-3.5" />{" "}{t("integrations.detailTabs.syncNow")}
+                <RefreshCw className="size-3.5" /> {t("integrations.detailTabs.syncNow")}
               </Button>
             ) : undefined
           }
@@ -312,7 +319,7 @@ export function WebhookEventsTab({ connectionId, onTest }: { connectionId: strin
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">{t("integrations.detailTabs.theLast50DeliveriesRequestsWith")}</p>
         <Button size="xs" variant="ghost" onClick={() => void reload()}>
-          <RefreshCw className="size-3.5" />{" "}{t("integrations.detailTabs.refresh")}
+          <RefreshCw className="size-3.5" /> {t("integrations.detailTabs.refresh")}
         </Button>
       </div>
       {error ? (
@@ -327,7 +334,7 @@ export function WebhookEventsTab({ connectionId, onTest }: { connectionId: strin
           action={
             onTest ? (
               <Button size="sm" onClick={onTest}>
-                <Send className="size-3.5" />{" "}{t("integrations.detailTabs.sendATestEvent")}
+                <Send className="size-3.5" /> {t("integrations.detailTabs.sendATestEvent")}
               </Button>
             ) : undefined
           }
@@ -361,7 +368,7 @@ export function WebhookEventsTab({ connectionId, onTest }: { connectionId: strin
                     </span>
                   </td>
                   <td>
-                    <StatusBadge status={EVENT_STATUS[event.status]}  />
+                    <StatusBadge status={EVENT_STATUS[event.status]} />
                   </td>
                 </tr>
               ))}

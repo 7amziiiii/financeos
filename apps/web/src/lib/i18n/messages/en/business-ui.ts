@@ -100,7 +100,8 @@ export const businessUi = {
     employmentContractor: "Contractor",
     employmentIntern: "Intern",
     unavailableTitle: "Payroll lives in business workspaces",
-    unavailableDescription: "Switch to your business workspace from the menu at the top of the sidebar to add employees, run monthly payroll and see salary costs by project.",
+    unavailableDescription:
+      "Switch to your business workspace from the menu at the top of the sidebar to add employees, run monthly payroll and see salary costs by project.",
     workspaceSettings: "Workspace settings",
     tabsLabel: "Payroll",
     tabEmployees: "Employees",
@@ -110,7 +111,8 @@ export const businessUi = {
     noOneOnProject: "No one is paid from this project yet",
     addPeopleTitle: "Add the people you pay",
     projectEmptyDescription: "Add an employee here and their salary counts as this project's cost when the month's payroll is posted.",
-    emptyDescription: "Salary, pay day, the account they are paid from and the project their cost belongs to. Each month's run then posts one expense per person.",
+    emptyDescription:
+      "Salary, pay day, the account they are paid from and the project their cost belongs to. Each month's run then posts one expense per person.",
     addEmployee: "Add employee",
     activeEmployees: "Active employees",
     inactiveCount: "{count} inactive",
@@ -160,7 +162,8 @@ export const businessUi = {
     removeEmployeeDescription: "Someone who has been paid through payroll is marked inactive so their history stays; otherwise they are deleted.",
     runEmptyTitleHasEmployees: "Run your first payroll",
     runEmptyTitleNoEmployees: "Add employees first",
-    runEmptyDescriptionHasEmployees: "A run drafts each active employee's pay for a month. Adjust deductions, then post it: one expense per person, in the Payroll category and their project.",
+    runEmptyDescriptionHasEmployees:
+      "A run drafts each active employee's pay for a month. Adjust deductions, then post it: one expense per person, in the Payroll category and their project.",
     runEmptyDescriptionNoEmployees: "Payroll runs are drafted from your active employees.",
     newPayrollRun: "New payroll run",
     goToEmployees: "Go to employees",

@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { LocaleProvider } from "@/lib/locale-context";
-import { getDirection, translate } from "@/lib/i18n";
-import { getRequestLocale } from "@/lib/locale-server";
 import { ToastProvider } from "@/components/ui/toast";
+import { getDirection, translate } from "@/lib/i18n";
+import { LocaleProvider } from "@/lib/locale-context";
+import { getRequestLocale } from "@/lib/locale-server";
 import { ThemeScript } from "./theme-script";
 import "./globals.css";
 

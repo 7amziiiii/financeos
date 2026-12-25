@@ -178,8 +178,7 @@ export const liabilitiesUi = {
     unconvertedMany: "{count} transactions without an exchange rate",
     notes: "Notes",
     cancelTitle: "Cancel this debt?",
-    cancelDescription:
-      "Use this when it was forgiven or written off. It stops counting in net worth; payments already made stay in the ledger.",
+    cancelDescription: "Use this when it was forgiven or written off. It stops counting in net worth; payments already made stay in the ledger.",
     deleteTitle: "Delete {name}?",
     deleteLinkedOne:
       "Its 1 linked transaction is voided too (borrowing, payments and interest), so balances change back. To keep the history, cancel it instead.",
@@ -321,10 +320,8 @@ export const liabilitiesUi = {
       "Use this when it will not be paid (written off or withdrawn). It leaves net worth and the overdue reminders stop; payments already received stay.",
     cancelConfirm: "Cancel it",
     deleteTitle: "Delete this receivable?",
-    deleteLinkedOne:
-      "Its 1 linked transaction is voided too, so balances and income change back. To keep the history, cancel it instead.",
-    deleteLinkedMany:
-      "Its {count} linked transactions are voided too, so balances and income change back. To keep the history, cancel it instead.",
+    deleteLinkedOne: "Its 1 linked transaction is voided too, so balances and income change back. To keep the history, cancel it instead.",
+    deleteLinkedMany: "Its {count} linked transactions are voided too, so balances and income change back. To keep the history, cancel it instead.",
     deleteUnlinked: "It is removed, with its reminders.",
     deleteAndVoid: "Delete and void",
   },

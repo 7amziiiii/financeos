@@ -3,8 +3,8 @@ import { AccountsView, AddAccountButton } from "@/components/accounts/accounts-v
 import { PageShell } from "@/components/app/page-shell";
 import { api } from "@/lib/api/server";
 import type { Account } from "@/lib/api/types";
-import { getRequestLocale } from "@/lib/locale-server";
 import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();

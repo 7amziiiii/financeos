@@ -4,8 +4,8 @@ import {
   COMMON_CURRENCIES,
   type CommitmentKind,
   FREQUENCIES,
-  formatDay,
   type Frequency,
+  formatDay,
   INTERVAL_UNITS,
   type IntervalUnit,
   minorToInput,
@@ -23,11 +23,11 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { CommitmentRow } from "@/lib/api/types/planning";
-import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache, useApi } from "@/lib/use-api";
-import { useLocale } from "@/lib/locale-context";
 import { accountOptions, categoryOptions, Field, FormError, fromOption, NONE, OptionSelect, projectOptions, ReminderOffsetsField, useCatalog } from "./shared";
 
 /** Kinds offered when adding a commitment (subscriptions have their own form). */
@@ -49,11 +49,19 @@ const KINDS: CommitmentKind[] = [
 ];
 
 const FREQUENCY_MESSAGE_KEYS: Record<Frequency, MessageKey> = {
-  once: "planning.schedule.once", weekly: "planning.schedule.weekly", monthly: "planning.schedule.monthly", quarterly: "planning.schedule.quarterly",
-  half_yearly: "planning.schedule.half_yearly", yearly: "planning.schedule.yearly", custom: "planning.schedule.custom",
+  once: "planning.schedule.once",
+  weekly: "planning.schedule.weekly",
+  monthly: "planning.schedule.monthly",
+  quarterly: "planning.schedule.quarterly",
+  half_yearly: "planning.schedule.half_yearly",
+  yearly: "planning.schedule.yearly",
+  custom: "planning.schedule.custom",
 };
 const UNIT_MESSAGE_KEYS: Record<IntervalUnit, MessageKey> = {
-  day: "planning.schedule.day", week: "planning.schedule.week", month: "planning.schedule.month", year: "planning.schedule.year",
+  day: "planning.schedule.day",
+  week: "planning.schedule.week",
+  month: "planning.schedule.month",
+  year: "planning.schedule.year",
 };
 
 function defaultDirection(kind: CommitmentKind, business: boolean): "in" | "out" {
@@ -203,7 +211,7 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
               </div>
               {!commitment && (
                 <p className="text-xs text-muted-foreground">
-                  {t("planning.commitmentForm.subscriptionPrompt")} {" "}
+                  {t("planning.commitmentForm.subscriptionPrompt")}{" "}
                   <Link href="/subscriptions?new=1" className="underline-offset-4 hover:underline">
                     {t("planning.commitmentForm.addSubscription")}
                   </Link>{" "}

@@ -269,7 +269,9 @@ function Intro({ ai, suggestions, onAsk, canWrite }: { ai: CopilotThreadList["ai
         <Sparkles className="size-6" aria-hidden />
       </div>
       <div className="max-w-md space-y-2">
-        <h2 className="font-semibold text-xl tracking-tight">{canWrite ? t("planningUi.copilotScreen.askAboutMoneyRecord") : t("planningUi.copilotScreen.askAboutMoney")}</h2>
+        <h2 className="font-semibold text-xl tracking-tight">
+          {canWrite ? t("planningUi.copilotScreen.askAboutMoneyRecord") : t("planningUi.copilotScreen.askAboutMoney")}
+        </h2>
         <p className="text-sm text-muted-foreground">
           {t("planningUi.copilotScreen.introLanguages")}
           {canWrite ? t("planningUi.copilotScreen.introWrite") : t("planningUi.copilotScreen.introRead")}
@@ -421,7 +423,9 @@ function FactCard({ fact }: { fact: CopilotFact }) {
       <span className="flex items-center gap-1.5">
         <span className="truncate text-xs text-muted-foreground">{fact.label}</span>
         {fact.estimate && (
-          <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted-foreground uppercase tracking-wide">{t("planningUi.copilotScreen.estimate")}</span>
+          <span className="shrink-0 rounded border border-border px-1 text-[10px] text-muted-foreground uppercase tracking-wide">
+            {t("planningUi.copilotScreen.estimate")}
+          </span>
         )}
       </span>
       <span className={cn("mt-0.5 block truncate font-medium text-sm tabular-nums", fact.tone ? TONES[fact.tone] : "text-foreground")}>{fact.value}</span>
@@ -520,12 +524,20 @@ function Composer({
           rows={1}
           className="pe-12 [&_textarea]:max-h-40 [&_textarea]:min-h-11"
         />
-        <Button type="submit" size="icon-sm" aria-label={t("planningUi.copilotScreen.send")} disabled={busy || !value.trim()} loading={busy} className="absolute end-2 bottom-2">
+        <Button
+          type="submit"
+          size="icon-sm"
+          aria-label={t("planningUi.copilotScreen.send")}
+          disabled={busy || !value.trim()}
+          loading={busy}
+          className="absolute end-2 bottom-2"
+        >
           <ArrowUp aria-hidden />
         </Button>
       </div>
       <p className="mt-1.5 hidden text-center text-[11px] text-muted-foreground sm:block">
-        {canWrite ? t("planningUi.copilotScreen.changesAreSuggestions") : t("planningUi.copilotScreen.readOnly")} · {t("planningUi.copilotScreen.figuresFromLedger")} ·{" "}
+        {canWrite ? t("planningUi.copilotScreen.changesAreSuggestions") : t("planningUi.copilotScreen.readOnly")} ·{" "}
+        {t("planningUi.copilotScreen.figuresFromLedger")} ·{" "}
         {ai.available ? t("planningUi.copilotScreen.wordedByAi") : t("planningUi.copilotScreen.builtInWording")}
       </p>
     </form>

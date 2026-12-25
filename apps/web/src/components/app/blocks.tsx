@@ -429,7 +429,10 @@ export function ConfidenceMeter({ value, className }: { value: number | null | u
   const pct = Math.round(value * 100);
   const tone = value >= 0.9 ? "bg-emerald-500" : value >= 0.75 ? "bg-amber-500" : "bg-red-500";
   return (
-    <span className={cn("inline-flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums", className)} title={t("appUi.blocks.confidence", { percent: pct })}>
+    <span
+      className={cn("inline-flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums", className)}
+      title={t("appUi.blocks.confidence", { percent: pct })}
+    >
       <span className="h-1 w-8 overflow-hidden rounded-full bg-muted">
         <span className={cn("block h-full rounded-full", tone)} style={{ width: `${pct}%` }} />
       </span>

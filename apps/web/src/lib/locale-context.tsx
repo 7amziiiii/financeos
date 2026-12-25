@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
-import { getDirection, getLocale, LOCALE_COOKIE, type Locale, translate, type MessageKey } from "./i18n";
+import { getDirection, getLocale, LOCALE_COOKIE, type Locale, type MessageKey, translate } from "./i18n";
 
 type LocaleContextValue = { locale: Locale; setLocale: (locale: Locale) => void; t: (key: MessageKey, vars?: Record<string, string | number>) => string };
 const LocaleContext = createContext<LocaleContextValue | null>(null);
@@ -15,7 +15,10 @@ export function LocaleProvider({ initialLocale, children }: { initialLocale: Loc
     document.documentElement.dir = getDirection(safeLocale);
     document.cookie = `${LOCALE_COOKIE}=${safeLocale}; Path=/; Max-Age=31536000; SameSite=Lax`;
   }, []);
-  const value = useMemo(() => ({ locale, setLocale, t: (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars) }), [locale, setLocale]);
+  const value = useMemo(
+    () => ({ locale, setLocale, t: (key: MessageKey, vars?: Record<string, string | number>) => translate(locale, key, vars) }),
+    [locale, setLocale],
+  );
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 

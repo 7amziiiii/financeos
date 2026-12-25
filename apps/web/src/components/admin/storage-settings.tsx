@@ -378,11 +378,7 @@ export function StorageSettings({ view }: { view: StorageConfigView }) {
                 className="[&_input]:ps-8"
                 value={form.secretAccessKey}
                 onChange={(e) => set({ secretAccessKey: e.target.value })}
-                placeholder={
-                  savedSecret?.set
-                    ? t("adminUi.storage.secretSaved", { masked: savedSecret.masked ?? "" })
-                    : t("adminUi.storage.secretPaste")
-                }
+                placeholder={savedSecret?.set ? t("adminUi.storage.secretSaved", { masked: savedSecret.masked ?? "" }) : t("adminUi.storage.secretPaste")}
               />
             </div>
           </Field>
@@ -571,7 +567,13 @@ function Field({ id, label, hint, className, children }: { id: string; label: st
 function TestResult({ result }: { result: StorageTestResult }) {
   const { t, locale } = useLocale();
   const nameLabel = (name: string) =>
-    name === "write" ? t("adminUi.storage.saveFile") : name === "read" ? t("adminUi.storage.openFile") : name === "delete" ? t("adminUi.storage.deleteFile") : name;
+    name === "write"
+      ? t("adminUi.storage.saveFile")
+      : name === "read"
+        ? t("adminUi.storage.openFile")
+        : name === "delete"
+          ? t("adminUi.storage.deleteFile")
+          : name;
   return (
     <div className={cn("rounded-xl border p-3 text-sm", result.ok ? "border-emerald-500/30 bg-emerald-500/5" : "border-red-500/30 bg-red-500/5")}>
       <p className="font-medium">

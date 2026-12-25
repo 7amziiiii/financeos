@@ -71,14 +71,23 @@ export function OverviewView({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">
-            {t(hour < 5 ? "shell.overview.goodNight" : hour < 12 ? "shell.overview.goodMorning" : hour < 17 ? "shell.overview.goodAfternoon" : "shell.overview.goodEvening")}, {firstName}
+            {t(
+              hour < 5
+                ? "shell.overview.goodNight"
+                : hour < 12
+                  ? "shell.overview.goodMorning"
+                  : hour < 17
+                    ? "shell.overview.goodAfternoon"
+                    : "shell.overview.goodEvening",
+            )}
+            , {firstName}
           </h1>
           <p className="text-sm text-muted-foreground">
             {formatDay(today, "long", dateLocale)} · {workspace.name}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" render={<Link href="/capture?mode=screenshot" />}>
+          <Button size="sm" variant="outline" render={<Link href="/capture?mode=screenshot" />}>
             <Camera className="size-3.5" /> {t("shell.overview.scan")}
           </Button>
           <Button size="sm" onClick={() => openAddTransaction("expense")}>
@@ -126,7 +135,14 @@ export function OverviewView({
           }
           href="/wealth/net-worth"
         />
-        <StatCard icon={Wallet} label={t("shell.overview.cashPosition")} value={compact(cash)} hint={t("shell.overview.accountsCount", { count: accounts.length })} href="/accounts" tone="good" />
+        <StatCard
+          icon={Wallet}
+          label={t("shell.overview.cashPosition")}
+          value={compact(cash)}
+          hint={t("shell.overview.accountsCount", { count: accounts.length })}
+          href="/accounts"
+          tone="good"
+        />
         <StatCard
           icon={ArrowDownLeft}
           label={t(isBusiness ? "shell.overview.revenueMonth" : "shell.overview.incomeMonth")}
@@ -208,14 +224,21 @@ export function OverviewView({
           ) : null}
           {overview?.forecast?.belowThreshold && (
             <Pill icon={AlertTriangle} href="/ai/forecasts" tone="danger">
-              {t("shell.overview.cashMayDip", { amount: compact(overview.forecast.lowest.balance), date: formatDay(overview.forecast.lowest.date, "short", dateLocale) })}
+              {t("shell.overview.cashMayDip", {
+                amount: compact(overview.forecast.lowest.balance),
+                date: formatDay(overview.forecast.lowest.date, "short", dateLocale),
+              })}
             </Pill>
           )}
         </div>
       )}
 
       <div className="columns-1 gap-4 lg:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
-        <Section title={t(isBusiness ? "shell.overview.revenueCosts" : "shell.overview.incomeSpending")} hint={t("shell.overview.last12Months")} href="/reports">
+        <Section
+          title={t(isBusiness ? "shell.overview.revenueCosts" : "shell.overview.incomeSpending")}
+          hint={t("shell.overview.last12Months")}
+          href="/reports"
+        >
           {overview?.series.length ? (
             <BarsChart
               data={overview.series.map((m) => ({ label: m.month, income: m.income, expenses: m.expenses }))}
@@ -280,7 +303,8 @@ export function OverviewView({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{item.name}</span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {item.overdue ? t("shell.overview.notRecorded") : relativeDays(item.date, today, locale)} · {item.autoPay ? t("shell.overview.autoPay") : t("shell.overview.manual")}
+                        {item.overdue ? t("shell.overview.notRecorded") : relativeDays(item.date, today, locale)} ·{" "}
+                        {item.autoPay ? t("shell.overview.autoPay") : t("shell.overview.manual")}
                       </span>
                     </span>
                     <span
@@ -373,7 +397,9 @@ export function OverviewView({
               <p className="text-xs text-muted-foreground">{t("shell.overview.owedToYou")}</p>
               <p className="text-lg font-semibold tabular-nums">{overview ? money(overview.receivables.outstanding) : "—"}</p>
               <p className="text-xs text-muted-foreground">
-                {overview?.receivables.overdue ? `${money(overview.receivables.overdue)} ${t("shell.overview.overdue")}` : `${overview?.receivables.count ?? 0} مفتوح`}
+                {overview?.receivables.overdue
+                  ? `${money(overview.receivables.overdue)} ${t("shell.overview.overdue")}`
+                  : `${overview?.receivables.count ?? 0} مفتوح`}
               </p>
             </Link>
             <Link href="/wealth/liabilities?view=payables" className="rounded-lg border border-border p-3 hover:bg-accent/40">

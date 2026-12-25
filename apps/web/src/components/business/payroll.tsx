@@ -200,9 +200,7 @@ function EmployeesTab({ employees, projectId }: { employees: EmployeeList; proje
                   <button type="button" className="block max-w-full truncate text-start font-medium hover:underline underline-offset-4">
                     {e.name}
                   </button>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {[e.title, labels[e.employmentType]].filter(Boolean).join(" · ")}
-                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">{[e.title, labels[e.employmentType]].filter(Boolean).join(" · ")}</span>
                 </td>
                 <td className="text-end tabular-nums">{money(e.salary, e.currency)}</td>
                 <td className="hidden text-xs md:table-cell">{ordinal(t, locale, e.payDay)}</td>
@@ -490,9 +488,7 @@ function RunsTab({ runs, run, hasEmployees }: { runs: PayrollRun[]; run: Payroll
         <EmptyState
           icon={CalendarDays}
           title={hasEmployees ? t("businessUi.payroll.runEmptyTitleHasEmployees") : t("businessUi.payroll.runEmptyTitleNoEmployees")}
-          description={
-            hasEmployees ? t("businessUi.payroll.runEmptyDescriptionHasEmployees") : t("businessUi.payroll.runEmptyDescriptionNoEmployees")
-          }
+          description={hasEmployees ? t("businessUi.payroll.runEmptyDescriptionHasEmployees") : t("businessUi.payroll.runEmptyDescriptionNoEmployees")}
           action={
             canWrite && hasEmployees ? (
               <Button size="sm" onClick={() => setCreating(true)}>
@@ -873,9 +869,7 @@ function ItemRow({ runId, item, editable }: { runId: string; item: PayrollItem; 
           <span className="tabular-nums">{money(item.deductions, item.currency)}</span>
         )}
       </td>
-      <td className={cn("text-end font-medium tabular-nums", invalid && "text-red-600 dark:text-red-400")}>
-        {net === null ? "—" : money(net, item.currency)}
-      </td>
+      <td className={cn("text-end font-medium tabular-nums", invalid && "text-red-600 dark:text-red-400")}>{net === null ? "—" : money(net, item.currency)}</td>
       <td className="hidden lg:table-cell">
         {editable ? (
           <div className="grid gap-1.5">
@@ -1031,9 +1025,7 @@ export function EmployeeSalaryDialog({
         open={undoing !== null}
         onOpenChange={(open) => !open && setUndoing(null)}
         title={
-          undoing
-            ? t("businessUi.payroll.undoSalaryTitle", { month: formatMonth(undoing.period, dateLocale) })
-            : t("businessUi.payroll.undoSalaryGenericTitle")
+          undoing ? t("businessUi.payroll.undoSalaryTitle", { month: formatMonth(undoing.period, dateLocale) }) : t("businessUi.payroll.undoSalaryGenericTitle")
         }
         description={t("businessUi.payroll.undoSalaryDescription")}
         confirmLabel={t("businessUi.payroll.undoPayment")}

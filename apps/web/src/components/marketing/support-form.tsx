@@ -57,9 +57,7 @@ export function SupportForm({ defaultName = "", defaultEmail = "", onSent }: { d
       <div className="flex flex-col items-center gap-3 py-8 text-center" role="status">
         <CheckCircle2 className="size-10 text-emerald-600" aria-hidden />
         <p className="font-semibold">{t("public.support.sent")}</p>
-        <p className="max-w-sm text-sm text-muted-foreground">
-          {t("public.support.reply", { email, reference: sent })}
-        </p>
+        <p className="max-w-sm text-sm text-muted-foreground">{t("public.support.reply", { email, reference: sent })}</p>
       </div>
     );
   }

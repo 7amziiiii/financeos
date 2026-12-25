@@ -38,7 +38,8 @@ export function ReportDetail({ report }: { report: Report }) {
         <div>
           <h1 className="text-xl font-semibold">{report.title}</h1>
           <p className="text-sm text-muted-foreground">
-            {formatDay(d.range.from, "medium", dateLocale)} – {formatDay(d.range.to, "medium", dateLocale)} · {t("planningUi.reportsScreen.generated", { when: formatDateTime(report.createdAt, locale) })}
+            {formatDay(d.range.from, "medium", dateLocale)} – {formatDay(d.range.to, "medium", dateLocale)} ·{" "}
+            {t("planningUi.reportsScreen.generated", { when: formatDateTime(report.createdAt, locale) })}
           </p>
         </div>
         <div className="flex gap-2 print:hidden">
@@ -80,7 +81,13 @@ export function ReportDetail({ report }: { report: Report }) {
           icon={TrendingUp}
           label={t("planningUi.reportsScreen.net")}
           value={money(d.net, undefined, { signed: true })}
-          hint={d.rate !== null ? (isBusiness ? t("planningUi.reportDetailScreen.marginRate", { rate: d.rate }) : t("planningUi.reportDetailScreen.savedRate", { rate: d.rate })) : undefined}
+          hint={
+            d.rate !== null
+              ? isBusiness
+                ? t("planningUi.reportDetailScreen.marginRate", { rate: d.rate })
+                : t("planningUi.reportDetailScreen.savedRate", { rate: d.rate })
+              : undefined
+          }
           tone={d.net < 0 ? "danger" : "good"}
           href={d.links.all}
         />
@@ -88,7 +95,17 @@ export function ReportDetail({ report }: { report: Report }) {
           icon={Scale}
           label={t("planningUi.reportDetailScreen.netWorth")}
           value={d.netWorth ? money(d.netWorth.value, undefined, { compact: true }) : "—"}
-          hint={d.netWorth ? (d.netWorth.complete ? <Delta value={d.netWorth.changePct} /> : t("planningUi.reportDetailScreen.someUnvalued")) : t("planningUi.reportDetailScreen.notTracked")}
+          hint={
+            d.netWorth ? (
+              d.netWorth.complete ? (
+                <Delta value={d.netWorth.changePct} />
+              ) : (
+                t("planningUi.reportDetailScreen.someUnvalued")
+              )
+            ) : (
+              t("planningUi.reportDetailScreen.notTracked")
+            )
+          }
           href="/wealth/net-worth"
         />
       </div>
@@ -144,7 +161,10 @@ export function ReportDetail({ report }: { report: Report }) {
             <p className="text-sm">{t("planningUi.reportDetailScreen.cashWent", { opening: money(d.cashFlow.opening), closing: money(d.cashFlow.closing) })}</p>
             <p className="text-xs text-muted-foreground">
               {t("planningUi.reportDetailScreen.commitmentsLine", {
-                commitments: d.recurringCount === 1 ? t("planningUi.reportDetailScreen.commitmentOne") : t("planningUi.reportDetailScreen.commitmentMany", { count: d.recurringCount }),
+                commitments:
+                  d.recurringCount === 1
+                    ? t("planningUi.reportDetailScreen.commitmentOne")
+                    : t("planningUi.reportDetailScreen.commitmentMany", { count: d.recurringCount }),
                 monthly: money(d.recurringMonthly),
                 owed: money(d.receivables.outstanding),
                 owe: money(d.payables.outstanding),

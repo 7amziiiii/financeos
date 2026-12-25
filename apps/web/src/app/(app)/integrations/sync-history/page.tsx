@@ -1,5 +1,3 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { PageShell } from "@/components/app/page-shell";
 import { SyncHistoryView } from "@/components/integrations/sync-history-view";
@@ -7,6 +5,8 @@ import { api } from "@/lib/api/server";
 import { fromSearchParams } from "@/lib/api/shared";
 import type { Account } from "@/lib/api/types";
 import type { Connection, Page, RunSummary } from "@/lib/api/types/integrations";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.syncHistory") };
@@ -35,7 +35,12 @@ export default async function SyncHistoryPage({ searchParams }: { searchParams: 
     api<Account[]>("/accounts"),
   ]);
   return (
-    <PageShell frame="settings" title={translate(locale, "routes.syncHistory")} crumbs={[{ label: translate(locale, "routes.integrations"), href: "/integrations" }]} width="wide">
+    <PageShell
+      frame="settings"
+      title={translate(locale, "routes.syncHistory")}
+      crumbs={[{ label: translate(locale, "routes.integrations"), href: "/integrations" }]}
+      width="wide"
+    >
       <SyncHistoryView runs={runs} connections={connections} accounts={accounts} filters={filters} />
     </PageShell>
   );

@@ -1,10 +1,10 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/app/page-shell";
 import { ReportDetail } from "@/components/reports/report-detail";
 import type { Report } from "@/components/reports/types";
 import { apiOrNull } from "@/lib/api/server";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata() {
   return { title: translate(await getRequestLocale(), "routes.report") };

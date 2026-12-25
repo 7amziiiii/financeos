@@ -19,7 +19,8 @@ export const adminUi = {
     jobsTitle: "Jobs & schedules",
     jobsDescription: "Background work: syncs, AI extraction, reminders, reports.",
     storageTitle: "Storage",
-    storageDescription: "Where receipts, screenshots, statements and attachments are kept for the whole installation: this server's disk, Cloudflare R2 or any S3-compatible bucket.",
+    storageDescription:
+      "Where receipts, screenshots, statements and attachments are kept for the whole installation: this server's disk, Cloudflare R2 or any S3-compatible bucket.",
     supportTitle: "Support",
     supportDescription: "Messages from the public contact page and the in-app Help & support form.",
     usersTitle: "Users",
@@ -335,7 +336,8 @@ export const adminUi = {
     newUploads: "New uploads",
     cantOpen: "Can't be opened",
     elsewhereOne: "One file is stored somewhere other than {label}. It still opens from where it is; copy it across to keep everything in one place.",
-    elsewhereMany: "{count} files are stored somewhere other than {label}. They still open from where they are; copy them across to keep everything in one place.",
+    elsewhereMany:
+      "{count} files are stored somewhere other than {label}. They still open from where they are; copy them across to keep everything in one place.",
     copyTo: "Copy to {label}",
     cloudTitle: "Cloud storage",
     cloudHint: "Keep files in a bucket instead of on this server: they survive redeploys, and every server and worker sees the same files.",

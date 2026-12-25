@@ -41,16 +41,18 @@ export function SystemStatus({ data }: { data: AdminSystem }) {
   const heartbeat = data.worker.heartbeat;
   const pending = data.migrations?.pending ?? [];
   const number = (value: number) => formatNumber(value, locale);
-  const age = (value: string) => locale === "en" ? timeAgo(value) : relativeTime(value, locale);
-  const timestamp = (value: number) => locale === "en"
-    ? formatDateTime(new Date(value).toISOString())
-    : formatDate(value, locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const age = (value: string) => (locale === "en" ? timeAgo(value) : relativeTime(value, locale));
+  const timestamp = (value: number) =>
+    locale === "en"
+      ? formatDateTime(new Date(value).toISOString())
+      : formatDate(value, locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
   const seconds = data.uptimeSeconds;
-  const uptime = seconds < 3600
-    ? t("admin.status.minutes", { count: number(Math.round(seconds / 60)) })
-    : seconds < 86_400
-      ? t("admin.status.hours", { count: number(Math.round(seconds / 3600)) })
-      : t("admin.status.days", { count: number(Math.round(seconds / 86_400)) });
+  const uptime =
+    seconds < 3600
+      ? t("admin.status.minutes", { count: number(Math.round(seconds / 60)) })
+      : seconds < 86_400
+        ? t("admin.status.hours", { count: number(Math.round(seconds / 3600)) })
+        : t("admin.status.days", { count: number(Math.round(seconds / 86_400)) });
   const summary = t("admin.status.summary", {
     version: isolateText(data.version),
     environment: isolateText(data.environment),
@@ -81,14 +83,10 @@ export function SystemStatus({ data }: { data: AdminSystem }) {
         </dl>
         <dl>
           <Row label={t("admin.status.worker", { mode: isolateText(data.worker.mode) })} ok={Boolean(heartbeat?.healthy)}>
-            {heartbeat
-              ? t(heartbeat.healthy ? "admin.status.running" : "admin.status.silent", { when: age(heartbeat.at) })
-              : t("admin.status.noHeartbeat")}
+            {heartbeat ? t(heartbeat.healthy ? "admin.status.running" : "admin.status.silent", { when: age(heartbeat.at) }) : t("admin.status.noHeartbeat")}
           </Row>
           <Row label={t("admin.status.errorReporting")} ok={data.observability.errorReporting}>
-            {data.observability.errorReporting
-              ? t("admin.status.sentryOn")
-              : t("admin.status.sentryOff", { setting: isolateText("SENTRY_DSN") })}
+            {data.observability.errorReporting ? t("admin.status.sentryOn") : t("admin.status.sentryOff", { setting: isolateText("SENTRY_DSN") })}
           </Row>
           <Row label={t("admin.status.logs")}>
             {t("admin.status.logDetails", {

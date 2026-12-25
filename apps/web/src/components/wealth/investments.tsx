@@ -433,7 +433,14 @@ export function InvestmentFormDialog({
                 <Input id={`${id}-maturity`} type="date" value={maturityDate} onChange={(e) => setMaturityDate(e.target.value)} />
               </Field>
               <Field label={t("holdingsUi.investments.rate")} htmlFor={`${id}-rate`}>
-                <Input id={`${id}-rate`} inputMode="decimal" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} placeholder="11.28" dir="ltr" />
+                <Input
+                  id={`${id}-rate`}
+                  inputMode="decimal"
+                  value={interestRate}
+                  onChange={(e) => setInterestRate(e.target.value)}
+                  placeholder="11.28"
+                  dir="ltr"
+                />
               </Field>
             </div>
             <Field label={t("holdingsUi.investments.openingCost")} htmlFor={`${id}-opening`} hint={t("holdingsUi.investments.openingHint")}>
@@ -441,7 +448,13 @@ export function InvestmentFormDialog({
             </Field>
             {!investment && (
               <Field label={t("holdingsUi.investments.worthNow")} htmlFor={`${id}-value`} hint={t("holdingsUi.investments.worthNowHint")}>
-                <MoneyInput id={`${id}-value`} value={currentValue} onChange={setCurrentValue} currency={currency} placeholder={t("holdingsUi.investments.optional")} />
+                <MoneyInput
+                  id={`${id}-value`}
+                  value={currentValue}
+                  onChange={setCurrentValue}
+                  currency={currency}
+                  placeholder={t("holdingsUi.investments.optional")}
+                />
               </Field>
             )}
             <Field label={t("holdingsUi.investments.notes")} htmlFor={`${id}-notes`}>
@@ -578,12 +591,20 @@ export function FlowDialog({
                 htmlFor={`${id}-basis`}
                 hint={t("holdingsUi.investments.costHint", { amount: money(investment.metrics.costBasis, investment.currency) })}
               >
-                <MoneyInput id={`${id}-basis`} value={costBasis} onChange={setCostBasis} currency={investment.currency} placeholder={t("holdingsUi.investments.optional")} />
+                <MoneyInput
+                  id={`${id}-basis`}
+                  value={costBasis}
+                  onChange={setCostBasis}
+                  currency={investment.currency}
+                  placeholder={t("holdingsUi.investments.optional")}
+                />
               </Field>
             )}
             {direction === "in" && minor && basis !== null && (
               <p className="rounded-lg bg-muted px-3 py-2 text-sm">
-                {minor - basis >= 0 ? t("holdingsUi.investments.realisedGainLine", { amount: money(Math.abs(minor - basis), investment.currency) }) : t("holdingsUi.investments.realisedLossLine", { amount: money(Math.abs(minor - basis), investment.currency) })}
+                {minor - basis >= 0
+                  ? t("holdingsUi.investments.realisedGainLine", { amount: money(Math.abs(minor - basis), investment.currency) })
+                  : t("holdingsUi.investments.realisedLossLine", { amount: money(Math.abs(minor - basis), investment.currency) })}
               </p>
             )}
             <Field label={t("holdingsUi.investments.note")} htmlFor={`${id}-note`}>
@@ -717,7 +738,11 @@ export function InvestmentDetailView({ investment }: { investment: InvestmentDet
           icon={Coins}
           label={t("holdingsUi.investments.putIn")}
           value={money(m.contributed, investment.currency)}
-          hint={investment.openingCostBasis ? t("holdingsUi.investments.inclBefore", { amount: money(investment.openingCostBasis, investment.currency) }) : undefined}
+          hint={
+            investment.openingCostBasis
+              ? t("holdingsUi.investments.inclBefore", { amount: money(investment.openingCostBasis, investment.currency) })
+              : undefined
+          }
         />
         <StatCard
           icon={ArrowDownLeft}

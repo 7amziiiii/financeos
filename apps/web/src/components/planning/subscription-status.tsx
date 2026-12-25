@@ -9,9 +9,9 @@ import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/menu";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
-import { useLocale } from "@/lib/locale-context";
 import { ConfirmDialog } from "./occurrence-history";
 import { Field } from "./shared";
 
@@ -119,7 +119,9 @@ export function StatusMenu({ subscription: s, today }: { subscription: StatusSub
         <DropdownMenuContent align="start" className="min-w-52">
           <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("planning.subscriptionStatus.change")}</p>
           {paused || stopped ? (
-            <DropdownMenuItem onClick={() => void act("resume", stopped ? t("planning.subscriptionStatus.reactivated") : t("planning.subscriptionStatus.activeAgain"))}>
+            <DropdownMenuItem
+              onClick={() => void act("resume", stopped ? t("planning.subscriptionStatus.reactivated") : t("planning.subscriptionStatus.activeAgain"))}
+            >
               <Play className="size-3.5" /> {stopped ? t("planning.subscriptionStatus.reactivate") : t("planning.subscriptionStatus.activeResume")}
             </DropdownMenuItem>
           ) : (

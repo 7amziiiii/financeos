@@ -3,7 +3,7 @@ const integrations = {
     revokedKey: "{name} revoked",
     revoked: "revoked",
     expired: "expired",
-    requiresAccount: "`status: \"posted\"` needs `account_id`.",
+    requiresAccount: '`status: "posted"` needs `account_id`.',
     days30: "30 days",
     days90: "90 days",
     year1: "1 year",
@@ -13,7 +13,8 @@ const integrations = {
     neverExpires: "Never expires",
     allWorkspaces: "all workspaces",
     apiKeys: "API keys",
-    keysLetYourOwnAppsScripts: "Keys let your own apps, scripts and AI agents read and write this workspace — or all your workspaces — through the public API and MCP.",
+    keysLetYourOwnAppsScripts:
+      "Keys let your own apps, scripts and AI agents read and write this workspace — or all your workspaces — through the public API and MCP.",
     newKey: "New key",
     onlyWorkspaceOwnersAndAdminsCan: "Only workspace owners and admins can see and create API keys.",
     createYourFirstKey: "Create your first key",
@@ -40,7 +41,8 @@ const integrations = {
     write: "Write",
     createTransactionsRevenueAndExpensesThey: "Create transactions, revenue and expenses. They arrive as drafts unless the request asks to post.",
     allMyWorkspaces: "All my workspaces",
-    oneKeyForPersonalAndEvery: "One key for Personal and every business you belong to. Requests pick one with the X-Workspace-Id header (an id or name); agents use list_workspaces. Where you're a viewer it stays read-only.",
+    oneKeyForPersonalAndEvery:
+      "One key for Personal and every business you belong to. Requests pick one with the X-Workspace-Id header (an id or name); agents use list_workspaces. Where you're a viewer it stays read-only.",
     expiry: "Expiry",
     cancel: "Cancel",
     createKey: "Create key",
@@ -57,7 +59,8 @@ const integrations = {
     xWorkspaceIdNamesAWorkspace: "X-Workspace-Id names a workspace this key can't reach.",
     moreThan120RequestsAMinute: "More than 120 requests a minute with one key.",
     aiAgentsMcp: "AI agents (MCP)",
-    letClaudeCursorOrAnyMcp: "Let Claude, Cursor or any MCP client read your books and, with a write key, record expenses and set things up — using the same checks and audit trail as the app.",
+    letClaudeCursorOrAnyMcp:
+      "Let Claude, Cursor or any MCP client read your books and, with a write key, record expenses and set things up — using the same checks and audit trail as the app.",
     mcpEndpointStreamableHttp: "MCP endpoint (Streamable HTTP)",
     authentication: "Authentication.",
     createAnApiKeyAboveAnd: "Create an API key above and send it as",
@@ -72,7 +75,8 @@ const integrations = {
     readKeys: "Read keys",
     getTheQuestionsBalancesSpendingBudgets: "get the questions: balances, spending, budgets, bills, net worth, search.",
     writeKeys: "Write keys",
-    alsoRecordTransactionsAndCreateCategories: "also record transactions and create categories, accounts, subscriptions, budgets, goals and rules. Writes happen at once (your agent asks you first); large amounts wait for review if you set a review threshold.",
+    alsoRecordTransactionsAndCreateCategories:
+      "also record transactions and create categories, accounts, subscriptions, budgets, goals and rules. Writes happen at once (your agent asks you first); large amounts wait for review if you set a review threshold.",
     inTheApp: "In the app,",
     copilot: "Copilot",
     doesTheSameFromChatWith: "does the same from chat, with a confirm card for every change.",
@@ -110,13 +114,15 @@ const integrations = {
     pushEventsFromYourOwnApp: "Push events from your own app the moment they happen.",
     createA: "Create a",
     customWebhook: "Custom webhook",
-    connectionToGetAPrivateUrl: "connection to get a private URL and a signing secret. Your app POSTs one JSON event per request; each is verified, stored once per",
+    connectionToGetAPrivateUrl:
+      "connection to get a private URL and a signing secret. Your app POSTs one JSON event per request; each is verified, stored once per",
     andImportedThroughTheSameRules: ", and imported through the same rules and duplicate checks as a sync.",
     signature: "Signature",
     theCurrentUnixTimeInSeconds: ": the current Unix time in seconds.",
     followedByTheHexHmacSha256: "followed by the hex HMAC-SHA256 of",
     theTimestampADotThenThe: "(the timestamp, a dot, then the exact bytes you send), keyed with the connection's secret.",
-    signingTheTimestampStopsReplaysRequests: "Signing the timestamp stops replays: requests more than five minutes old or new are refused, as is any change to the body after signing.",
+    signingTheTimestampStopsReplaysRequests:
+      "Signing the timestamp stops replays: requests more than five minutes old or new are refused, as is any change to the body after signing.",
     responses: "Responses",
     acceptedAndQueued: "accepted and queued ·",
     thisIdWasAlreadyReceived: "this id was already received ·",
@@ -125,7 +131,7 @@ const integrations = {
     slowDown: "slow down.",
     newCustomWebhook: "New custom webhook",
     eventBody: "Event body",
-    shellCurlOpenssl: "Shell (curl + openssl)"
+    shellCurlOpenssl: "Shell (curl + openssl)",
   },
   connectionDetail: {
     lastActivity: "Last activity {time}",
@@ -162,7 +168,8 @@ const integrations = {
     notSyncedYet: "Not synced yet",
     noEventsReceivedYet: "No events received yet",
     disconnectedItsCredentialsWereRemovedEverything: "Disconnected: its credentials were removed. Everything it imported is still in your books.",
-    theStoredCredentialsCanNoLonger: "The stored credentials can no longer be decrypted (the server's encryption key changed). Enter them again to resume syncing.",
+    theStoredCredentialsCanNoLonger:
+      "The stored credentials can no longer be decrypted (the server's encryption key changed). Enter them again to resume syncing.",
     overview: "Overview",
     records: "Records",
     syncRuns: "Sync runs",
@@ -202,13 +209,15 @@ const integrations = {
     sendTest: "Send test",
     rotate: "Rotate",
     endpointUrl: "Endpoint URL",
-    theSigningSecretWasShownOnce: "The signing secret was shown once, when the endpoint was created. Rotate it to get a new one; the old URL stops working at once.",
+    theSigningSecretWasShownOnce:
+      "The signing secret was shown once, when the endpoint was created. Rotate it to get a new one; the old URL stops working at once.",
     events: "Events:",
     signature: "Signature (",
     codeSamplesForSigning: "Code samples for signing",
     settings: "Settings",
     nonSecretConfigurationAsStored: "Non-secret configuration, as stored",
-    syncingStopsTheCredentialsAndWebhook: "Syncing stops, the credentials and webhook endpoint are deleted, and everything it imported stays in your books. You can reconnect later by entering the credentials again.",
+    syncingStopsTheCredentialsAndWebhook:
+      "Syncing stops, the credentials and webhook endpoint are deleted, and everything it imported stays in your books. You can reconnect later by entering the credentials again.",
     itHasNotImportedAnythingSo: "It has not imported anything, so the connection and its sync history are deleted for good.",
     rotateTheWebhookSecret: "Rotate the webhook secret?",
     andSigningSecret: " and signing secret",
@@ -221,14 +230,15 @@ const integrations = {
     aRefund: "A refund",
     aPayout: "A payout",
     sendATestWebhook: "Send a test webhook",
-    aRealisticEventIsSignedWith: "A realistic event is signed with this connection's secret and delivered to its own URL, exactly like a real one, then imported. The records it creates are marked as test data.",
+    aRealisticEventIsSignedWith:
+      "A realistic event is signed with this connection's secret and delivered to its own URL, exactly like a real one, then imported. The records it creates are marked as test data.",
     eventType: "Event type",
     delivered: "Delivered:",
     processing: "Processing",
     seeTheRun: "See the run",
     close: "Close",
     sendAnother: "Send another",
-    sendTestEvent: "Send test event"
+    sendTestEvent: "Send test event",
   },
   connectionForm: {
     requiredField: "{field} is required",
@@ -294,13 +304,14 @@ const integrations = {
     needsNoCredentialsSavingReconnectsIt: "needs no credentials: saving reconnects it.",
     website: "website",
     reconnect: "Reconnect",
-    save: "Save"
+    save: "Save",
   },
   connectionsView: {
     disconnectedCount: "{count} disconnected",
     syncedTime: "Synced {time}",
     connectTheAppsYourMoneyFlows: "Connect the apps your money flows through",
-    captureIsWhatYouTypeScan: "Capture is what you type, scan or upload. Connect brings transactions in on their own: banks and wallets, Stripe, and your own apps through the API or a webhook. Try a sandbox first: it imports three months of realistic data you can review, and nothing leaves the server.",
+    captureIsWhatYouTypeScan:
+      "Capture is what you type, scan or upload. Connect brings transactions in on their own: banks and wallets, Stripe, and your own apps through the API or a webhook. Try a sandbox first: it imports three months of realistic data you can review, and nothing leaves the server.",
     try: "Try",
     importAStatement: "Import a statement",
     askAWorkspaceOwnerOrAdmin: "Ask a workspace owner or admin to connect apps.",
@@ -332,7 +343,7 @@ const integrations = {
     onlyWorkspaceOwnersAndAdminsCan: "Only workspace owners and admins can connect apps.",
     comingSoon: "Coming soon",
     importAFile: "Import a file",
-    connect: "Connect"
+    connect: "Connect",
   },
   detailTabs: {
     anyStatus: "Any status",
@@ -370,7 +381,7 @@ const integrations = {
     signature: "Signature",
     status: "Status",
     valid: "Valid",
-    refused: "Refused"
+    refused: "Refused",
   },
   importWizard: {
     tabDelimiter: "tab",
@@ -383,16 +394,17 @@ const integrations = {
       importing: "importing",
       cancelled: "cancelled",
       failed: "failed",
-      reverted: "reverted"
+      reverted: "reverted",
     },
-    delimitedBy: " · \"{delimiter}\" separated",
+    delimitedBy: ' · "{delimiter}" separated',
     accountCurrencyCode: "Account currency{code}",
     importRowAnyway: "Import row {row} anyway",
     referenceValue: "Ref {ref}",
     categoryMatch: "Category “{category}”{match}",
     transactionsImportedCount: "{count} transactions imported",
     revertedCount: "Import reverted: {count} transactions voided",
-    revertDescription: "The {count} transactions it created are voided and the balances go back. They stay in the audit log, and importing the same rows again will show them as already imported.",
+    revertDescription:
+      "The {count} transactions it created are voided and the balances go back. They stay in the audit log, and importing the same rows again will show them as already imported.",
     date: "Date",
     transactionOrValueDate: "Transaction or value date",
     description: "Description",
@@ -429,9 +441,11 @@ const integrations = {
     rows: "rows",
     readingTheFile: "Reading the file…",
     dropAStatementHereOrChoose: "Drop a statement here, or choose a file",
-    csvOrExcelXlsxExportsFrom: "CSV or Excel (.xlsx) exports from your bank, card or bKash, up to 12 MB and 20,000 rows. Columns are detected for you and nothing is saved until you confirm the preview.",
+    csvOrExcelXlsxExportsFrom:
+      "CSV or Excel (.xlsx) exports from your bank, card or bKash, up to 12 MB and 20,000 rows. Columns are detected for you and nothing is saved until you confirm the preview.",
     pdfStatementsAreReadByAi: "PDF statements are read by AI capture",
-    aiCaptureExtractsTheTransactionsFrom: "AI capture extracts the transactions from a PDF and asks you to confirm them. For a fast bulk import here, download the CSV or Excel version of the statement instead.",
+    aiCaptureExtractsTheTransactionsFrom:
+      "AI capture extracts the transactions from a PDF and asks you to confirm them. For a fast bulk import here, download the CSV or Excel version of the statement instead.",
     openAiCapture: "Open AI capture",
     chooseTheAccountThisStatementBelongs: "Choose the account this statement belongs to",
     mapTheDateColumn: "Map the date column",
@@ -479,7 +493,8 @@ const integrations = {
     cannotBeRead: "cannot be read",
     rulesRunAsTheyImportEverything: "Rules run as they import. Everything posts to the ledger unless a rule asks for review.",
     rowsDetail: "Rows",
-    rowsAlreadyImportedFromThisFile: "Rows already imported from this file, or matching a transaction you entered another way, are left out. Tick a row to import it anyway (a row imported before is still never imported twice).",
+    rowsAlreadyImportedFromThisFile:
+      "Rows already imported from this file, or matching a transaction you entered another way, are left out. Tick a row to import it anyway (a row imported before is still never imported twice).",
     noRowsAreReadyCheckThe: "No rows are ready. Check the other tabs or the mapping.",
     noRowsHere: "No rows here.",
     backToMapping: "Back to mapping",
@@ -507,7 +522,7 @@ const integrations = {
     status: "Status",
     uploaded: "Uploaded",
     needsMapping: "Needs mapping",
-    readyToImport: "Ready to import"
+    readyToImport: "Ready to import",
   },
   runs: {
     syncWithTrigger: "{trigger} sync",
@@ -530,7 +545,8 @@ const integrations = {
     difference: "Difference",
     notMapped: "Not mapped",
     matches: "Matches",
-    differencesUsuallyMeanDraftsStillWaiting: "Differences usually mean drafts still waiting for review, or history before the connection started. Reconcile from the account page.",
+    differencesUsuallyMeanDraftsStillWaiting:
+      "Differences usually mean drafts still waiting for review, or history before the connection started. Reconcile from the account page.",
     open: "Open",
     retryingFromWhereItStopped: "Retrying from where it stopped",
     aSyncIsAlreadyRunning: "A sync is already running",
@@ -549,7 +565,7 @@ const integrations = {
     everythingItFoundWasAlreadyIn: "Everything it found was already in your books.",
     nothingNewSinceTheLastSync: "Nothing new since the last sync.",
     retry: "Retry",
-    close: "Close"
+    close: "Close",
   },
   shared: {
     copyField: "Copy {label}",
@@ -590,7 +606,7 @@ const integrations = {
     cancel: "Cancel",
     sync: "Sync",
     webhooks: "Webhooks",
-    fileImport: "File import"
+    fileImport: "File import",
   },
   syncHistoryView: {
     anyStatus: "Any status",
@@ -600,7 +616,8 @@ const integrations = {
     failedOrPartial: "Failed or partial",
     running: "Running",
     noSyncsYet: "No syncs yet",
-    connectABankAWalletStripe: "Connect a bank, a wallet, Stripe or your own app, and every sync and webhook delivery shows up here with what it imported and why anything was skipped.",
+    connectABankAWalletStripe:
+      "Connect a bank, a wallet, Stripe or your own app, and every sync and webhook delivery shows up here with what it imported and why anything was skipped.",
     connectAnApp: "Connect an app",
     connection: "Connection",
     allConnections: "All connections",
@@ -616,7 +633,7 @@ const integrations = {
     recordErrorsThisPage: "Record errors (this page)",
     noRunsMatchTheseFilters: "No runs match these filters",
     tryAWiderDateRangeOr: "Try a wider date range, or clear the filters.",
-    clearFilters: "Clear filters"
+    clearFilters: "Clear filters",
   },
   detailExtra: { posted: "{count} posted", runResult: "{created} created, {skipped} skipped, {errors} errors" },
 } as const;

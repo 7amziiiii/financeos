@@ -1,7 +1,7 @@
 // Application UI copy (teams, settings, auth, integrations, capture, and shared components).
 export const appUi = {
   accountForm: {
-    institutionPlaceholder: "City Bank"
+    institutionPlaceholder: "City Bank",
   },
   blocks: {
     confidence: "{percent}% confidence",
@@ -28,8 +28,8 @@ export const appUi = {
       renewalDue: "renewal due",
       expired: "expired",
       paused: "paused",
-      scheduled: "scheduled"
-    }
+      scheduled: "scheduled",
+    },
   },
   errors: {
     page: {
@@ -37,56 +37,56 @@ export const appUi = {
       body: "Something went wrong while reading your data.",
       recordsSafe: "Your records are safe.",
       retry: "Try again",
-      reference: "Reference {reference}"
+      reference: "Reference {reference}",
     },
     notFound: {
       title: "Nothing here",
       body: "This page does not exist, or the record belongs to another workspace.",
-      back: "Back to overview"
+      back: "Back to overview",
     },
     global: {
       title: "Something went wrong · FinanceOS",
       heading: "FinanceOS could not load",
       body: "Something went wrong on our side. Your records are safe, and the error has been reported.",
-      retry: "Try again"
-    }
+      retry: "Try again",
+    },
   },
   settingsNav: {
     label: "Settings",
     groups: {
       account: "Account",
       workspace: "Workspace",
-      aiIntegrations: "AI & integrations"
-    }
+      aiIntegrations: "AI & integrations",
+    },
   },
   teams: {
     roles: {
       owner: "Owner",
       admin: "Admin",
       member: "Member",
-      viewer: "Viewer"
+      viewer: "Viewer",
     },
     roleDescriptions: {
       owner: "Owns the workspace: billing, deleting it and handing it over.",
       admin: "Manages settings, people and every record.",
       member: "Adds and edits records.",
-      viewer: "Sees everything, changes nothing."
+      viewer: "Sees everything, changes nothing.",
     },
     expires: {
       today: "today",
       tomorrow: "tomorrow",
-      inDays: "in {count} days"
+      inDays: "in {count} days",
     },
     toast: {
       upgradeDescription: "Upgrade your plan to add more.",
       seePlans: "See plans",
       generic: "Something went wrong. Try again.",
       copyFailed: "Copy failed: select the link and copy it by hand",
-      linkCopied: "Link copied"
+      linkCopied: "Link copied",
     },
     planLimit: {
       title: "Your plan is full",
-      seePlans: "See plans and upgrade"
+      seePlans: "See plans and upgrade",
     },
     members: {
       title: "Members",
@@ -99,7 +99,8 @@ export const appUi = {
       roleHint: "{role}: {description} The link works once, for {days} days, and only for someone signed in with this address after verifying it.",
       adminNote: " Only the owner can add admins.",
       pendingTitle: "Pending invitations",
-      pendingEmpty: "Nobody is waiting to join {workspace}. Invite an accountant, a co-founder or a family member above; their invitation shows here until they accept.",
+      pendingEmpty:
+        "Nobody is waiting to join {workspace}. Invite an accountant, a co-founder or a family member above; their invitation shows here until they accept.",
       issuedEmailedTitle: "We emailed an invitation to {email}",
       issuedReadyTitle: "Invitation for {email} is ready",
       issuedEmailedBody: "You can also send them this link yourself. It works once, only for them.",
@@ -130,7 +131,7 @@ export const appUi = {
       withdrawnToast: "Invitation for {email} withdrawn",
       resentToast: "Sent a new invitation to {email}",
       newLinkManual: "New link ready: email isn't set up, copy it below",
-      newLinkCopied: "New link copied. The earlier link no longer works."
+      newLinkCopied: "New link copied. The earlier link no longer works.",
     },
     danger: {
       title: "Danger zone",
@@ -163,11 +164,12 @@ export const appUi = {
       transferConfirm: "Transfer ownership",
       cancel: "Cancel",
       deleteDialogTitle: "Delete {workspace}?",
-      deleteDialogBody: "Every account, transaction, attachment, budget and report in this workspace is deleted for all its members. This can't be undone. Export anything you want to keep first.",
+      deleteDialogBody:
+        "Every account, transaction, attachment, budget and report in this workspace is deleted for all its members. This can't be undone. Export anything you want to keep first.",
       typePrefix: "Type",
       typeSuffix: "to confirm",
       deletedToast: "{workspace} was deleted",
-      deleteConfirm: "Delete workspace"
+      deleteConfirm: "Delete workspace",
     },
     invite: {
       withdrawnTitle: "This invitation was withdrawn",
@@ -192,7 +194,8 @@ export const appUi = {
       signInInvited: "Sign in with the invited email",
       sameAccountHint: "Should it be this account? Ask {inviter} to invite {signedInAs} instead.",
       verifyTitle: "Verify your email first",
-      verifyBody: "To keep invitations safe, only a verified address can accept one. Confirm {email} with the link we emailed you, then open this invitation again.",
+      verifyBody:
+        "To keep invitations safe, only a verified address can accept one. Confirm {email} with the link we emailed you, then open this invitation again.",
       verifyMine: "Verify my email",
       acceptAndOpen: "Accept and open {workspace}",
       welcomeToast: "Welcome to {workspace}",
@@ -203,16 +206,17 @@ export const appUi = {
       rateLimitedTitle: "Too many attempts",
       rateLimitedBody: "Wait a minute, then open the invitation link again.",
       invalidTitle: "This invitation link doesn't work",
-      invalidBody: "It may be incomplete, or a newer invitation replaced it. Open the latest invitation email, or ask the person who invited you to send it again.",
+      invalidBody:
+        "It may be incomplete, or a newer invitation replaced it. Open the latest invitation email, or ask the person who invited you to send it again.",
       goToApp: "Go to FinanceOS",
       signIn: "Sign in",
-      genericError: "Something went wrong. Try again."
-    }
+      genericError: "Something went wrong. Try again.",
+    },
   },
   welcome: {
-    previewLine: "৳15,000.00 · Office Rent · from bKash · today"
+    previewLine: "৳15,000.00 · Office Rent · from bKash · today",
   },
   workspaceSettings: {
-    namePlaceholder: "Acme Studio"
-  }
+    namePlaceholder: "Acme Studio",
+  },
 } as const;

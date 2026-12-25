@@ -1,7 +1,7 @@
 import { NotificationSettings } from "@/components/settings/account-settings";
 import { SettingsPage } from "@/components/settings/settings-page";
+import { type MessageKey, translate } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/locale-server";
-import { translate, type MessageKey } from "@/lib/i18n";
 
 export async function generateMetadata() {
   return { title: translate(await getRequestLocale(), "settings.pages.notifications.title") };

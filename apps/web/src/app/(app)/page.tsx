@@ -4,9 +4,9 @@ import { PageShell } from "@/components/app/page-shell";
 import { OverviewView } from "@/components/overview/overview-view";
 import type { OverviewData } from "@/components/overview/types";
 import { api, apiOrNull } from "@/lib/api/server";
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Account, CurrentWorkspace, Me, TransactionPage } from "@/lib/api/types";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();

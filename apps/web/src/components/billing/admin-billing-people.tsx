@@ -424,11 +424,7 @@ export function AdminBillingPeople({
             { label: t("billingUi.people.colCredits"), align: "right" },
             "",
           ]}
-          empty={
-            users.length ? undefined : (
-              <EmptyNote>{q ? t("billingUi.people.emptySearch", { q }) : t("billingUi.people.emptyPeople")}</EmptyNote>
-            )
-          }
+          empty={users.length ? undefined : <EmptyNote>{q ? t("billingUi.people.emptySearch", { q }) : t("billingUi.people.emptyPeople")}</EmptyNote>}
         >
           {users.map((user) => (
             <tr key={user.id}>
@@ -454,9 +450,7 @@ export function AdminBillingPeople({
                 {user.credits ? (
                   <>
                     {t("billingUi.people.left", { count: user.credits.remainingAllowance.toLocaleString(numbers) })}
-                    <span className="block text-muted-foreground">
-                      {t("billingUi.people.bought", { count: user.credits.balance.toLocaleString(numbers) })}
-                    </span>
+                    <span className="block text-muted-foreground">{t("billingUi.people.bought", { count: user.credits.balance.toLocaleString(numbers) })}</span>
                   </>
                 ) : (
                   "—"

@@ -1,11 +1,23 @@
 import type { ReactNode } from "react";
 import { SiteSection } from "@/components/marketing/site-chrome";
-import { translate, type Locale } from "@/lib/i18n";
+import { type Locale, translate } from "@/lib/i18n";
 
 export type LegalSection = { id: string; title: string; body: ReactNode };
 
 /** A long-form legal document: title, date, a table of contents and numbered sections. */
-export function LegalPage({ title, updated, intro, sections, locale = "en" }: { title: string; updated: string; intro: ReactNode; sections: LegalSection[]; locale?: Locale }) {
+export function LegalPage({
+  title,
+  updated,
+  intro,
+  sections,
+  locale = "en",
+}: {
+  title: string;
+  updated: string;
+  intro: ReactNode;
+  sections: LegalSection[];
+  locale?: Locale;
+}) {
   return (
     <SiteSection className="py-14 md:py-20">
       <div className="grid gap-10 lg:grid-cols-[14rem_1fr]">

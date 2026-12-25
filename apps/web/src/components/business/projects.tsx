@@ -21,7 +21,6 @@ import { toast } from "@/lib/toast";
 import { drillHref } from "./drill";
 import { RangeSelect } from "./range-select";
 
-
 function Money({ value, href, className }: { value: number; href?: string; className?: string }) {
   const { money } = useApp();
   const text = <span className={cn("tabular-nums", className)}>{money(value)}</span>;
@@ -48,12 +47,16 @@ function ProjectCard({ row }: { row: ProjectOverviewRow }) {
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p dir="auto" className="truncate text-sm font-medium">{project.name}</p>
+          <p dir="auto" className="truncate text-sm font-medium">
+            {project.name}
+          </p>
           <p dir="auto" className="truncate text-xs text-muted-foreground">
             {[project.code, project.isDefault ? t("business.projects.defaultProject") : null].filter(Boolean).join(" · ") || " "}
           </p>
         </div>
-        {project.status !== "active" && <StatusBadge status={project.status === "completed" ? "paid" : "paused"} label={t(`business.projects.${project.status}`)} />}
+        {project.status !== "active" && (
+          <StatusBadge status={project.status === "completed" ? "paid" : "paused"} label={t(`business.projects.${project.status}`)} />
+        )}
       </div>
       <div className="grid grid-cols-3 gap-2 text-sm">
         <div className="min-w-0">
@@ -72,7 +75,9 @@ function ProjectCard({ row }: { row: ProjectOverviewRow }) {
       {actual.budget && (
         <div className="space-y-1">
           <div className="flex justify-between text-xs">
-            <span className="text-muted-foreground">{t("business.projects.budgetAmount", { amount: money(actual.budget.amount, undefined, { compact: true }) })}</span>
+            <span className="text-muted-foreground">
+              {t("business.projects.budgetAmount", { amount: money(actual.budget.amount, undefined, { compact: true }) })}
+            </span>
             <span className="tabular-nums">{t("business.projects.budgetUsed", { percent: used })}</span>
           </div>
           <ProgressBar value={utilization ?? 0} tone={(utilization ?? 0) > 100 ? "danger" : (utilization ?? 0) > 80 ? "warn" : "good"} />
@@ -89,7 +94,8 @@ function ProjectCard({ row }: { row: ProjectOverviewRow }) {
           )}
         </span>
         <span className="inline-flex items-center gap-0.5 font-medium text-foreground">
-          {t("business.projects.open")} <ChevronRight className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+          {t("business.projects.open")}{" "}
+          <ChevronRight className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
         </span>
       </div>
     </Link>
@@ -126,8 +132,19 @@ export function ProjectsView({ overview, preset }: { overview: ProjectOverview; 
     <div className="space-y-4">
       <RangeSelect preset={preset} fallback="all_time" range={overview.range} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={ArrowDownLeft} label={t("business.projects.revenue")} value={money(totals.revenue)} hint={t("business.projects.actualRevenue")} tone="good" />
-        <StatCard icon={ArrowUpRight} label={t("business.projects.cost")} value={money(totals.cost)} hint={t("business.projects.recentBurn", { amount: money(totals.monthlyBurn) })} />
+        <StatCard
+          icon={ArrowDownLeft}
+          label={t("business.projects.revenue")}
+          value={money(totals.revenue)}
+          hint={t("business.projects.actualRevenue")}
+          tone="good"
+        />
+        <StatCard
+          icon={ArrowUpRight}
+          label={t("business.projects.cost")}
+          value={money(totals.cost)}
+          hint={t("business.projects.recentBurn", { amount: money(totals.monthlyBurn) })}
+        />
         <StatCard
           icon={TrendingUp}
           label={t("business.projects.netContribution")}
@@ -277,7 +294,13 @@ export function ProjectFormDialog({ open, onOpenChange, project }: { open: boole
                 />
               </Field>
               <Field label={t("business.projects.code")} htmlFor={`${id}-code`}>
-                <Input id={`${id}-code`} maxLength={16} value={code} onChange={(e) => setCode(e.target.value)} placeholder={t("business.projects.codePlaceholder")} />
+                <Input
+                  id={`${id}-code`}
+                  maxLength={16}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder={t("business.projects.codePlaceholder")}
+                />
               </Field>
             </div>
             <Field label={t("business.projects.status")} htmlFor={`${id}-status`}>
@@ -292,7 +315,13 @@ export function ProjectFormDialog({ open, onOpenChange, project }: { open: boole
               </Field>
             </div>
             <Field label={t("business.projects.lifetimeBudget")} htmlFor={`${id}-budget`} hint={t("business.projects.budgetHint")}>
-              <MoneyInput id={`${id}-budget`} value={budget} onChange={setBudget} currency={workspace.baseCurrency} placeholder={t("business.projects.optional")} />
+              <MoneyInput
+                id={`${id}-budget`}
+                value={budget}
+                onChange={setBudget}
+                currency={workspace.baseCurrency}
+                placeholder={t("business.projects.optional")}
+              />
             </Field>
             <Field label={t("business.projects.description")} htmlFor={`${id}-description`}>
               <Textarea id={`${id}-description`} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />

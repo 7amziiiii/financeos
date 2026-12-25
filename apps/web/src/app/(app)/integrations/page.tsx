@@ -1,11 +1,11 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { PageShell } from "@/components/app/page-shell";
 import { ConnectionsView } from "@/components/integrations/connections-view";
 import { api } from "@/lib/api/server";
 import type { Account, CurrentWorkspace, Project } from "@/lib/api/types";
 import type { CatalogEntry, Connection } from "@/lib/api/types/integrations";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.connectedApps") };

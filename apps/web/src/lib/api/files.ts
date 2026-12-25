@@ -1,7 +1,7 @@
 "use client";
 
-import { translate } from "../i18n";
 import { clientLocale } from "../client-locale";
+import { translate } from "../i18n";
 import { clientApi } from "./client";
 
 /** A stored file as the API returns it after an upload. */

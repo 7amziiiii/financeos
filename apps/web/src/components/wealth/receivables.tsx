@@ -152,7 +152,9 @@ export function ReceivablesView({ list, status, focus, projectFilter }: { list: 
           icon={Wallet}
           label={t("liabilitiesUi.receivables.owedToYou")}
           value={money(totals.outstanding)}
-          hint={t("liabilitiesUi.receivables.openCount", { count: totals.byStatus.pending.count + totals.byStatus.partially_paid.count + totals.byStatus.overdue.count })}
+          hint={t("liabilitiesUi.receivables.openCount", {
+            count: totals.byStatus.pending.count + totals.byStatus.partially_paid.count + totals.byStatus.overdue.count,
+          })}
           tone="good"
         />
         <StatCard
@@ -475,7 +477,9 @@ export function ReceivableFormDialog({
                   id={`${id}-ref`}
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
-                  placeholder={invoice ? t("liabilitiesUi.receivables.referencePlaceholderInvoice") : t("liabilitiesUi.receivables.referencePlaceholderOptional")}
+                  placeholder={
+                    invoice ? t("liabilitiesUi.receivables.referencePlaceholderInvoice") : t("liabilitiesUi.receivables.referencePlaceholderOptional")
+                  }
                 />
               </Field>
             </div>
@@ -527,11 +531,7 @@ export function ReceivableFormDialog({
               {t("common.actions.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {receivable
-                ? t("common.actions.save")
-                : invoice
-                  ? t("liabilitiesUi.receivables.addInvoice")
-                  : t("liabilitiesUi.receivables.recordLoan")}
+              {receivable ? t("common.actions.save") : invoice ? t("liabilitiesUi.receivables.addInvoice") : t("liabilitiesUi.receivables.recordLoan")}
             </Button>
           </DialogFooter>
         </form>
@@ -626,7 +626,12 @@ export function ReceivablePaymentDialog({ open, onOpenChange, receivable }: { op
               <AccountSelect id={`${id}-account`} value={accountId} onChange={setAccountId} enabled={open} />
             </Field>
             <Field label={t("liabilitiesUi.receivables.referenceField")} htmlFor={`${id}-ref`}>
-              <Input id={`${id}-ref`} value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t("liabilitiesUi.receivables.referencePlaceholder")} />
+              <Input
+                id={`${id}-ref`}
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+                placeholder={t("liabilitiesUi.receivables.referencePlaceholder")}
+              />
             </Field>
             <Field label={t("liabilitiesUi.receivables.noteField")} htmlFor={`${id}-note`}>
               <Input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} />

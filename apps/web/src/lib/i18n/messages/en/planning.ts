@@ -100,7 +100,8 @@ const planning = {
     days: "days",
     since: "Since {date}",
     emptyTitle: "No budgets yet",
-    emptyDescription: "Set a monthly limit for groceries, eating out, transport — or for all spending. You'll see the pace as you go and get a warning before you run over.",
+    emptyDescription:
+      "Set a monthly limit for groceries, eating out, transport — or for all spending. You'll see the pace as you go and get a warning before you run over.",
     previousMonth: "Previous month",
     nextMonth: "Next month",
     thisMonth: "This month",
@@ -150,7 +151,8 @@ const planning = {
   subscriptionsView: {
     add: "Add subscription",
     emptyTitle: "You're not tracking any subscriptions yet",
-    emptyDescription: "Add Netflix, Claude, your domain or hosting renewal. FinanceOS reminds you before each renewal, spots price changes and shows what they cost a year.",
+    emptyDescription:
+      "Add Netflix, Claude, your domain or hosting renewal. FinanceOS reminds you before each renewal, spots price changes and shows what they cost a year.",
     all: "All subscriptions",
     activeOnly: "Active only",
     monthlyTotal: "You pay a month",
@@ -622,7 +624,8 @@ const planning = {
     nothingMatches: "Nothing matches these filters",
     noCommitments: "No commitments yet",
     tryOther: "Try another status or kind, or include subscriptions.",
-    emptyDescription: "Add rent, loan installments, insurance premiums, tax, school fees or expected salary. You get reminders before each one and can record it in one tap.",
+    emptyDescription:
+      "Add rent, loan installments, insurance premiums, tax, school fees or expected salary. You get reminders before each one and can record it in one tap.",
     amount: "Amount",
     nextDue: "Next due",
     account: "Account",

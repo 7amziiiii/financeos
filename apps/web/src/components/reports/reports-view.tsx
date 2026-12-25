@@ -15,8 +15,8 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/cn";
 import { formatDay, timeAgo } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
-import { useLocale } from "@/lib/locale-context";
 import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import type { CashFlow, CashFlowPoint, CategoryShare, Compare, Merchant, MonthPoint, ReportSummary } from "./types";
 
@@ -110,7 +110,11 @@ export function GenerateReportButton() {
       {(["weekly", "monthly", "quarterly"] as const).map((kind) => (
         <Button key={kind} size="sm" variant={kind === "monthly" ? "default" : "outline"} disabled={Boolean(busy)} onClick={() => void generate(kind)}>
           {busy === kind ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-          {kind === "weekly" ? t("planningUi.reportsScreen.weeklyBrief") : kind === "monthly" ? t("planningUi.reportsScreen.monthlyReport") : t("planningUi.reportsScreen.quarterlyReview")}
+          {kind === "weekly"
+            ? t("planningUi.reportsScreen.weeklyBrief")
+            : kind === "monthly"
+              ? t("planningUi.reportsScreen.monthlyReport")
+              : t("planningUi.reportsScreen.quarterlyReview")}
         </Button>
       ))}
     </div>
@@ -176,7 +180,10 @@ export function SummaryView({
           hint={t("planningUi.reportsScreen.previous", { value: compare.previous.rate === null ? "—" : `${compare.previous.rate}%` })}
         />
       </div>
-      <Section title={isBusiness ? t("planningUi.reportsScreen.revenueByMonth") : t("planningUi.reportsScreen.incomeByMonth")} hint={t("planningUi.reportsScreen.last12Months")}>
+      <Section
+        title={isBusiness ? t("planningUi.reportsScreen.revenueByMonth") : t("planningUi.reportsScreen.incomeByMonth")}
+        hint={t("planningUi.reportsScreen.last12Months")}
+      >
         <BarsChart
           data={monthly.map((m) => ({ label: m.month, income: m.income, expenses: m.expenses }))}
           series={[
@@ -283,7 +290,10 @@ export function CashFlowView({ flow, series }: { flow: CashFlow; series: CashFlo
             from: formatDay(flow.range.from, "medium", dateLocale),
             to: formatDay(flow.range.to, "medium", dateLocale),
             status: t("planningUi.reportsScreen.actual"),
-            accounts: flow.accounts.length === 1 ? t("planningUi.reportsScreen.cashAccountOne") : t("planningUi.reportsScreen.cashAccountMany", { count: flow.accounts.length }),
+            accounts:
+              flow.accounts.length === 1
+                ? t("planningUi.reportsScreen.cashAccountOne")
+                : t("planningUi.reportsScreen.cashAccountMany", { count: flow.accounts.length }),
           })}
         >
           <table className="w-full text-sm">
@@ -311,7 +321,9 @@ export function CashFlowView({ flow, series }: { flow: CashFlow; series: CashFlo
             </tbody>
           </table>
           {flow.fxDifference !== 0 && (
-            <p className="text-xs text-muted-foreground">{t("planningUi.reportsScreen.fxDifference", { amount: money(flow.fxDifference, undefined, { signed: true }) })}</p>
+            <p className="text-xs text-muted-foreground">
+              {t("planningUi.reportsScreen.fxDifference", { amount: money(flow.fxDifference, undefined, { signed: true }) })}
+            </p>
           )}
           {flow.unconvertedAccounts > 0 && (
             <p className="text-xs text-amber-600">

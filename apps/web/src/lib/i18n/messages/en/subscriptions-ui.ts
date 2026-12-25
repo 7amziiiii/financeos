@@ -265,7 +265,8 @@ export const subscriptionsUi = {
     nothingMatches: "Nothing matches these filters",
     noCommitments: "No commitments yet",
     filteredDescription: "Try another status or kind, or include subscriptions.",
-    emptyDescription: "Add rent, loan installments, insurance premiums, tax, school fees or expected salary. You get reminders before each one and can record it in one tap.",
+    emptyDescription:
+      "Add rent, loan installments, insurance premiums, tax, school fees or expected salary. You get reminders before each one and can record it in one tap.",
     clearFilters: "Clear filters",
     addCommitment: "Add commitment",
     withoutSubscriptions: "Without subscriptions",

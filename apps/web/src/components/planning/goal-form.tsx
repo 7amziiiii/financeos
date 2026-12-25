@@ -12,20 +12,35 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { GoalStatus, GoalView, Priority } from "@/lib/api/types/planning";
-import type { MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache, useApi } from "@/lib/use-api";
-import { useLocale } from "@/lib/locale-context";
 import { accountOptions, Field, FormError, fromOption, NONE, OptionSelect, useCatalog } from "./shared";
 
 export const GOAL_KIND_MESSAGE_KEYS: Record<GoalKind, MessageKey> = {
-  savings: "planning.goalForm.savings", emergency_fund: "planning.goalForm.emergencyFund", asset_purchase: "planning.goalForm.assetPurchase",
-  business_capital: "planning.goalForm.businessCapital", travel: "planning.goalForm.travel", investment: "planning.goalForm.investment",
-  education: "planning.goalForm.education", dream_asset: "planning.goalForm.dreamAsset", custom: "planning.goalForm.other",
+  savings: "planning.goalForm.savings",
+  emergency_fund: "planning.goalForm.emergencyFund",
+  asset_purchase: "planning.goalForm.assetPurchase",
+  business_capital: "planning.goalForm.businessCapital",
+  travel: "planning.goalForm.travel",
+  investment: "planning.goalForm.investment",
+  education: "planning.goalForm.education",
+  dream_asset: "planning.goalForm.dreamAsset",
+  custom: "planning.goalForm.other",
 };
-const PRIORITY_MESSAGE_KEYS: Record<Priority, MessageKey> = { high: "planning.goalForm.high", medium: "planning.goalForm.medium", low: "planning.goalForm.low" };
-const STATUS_MESSAGE_KEYS: Record<GoalStatus, MessageKey> = { active: "planning.goalForm.active", paused: "planning.goalForm.paused", achieved: "planning.goalForm.achieved", archived: "planning.goalForm.archived" };
+const PRIORITY_MESSAGE_KEYS: Record<Priority, MessageKey> = {
+  high: "planning.goalForm.high",
+  medium: "planning.goalForm.medium",
+  low: "planning.goalForm.low",
+};
+const STATUS_MESSAGE_KEYS: Record<GoalStatus, MessageKey> = {
+  active: "planning.goalForm.active",
+  paused: "planning.goalForm.paused",
+  achieved: "planning.goalForm.achieved",
+  archived: "planning.goalForm.archived",
+};
 
 type Props = {
   open: boolean;
@@ -139,7 +154,9 @@ export function GoalFormDialog({ open, onOpenChange, goal, defaultKind = "saving
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{goal ? t("planning.goalForm.edit", { name: goal.name }) : dream ? t("planning.goalForm.addDream") : t("planning.goalForm.setGoal")}</DialogTitle>
+            <DialogTitle>
+              {goal ? t("planning.goalForm.edit", { name: goal.name }) : dream ? t("planning.goalForm.addDream") : t("planning.goalForm.setGoal")}
+            </DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-4">
             <div className="flex flex-wrap gap-1.5">
@@ -206,11 +223,7 @@ export function GoalFormDialog({ open, onOpenChange, goal, defaultKind = "saving
                 />
               </Field>
             </div>
-            <Field
-              label={t("planning.goalForm.accountBalance")}
-              htmlFor={`${id}-account`}
-              hint={t("planning.goalForm.accountBalanceHint")}
-            >
+            <Field label={t("planning.goalForm.accountBalance")} htmlFor={`${id}-account`} hint={t("planning.goalForm.accountBalanceHint")}>
               <OptionSelect
                 id={`${id}-account`}
                 value={linkedAccountId ?? NONE}
@@ -315,7 +328,11 @@ export function ContributionDialog({ goal, mode, onClose }: { goal: GoalView | n
           transfer: transfer ? { fromAccountId, toAccountId } : null,
         },
       });
-      toast.success(kind === "add" ? t("planning.goalForm.addedTo", { amount: money(minor, goal.currency), name: goal.name }) : t("planning.goalForm.takenFrom", { amount: money(minor, goal.currency), name: goal.name }));
+      toast.success(
+        kind === "add"
+          ? t("planning.goalForm.addedTo", { amount: money(minor, goal.currency), name: goal.name })
+          : t("planning.goalForm.takenFrom", { amount: money(minor, goal.currency), name: goal.name }),
+      );
       if (result.achieved) toast.success(t("planning.goalForm.reached", { name: goal.name }));
       invalidateApiCache("/goals");
       onClose();
@@ -333,7 +350,13 @@ export function ContributionDialog({ goal, mode, onClose }: { goal: GoalView | n
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{goal ? (kind === "add" ? t("planning.goalForm.addTo", { name: goal.name }) : t("planning.goalForm.withdrawFrom", { name: goal.name })) : t("planning.goalForm.contribution")}</DialogTitle>
+            <DialogTitle>
+              {goal
+                ? kind === "add"
+                  ? t("planning.goalForm.addTo", { name: goal.name })
+                  : t("planning.goalForm.withdrawFrom", { name: goal.name })
+                : t("planning.goalForm.contribution")}
+            </DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-4">
             <div className="flex items-center gap-1 rounded-lg bg-muted/50 p-1" role="radiogroup" aria-label={t("planning.commitmentForm.direction")}>
@@ -355,7 +378,10 @@ export function ContributionDialog({ goal, mode, onClose }: { goal: GoalView | n
             {goal && (
               <p className="text-sm text-muted-foreground">
                 {t("planning.goalForm.savedOf", { current: money(goal.current, goal.currency), target: money(goal.targetAmount, goal.currency) })}
-                {goal.currentSource === "account" && goal.linkedAccountName ? t("planning.goalForm.accountBalanceNote", { account: goal.linkedAccountName }) : ""}.
+                {goal.currentSource === "account" && goal.linkedAccountName
+                  ? t("planning.goalForm.accountBalanceNote", { account: goal.linkedAccountName })
+                  : ""}
+                .
               </p>
             )}
             <div className="grid grid-cols-2 gap-3">

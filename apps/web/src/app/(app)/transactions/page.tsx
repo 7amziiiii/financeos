@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { PageShell } from "@/components/app/page-shell";
 import { loadTransactions } from "@/components/transactions/load";
 import { TransactionsView } from "@/components/transactions/transactions-view";
-import { getRequestLocale } from "@/lib/locale-server";
 import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();

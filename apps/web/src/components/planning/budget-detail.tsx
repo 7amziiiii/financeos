@@ -12,20 +12,30 @@ import { Button } from "@/components/ui/button";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { BudgetDetail } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
-import { useLocale } from "@/lib/locale-context";
 import { BudgetFormDialog } from "./budget-form";
-import type { MessageKey } from "@/lib/i18n";
 import { BudgetFigures, scopeLabel } from "./budgets-view";
 import { ConfirmDialog } from "./occurrence-history";
 import { SegmentedTabs, toneForBudget, useQueryNav } from "./shared";
 
-function periodLabel(from: string, to: string, period: string, dateLocale: string | undefined, t: (key: MessageKey, vars?: Record<string, string | number>) => string) {
-  if (period === "monthly") return new Intl.DateTimeFormat(dateLocale ?? "en-GB", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${from}T00:00:00Z`));
-  if (period === "quarterly") return t("planningUi.budgetDetailScreen.quarter", { quarter: Math.floor((Number(from.slice(5, 7)) - 1) / 3) + 1, year: from.slice(2, 4) });
+function periodLabel(
+  from: string,
+  to: string,
+  period: string,
+  dateLocale: string | undefined,
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string,
+) {
+  if (period === "monthly")
+    return new Intl.DateTimeFormat(dateLocale ?? "en-GB", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${from}T00:00:00Z`));
+  if (period === "quarterly")
+    return t("planningUi.budgetDetailScreen.quarter", { quarter: Math.floor((Number(from.slice(5, 7)) - 1) / 3) + 1, year: from.slice(2, 4) });
   if (period === "yearly")
-    return from.slice(0, 7) === `${from.slice(0, 4)}-01` ? from.slice(0, 4) : t("planningUi.budgetDetailScreen.fiscalYear", { from: from.slice(2, 4), to: to.slice(2, 4) });
+    return from.slice(0, 7) === `${from.slice(0, 4)}-01`
+      ? from.slice(0, 4)
+      : t("planningUi.budgetDetailScreen.fiscalYear", { from: from.slice(2, 4), to: to.slice(2, 4) });
   return `${formatDay(from, "short", dateLocale)}–${to === "2999-12-31" ? t("planning.budget.now") : formatDay(to, "short", dateLocale)}`;
 }
 
@@ -68,12 +78,20 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
               </p>
               <p className={cn("mt-1 text-3xl font-semibold tabular-nums", tone === "danger" && "text-red-600 dark:text-red-400")}>{b.metrics.utilization}%</p>
               <p className="text-sm text-muted-foreground">
-                {t("planning.budget.amountUsage", { amount: money(b.amount), from: formatDay(b.range.from, "short", dateLocale), to: b.range.to === "2999-12-31" ? t("planning.budget.now") : formatDay(b.range.to, "short", dateLocale) })}
+                {t("planning.budget.amountUsage", {
+                  amount: money(b.amount),
+                  from: formatDay(b.range.from, "short", dateLocale),
+                  to: b.range.to === "2999-12-31" ? t("planning.budget.now") : formatDay(b.range.to, "short", dateLocale),
+                })}
               </p>
             </div>
             <StatusBadge
               status={b.metrics.status === "on_track" ? "active" : b.metrics.status === "over" ? "overdue" : "renewal_due"}
-              label={b.inEffect ? t(`planning.budget.${b.metrics.status === "on_track" ? "onTrack" : b.metrics.status === "over" ? "overBudget" : b.metrics.status}` as const) : t("planning.budget.notInEffect")}
+              label={
+                b.inEffect
+                  ? t(`planning.budget.${b.metrics.status === "on_track" ? "onTrack" : b.metrics.status === "over" ? "overBudget" : b.metrics.status}` as const)
+                  : t("planning.budget.notInEffect")
+              }
             />
           </div>
           <BudgetFigures metrics={b.metrics} range={b.range} />
@@ -103,7 +121,12 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
               { label: t("planning.budget.startsLabel"), value: formatDay(b.startDate, "medium", dateLocale) },
               { label: t("planning.budget.endsLabel"), value: b.endDate ? formatDay(b.endDate, "medium", dateLocale) : t("planning.budget.openEnded") },
               { label: t("planning.budget.status"), value: b.active ? t("planning.budget.active") : t("planning.budget.inactive") },
-              b.categoryIds.length > 1 ? { label: t("planning.budget.categoriesCounted"), value: t("planning.budget.subcategories", { name: b.categoryName ?? t("planning.budget.category"), count: b.categoryIds.length - 1 }) } : false,
+              b.categoryIds.length > 1
+                ? {
+                    label: t("planning.budget.categoriesCounted"),
+                    value: t("planning.budget.subcategories", { name: b.categoryName ?? t("planning.budget.category"), count: b.categoryIds.length - 1 }),
+                  }
+                : false,
             ]}
           />
           {b.notes && <p className="whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2 text-sm">{b.notes}</p>}
@@ -111,7 +134,13 @@ export function BudgetDetailView({ budget: b, periods }: { budget: BudgetDetail;
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Wallet} label={t("planning.budget.spent")} value={money(b.metrics.actual)} hint={t("planning.budget.expensesLessRefunds")} href={b.drilldown.href} />
+        <StatCard
+          icon={Wallet}
+          label={t("planning.budget.spent")}
+          value={money(b.metrics.actual)}
+          hint={t("planning.budget.expensesLessRefunds")}
+          href={b.drilldown.href}
+        />
         <StatCard
           icon={PiggyBank}
           label={b.metrics.remaining < 0 ? t("planning.budget.overBy") : t("planning.budget.left")}

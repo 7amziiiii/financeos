@@ -4,7 +4,6 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Camera, ClipboardPaste, ty
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/app/app-context";
-import { useLocale } from "@/lib/locale-context";
 import { openAddTransaction } from "@/components/app/global-actions";
 import { destinations } from "@/components/app/nav";
 import {
@@ -21,12 +20,26 @@ import {
   CommandPanel,
   CommandSeparator,
 } from "@/components/ui/command";
+import { useLocale } from "@/lib/locale-context";
 
 type PaletteItem = { id: string; label: string; hint?: string; icon: LucideIcon; run: () => void; keywords?: string };
 type PaletteGroup = { value: string; label: string; items: PaletteItem[] };
 
 function translateNav(value: string, t: ReturnType<typeof useLocale>["t"]) {
-  const keys: Record<string, string> = { Home: "home", Overview: "overview", "AI Inbox": "aiInbox", Insights: "insights", Money: "money", Transactions: "transactions", Accounts: "accounts", Planning: "planning", Business: "business", Grow: "grow", Wealth: "wealth", Goals: "goals" };
+  const keys: Record<string, string> = {
+    Home: "home",
+    Overview: "overview",
+    "AI Inbox": "aiInbox",
+    Insights: "insights",
+    Money: "money",
+    Transactions: "transactions",
+    Accounts: "accounts",
+    Planning: "planning",
+    Business: "business",
+    Grow: "grow",
+    Wealth: "wealth",
+    Goals: "goals",
+  };
   return keys[value] ? t(`shell.nav.${keys[value]}` as never) : value;
 }
 
@@ -136,7 +149,13 @@ export function CommandPalette() {
       label: t("shell.command.goTo"),
       // Every tab too, so "assets" or "budgets" jumps straight there.
       items: [
-        ...destinations(workspace.kind).map((item) => ({ id: `p-${item.href}`, label: translateNav(item.title, t), hint: translateNav(item.group, t), icon: item.icon, run: go(item.href) })),
+        ...destinations(workspace.kind).map((item) => ({
+          id: `p-${item.href}`,
+          label: translateNav(item.title, t),
+          hint: translateNav(item.group, t),
+          icon: item.icon,
+          run: go(item.href),
+        })),
         { id: "p-integrations", label: t("shell.nav.integrations"), hint: t("shell.command.settings"), icon: Plug, run: go("/integrations") },
         { id: "p-settings", label: t("shell.nav.settings"), hint: t("shell.command.workspace"), icon: Settings, run: go("/settings") },
       ],

@@ -1,9 +1,9 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import { BillingView } from "@/components/billing/billing-view";
 import { SettingsPage } from "@/components/settings/settings-page";
 import { api } from "@/lib/api/server";
 import type { BillingOverview } from "@/lib/api/types/billing";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata() {
   return { title: translate(await getRequestLocale(), "routes.planBilling") };

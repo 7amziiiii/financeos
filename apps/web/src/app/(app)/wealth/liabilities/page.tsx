@@ -1,10 +1,10 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { PageShell } from "@/components/app/page-shell";
 import { AddLiabilityButton, LiabilitiesView } from "@/components/wealth/liabilities";
 import { api } from "@/lib/api/server";
 import type { LiabilityList, PayableList } from "@/lib/api/types/wealth";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.liabilities") };

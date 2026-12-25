@@ -1,11 +1,11 @@
 import { Wallet } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LanguageSwitcher } from "@/components/app/language-switcher";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { type MessageKey, translate } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/locale-server";
-import { translate, type MessageKey } from "@/lib/i18n";
-import { LanguageSwitcher } from "@/components/app/language-switcher";
 
 export async function Logo({ className }: { className?: string }) {
   const locale = await getRequestLocale();
@@ -98,7 +98,9 @@ export async function SiteFooter() {
         ))}
       </div>
       <div className="border-t border-border/70">
-        <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-muted-foreground">© {new Date().getFullYear()} FinanceOS. {t("public.site.rights")}</p>
+        <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-muted-foreground">
+          © {new Date().getFullYear()} FinanceOS. {t("public.site.rights")}
+        </p>
       </div>
     </footer>
   );

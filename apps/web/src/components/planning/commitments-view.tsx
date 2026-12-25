@@ -35,7 +35,18 @@ import { invalidateApiCache } from "@/lib/use-api";
 import { CommitmentDetailDrawer } from "./commitment-detail";
 import { CommitmentFormDialog } from "./commitment-form";
 import { DueActions, MarkPaidDialog, type PayTarget, SkipDialog, type SkipTarget } from "./payment-dialogs";
-import { categoryOptions, COMMITMENT_KIND_MESSAGE_KEYS, DueDate, KindIcon, NONE, OptionSelect, projectOptions, SegmentedTabs, useCatalog, useQueryNav } from "./shared";
+import {
+  COMMITMENT_KIND_MESSAGE_KEYS,
+  categoryOptions,
+  DueDate,
+  KindIcon,
+  NONE,
+  OptionSelect,
+  projectOptions,
+  SegmentedTabs,
+  useCatalog,
+  useQueryNav,
+} from "./shared";
 
 export type CommitmentsTab = "upcoming" | "calendar" | "all" | "annual";
 
@@ -158,8 +169,18 @@ function TotalsStrip({ totals, label }: { totals: ScheduleTotals; label: string 
   return (
     <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={ArrowUpRight} label={t("planning.commitmentView.dueOut", { label })} value={money(totals.out)} hint={t("planning.commitmentView.items", { count: totals.count })} />
-        <StatCard icon={ArrowDownLeft} label={t("planning.commitmentView.expectedIn", { label })} value={money(totals.in)} tone={totals.in > 0 ? "good" : "default"} />
+        <StatCard
+          icon={ArrowUpRight}
+          label={t("planning.commitmentView.dueOut", { label })}
+          value={money(totals.out)}
+          hint={t("planning.commitmentView.items", { count: totals.count })}
+        />
+        <StatCard
+          icon={ArrowDownLeft}
+          label={t("planning.commitmentView.expectedIn", { label })}
+          value={money(totals.in)}
+          tone={totals.in > 0 ? "good" : "default"}
+        />
         <StatCard
           icon={Wallet}
           label={t("planning.commitmentView.alreadyPaid")}
@@ -261,7 +282,10 @@ function UpcomingTab({ data, filters, today, ...handlers }: { data: Upcoming; fi
           className="w-44"
           value={filters.kind ?? NONE}
           onChange={(v) => update({ kind: v })}
-          options={[{ value: NONE, label: t("planning.commitmentView.allKinds") }, ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: t(COMMITMENT_KIND_MESSAGE_KEYS[kind]) }))]}
+          options={[
+            { value: NONE, label: t("planning.commitmentView.allKinds") },
+            ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: t(COMMITMENT_KIND_MESSAGE_KEYS[kind]) })),
+          ]}
           placeholder={t("planning.commitmentView.allKinds")}
         />
         <OptionSelect
@@ -297,7 +321,11 @@ function UpcomingTab({ data, filters, today, ...handlers }: { data: Upcoming; fi
       {groups.length === 0 && overdue.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
-          title={filters.kind || filters.direction ? t("planning.commitmentView.nothingWithFilters") : t("planning.commitmentView.nothingNextDays", { days: data.days })}
+          title={
+            filters.kind || filters.direction
+              ? t("planning.commitmentView.nothingWithFilters")
+              : t("planning.commitmentView.nothingNextDays", { days: data.days })
+          }
           description={t("planning.commitmentView.upcomingDescription")}
           action={
             canWrite ? (
@@ -352,7 +380,9 @@ function CalendarTab({
   const { money, locale, isBusiness } = useApp();
   const { t } = useLocale();
   const dateLocale = locale === "ar-PS" ? "ar-PS" : undefined;
-  const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(locale === "ar-PS" ? "ar-PS" : "en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, i + 1))));
+  const weekdays = Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(locale === "ar-PS" ? "ar-PS" : "en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, i + 1))),
+  );
   const { categories, projects } = useCatalog({ projects: isBusiness });
   const [selected, setSelected] = useState<string | null>(null);
   const byDay = useMemo(() => new Map(data.days.map((d) => [d.date, d])), [data.days]);
@@ -423,7 +453,10 @@ function CalendarTab({
           className="w-40"
           value={filters.kind ?? NONE}
           onChange={(v) => update({ kind: v })}
-          options={[{ value: NONE, label: t("planning.commitmentView.allKinds") }, ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: t(COMMITMENT_KIND_MESSAGE_KEYS[kind]) }))]}
+          options={[
+            { value: NONE, label: t("planning.commitmentView.allKinds") },
+            ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: t(COMMITMENT_KIND_MESSAGE_KEYS[kind]) })),
+          ]}
           placeholder={t("planning.commitmentView.allKinds")}
         />
         <OptionSelect
@@ -507,7 +540,9 @@ function CalendarTab({
                   )}
                 </div>
                 {items.slice(0, 3).map(chip)}
-                {items.length > 3 && <span className="px-1 text-[11px] text-muted-foreground">{t("planning.commitmentView.more", { count: items.length - 3 })}</span>}
+                {items.length > 3 && (
+                  <span className="px-1 text-[11px] text-muted-foreground">{t("planning.commitmentView.more", { count: items.length - 3 })}</span>
+                )}
               </div>
             );
           })}
@@ -608,7 +643,13 @@ function AllTab({ list, filters, today, onOpen }: { list: CommitmentList; filter
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard icon={ArrowUpRight} label={cm(t, "monthlyOutgoing")} value={money(list.totals.monthlyOut)} hint={cm(t, "monthlyOutgoingHint")} />
-        <StatCard icon={CalendarDays} label={cm(t, "yearlyOutgoing")} value={money(list.totals.annualOut)} hint={cm(t, "annualized")} href="/commitments?tab=annual" />
+        <StatCard
+          icon={CalendarDays}
+          label={cm(t, "yearlyOutgoing")}
+          value={money(list.totals.annualOut)}
+          hint={cm(t, "annualized")}
+          href="/commitments?tab=annual"
+        />
         <StatCard icon={ArrowDownLeft} label={cm(t, "monthlyIncome")} value={money(list.totals.monthlyIn)} tone={list.totals.monthlyIn ? "good" : "default"} />
         <StatCard
           icon={CalendarClock}
@@ -637,7 +678,10 @@ function AllTab({ list, filters, today, onOpen }: { list: CommitmentList; filter
           className="w-44"
           value={filters.kind ?? NONE}
           onChange={(v) => update({ kind: v })}
-          options={[{ value: NONE, label: t("planning.commitmentView.allKinds") }, ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: t(COMMITMENT_KIND_MESSAGE_KEYS[kind]) }))]}
+          options={[
+            { value: NONE, label: t("planning.commitmentView.allKinds") },
+            ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: t(COMMITMENT_KIND_MESSAGE_KEYS[kind]) })),
+          ]}
           placeholder={t("planning.commitmentView.allKinds")}
         />
         <OptionSelect
@@ -785,7 +829,10 @@ function AnnualTab({ data, filters, onOpen }: { data: AnnualCommitments; filters
           className="w-44"
           value={filters.kind ?? NONE}
           onChange={(v) => update({ kind: v })}
-          options={[{ value: NONE, label: t("planning.commitmentView.allKinds") }, ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: t(COMMITMENT_KIND_MESSAGE_KEYS[kind]) }))]}
+          options={[
+            { value: NONE, label: t("planning.commitmentView.allKinds") },
+            ...COMMITMENT_KINDS.map((kind) => ({ value: kind, label: t(COMMITMENT_KIND_MESSAGE_KEYS[kind]) })),
+          ]}
           placeholder={t("planning.commitmentView.allKinds")}
         />
         <OptionSelect
@@ -802,7 +849,12 @@ function AnnualTab({ data, filters, onOpen }: { data: AnnualCommitments; filters
         />
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={CalendarDays} label={cm(t, "totalAnnual")} value={money(data.totals.out.annualized)} hint={cm(t, "annualizedCount", { count: data.totals.out.count })} />
+        <StatCard
+          icon={CalendarDays}
+          label={cm(t, "totalAnnual")}
+          value={money(data.totals.out.annualized)}
+          hint={cm(t, "annualizedCount", { count: data.totals.out.count })}
+        />
         <StatCard icon={CalendarClock} label={cm(t, "fallsDue", { year: data.year })} value={money(data.totals.out.inYear)} hint={cm(t, "actualDates")} />
         <StatCard icon={Wallet} label={cm(t, "monthlyEquivalent")} value={money(data.totals.out.monthlyEquivalent)} hint={cm(t, "setAside")} />
         <StatCard
@@ -869,7 +921,9 @@ function AnnualTab({ data, filters, onOpen }: { data: AnnualCommitments; filters
                       <span className="shrink-0 font-medium tabular-nums">{money(c.annualized)}</span>
                     </div>
                     <ProgressBar value={(c.annualized / maxCategory) * 100} tone={c.direction === "in" ? "good" : "default"} className="mt-1" />
-                    <div className="mt-0.5 text-end text-[11px] text-muted-foreground tabular-nums">{t("subscriptionsUi.detail.perMonth", { amount: money(c.monthlyEquivalent) })}</div>
+                    <div className="mt-0.5 text-end text-[11px] text-muted-foreground tabular-nums">
+                      {t("subscriptionsUi.detail.perMonth", { amount: money(c.monthlyEquivalent) })}
+                    </div>
                   </li>
                 ))}
               </ul>

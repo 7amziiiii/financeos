@@ -7,6 +7,7 @@ import { contextFor, type SessionUser, type WorkspaceContext } from "../../commo
 import { assertFound, badRequest, conflict, forbidden, notFound, unauthorized } from "../../common/errors.js";
 import { db, type Executor } from "../../db/index.js";
 import { userSettings, users, workspaceInvitations, workspaceMembers, workspaces } from "../../db/schema/index.js";
+import { localeForUser, localesForUsers, pick } from "../../i18n/locale.js";
 import { EntitlementsService } from "../billing/entitlements.service.js";
 import { AuditService } from "../system/audit.service.js";
 import { appLink, EmailService } from "../system/email.service.js";
@@ -60,6 +61,20 @@ const ROLE_IN_EMAIL: Record<MemberRole, string> = {
   admin: "As an admin you can manage settings, people and every record.",
   member: "As a member you can add and edit records.",
   viewer: "As a viewer you can see everything but not change anything.",
+};
+
+const ROLE_NAME_AR: Record<MemberRole, string> = {
+  owner: "مالك",
+  admin: "مدير",
+  member: "عضو",
+  viewer: "مشاهد",
+};
+
+const ROLE_IN_EMAIL_AR: Record<MemberRole, string> = {
+  owner: "بصفتك المالك يمكنك إدارة كل شيء، بما في ذلك الخطة.",
+  admin: "بصفتك مديراً يمكنك إدارة الإعدادات والأشخاص وكل السجلات.",
+  member: "بصفتك عضواً يمكنك إضافة السجلات وتعديلها.",
+  viewer: "بصفتك مشاهداً يمكنك رؤية كل شيء دون تغيير أي شيء.",
 };
 
 /**
@@ -203,15 +218,26 @@ export class TeamsService {
         after: { ownerId: targetUserId, ownerEmail: target.email, previousOwnerRole: "admin" },
       });
     });
+    const locale = await localeForUser(targetUserId);
     await this.email.send({
       to: target.email,
-      subject: `You now own ${ctx.workspaceName} on FinanceOS`,
-      heading: `${ctx.workspaceName} is yours now`,
+      locale,
+      subject: pick(locale, {
+        en: `You now own ${ctx.workspaceName} on FinanceOS`,
+        ar: `أصبحت مالك ${ctx.workspaceName} على FinanceOS`,
+      }),
+      heading: pick(locale, { en: `${ctx.workspaceName} is yours now`, ar: `${ctx.workspaceName} أصبحت ملكك الآن` }),
       paragraphs: [
-        `${actor.name} made you the owner of the workspace "${ctx.workspaceName}". You can manage its members, its plan, and delete it if it is ever no longer needed.`,
-        `${actor.name} stays in the workspace as an admin.`,
+        pick(locale, {
+          en: `${actor.name} made you the owner of the workspace "${ctx.workspaceName}". You can manage its members, its plan, and delete it if it is ever no longer needed.`,
+          ar: `جعلك ${actor.name} مالك مساحة العمل "${ctx.workspaceName}". يمكنك إدارة أعضائها وخطتها، وحذفها إن لم تعد بحاجة إليها.`,
+        }),
+        pick(locale, {
+          en: `${actor.name} stays in the workspace as an admin.`,
+          ar: `يبقى ${actor.name} في مساحة العمل بصفة مدير.`,
+        }),
       ],
-      action: { label: "Open FinanceOS", url: appLink("/settings/workspace") },
+      action: { label: pick(locale, { en: "Open FinanceOS", ar: "افتح FinanceOS" }), url: appLink("/settings/workspace") },
     });
     return { ownerId: targetUserId };
   }
@@ -227,21 +253,28 @@ export class TeamsService {
     if (confirmName !== found.name.trim()) throw badRequest("Type the workspace name exactly as shown to confirm", "confirm_name_mismatch");
     await this.assertNotLastWorkspace(actor.id, "You can't delete your only workspace. Create another one first, or delete your account instead.");
     const others = await db
-      .select({ email: users.email })
+      .select({ id: users.id, email: users.email })
       .from(workspaceMembers)
       .innerJoin(users, eq(users.id, workspaceMembers.userId))
       .where(and(eq(workspaceMembers.workspaceId, ctx.workspaceId), ne(workspaceMembers.userId, actor.id)));
 
+    // Each person's language is read before the workspace (and its members) is deleted.
+    const localeOf = await localesForUsers(others.map((person) => person.id));
     await this.deletion.delete(ctx.workspaceId, { userId: actor.id, email: actor.email, ip: ctx.ip ?? null, reason: "workspace_deleted" });
     const next = await fallbackWorkspace(actor.id);
     for (const person of others) {
+      const locale = localeOf.get(person.id) ?? "en";
       await this.email.send({
         to: person.email,
-        subject: `${found.name} was deleted`,
-        heading: `${found.name} was deleted`,
+        locale,
+        subject: pick(locale, { en: `${found.name} was deleted`, ar: `تم حذف ${found.name}` }),
+        heading: pick(locale, { en: `${found.name} was deleted`, ar: `تم حذف ${found.name}` }),
         paragraphs: [
-          `${actor.name} deleted the workspace "${found.name}" on FinanceOS, together with its records and files.`,
-          "Your other workspaces are not affected.",
+          pick(locale, {
+            en: `${actor.name} deleted the workspace "${found.name}" on FinanceOS, together with its records and files.`,
+            ar: `حذف ${actor.name} مساحة العمل "${found.name}" على FinanceOS، مع سجلاتها وملفاتها.`,
+          }),
+          pick(locale, { en: "Your other workspaces are not affected.", ar: "مساحات عملك الأخرى لم تتأثر." }),
         ],
       });
     }
@@ -523,8 +556,12 @@ export class TeamsService {
             userIds: [invitation.invitedBy],
             kind: "member_joined",
             severity: "success",
-            title: `${user.name} joined ${found.name}`,
-            body: `They accepted your invitation as ${article(role)} ${role}.`,
+            title: (locale) => pick(locale, { en: `${user.name} joined ${found.name}`, ar: `انضم ${user.name} إلى ${found.name}` }),
+            body: (locale) =>
+              pick(locale, {
+                en: `They accepted your invitation as ${article(role)} ${role}.`,
+                ar: `قبلوا دعوتك بصفة ${ROLE_NAME_AR[role]}.`,
+              }),
             link: "/settings/workspace",
             entityType: "member",
             entityId: memberId ?? undefined,
@@ -605,17 +642,36 @@ export class TeamsService {
 
   private async sendInvitation(ctx: WorkspaceContext, invitation: InvitationRow, token: string, actor: Actor): Promise<boolean> {
     const kind = ctx.workspaceKind === "business" ? "business" : "personal";
+    // The invitee may have no account yet, so the inviter's language is the one to use.
+    const locale = await localeForUser(actor.id);
+    const kindAr = ctx.workspaceKind === "business" ? "عمل تجاري" : "شخصية";
     const result = await this.email.send({
       to: invitation.email,
-      subject: `${actor.name} invited you to ${ctx.workspaceName} on FinanceOS`,
-      preview: `Join ${ctx.workspaceName} as ${article(invitation.role)} ${invitation.role}.`,
-      heading: `Join ${ctx.workspaceName} on FinanceOS`,
+      locale,
+      subject: pick(locale, {
+        en: `${actor.name} invited you to ${ctx.workspaceName} on FinanceOS`,
+        ar: `دعاك ${actor.name} إلى ${ctx.workspaceName} على FinanceOS`,
+      }),
+      preview: pick(locale, {
+        en: `Join ${ctx.workspaceName} as ${article(invitation.role)} ${invitation.role}.`,
+        ar: `انضم إلى ${ctx.workspaceName} بصفة ${ROLE_NAME_AR[invitation.role]}.`,
+      }),
+      heading: pick(locale, { en: `Join ${ctx.workspaceName} on FinanceOS`, ar: `انضم إلى ${ctx.workspaceName} على FinanceOS` }),
       paragraphs: [
-        `${actor.name} (${actor.email}) invited you to the ${kind} workspace "${ctx.workspaceName}" on FinanceOS. ${ROLE_IN_EMAIL[invitation.role]}`,
-        `Sign in, or create an account, with ${invitation.email} to accept.`,
+        pick(locale, {
+          en: `${actor.name} (${actor.email}) invited you to the ${kind} workspace "${ctx.workspaceName}" on FinanceOS. ${ROLE_IN_EMAIL[invitation.role]}`,
+          ar: `دعاك ${actor.name} (${actor.email}) إلى مساحة العمل ${kindAr} "${ctx.workspaceName}" على FinanceOS. ${ROLE_IN_EMAIL_AR[invitation.role]}`,
+        }),
+        pick(locale, {
+          en: `Sign in, or create an account, with ${invitation.email} to accept.`,
+          ar: `سجّل الدخول، أو أنشئ حساباً، باستخدام ${invitation.email} لقبول الدعوة.`,
+        }),
       ],
-      action: { label: "Accept invitation", url: invitationLink(token) },
-      footnote: `The link works once and expires in ${INVITATION_TTL_DAYS} days. If you weren't expecting this, you can ignore this email.`,
+      action: { label: pick(locale, { en: "Accept invitation", ar: "اقبل الدعوة" }), url: invitationLink(token) },
+      footnote: pick(locale, {
+        en: `The link works once and expires in ${INVITATION_TTL_DAYS} days. If you weren't expecting this, you can ignore this email.`,
+        ar: `يعمل الرابط مرة واحدة وتنتهي صلاحيته خلال ${INVITATION_TTL_DAYS} أيام. إن لم تكن تتوقع هذه الدعوة فتجاهل هذه الرسالة.`,
+      }),
     });
     return result.delivered;
   }

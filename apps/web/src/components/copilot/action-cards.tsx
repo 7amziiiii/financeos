@@ -80,7 +80,12 @@ export function ActionCards({
       if (kind === "apply") {
         const saved = outcome.actions.filter((a) => a.status === "applied");
         const failed = outcome.actions.filter((a) => a.status === "failed");
-        if (saved.length) toast.success(saved.length === 1 ? t("planningUi.copilotScreen.savedToast", { summary: saved[0]?.summary ?? "" }) : t("planningUi.copilotScreen.changesSaved", { count: saved.length }));
+        if (saved.length)
+          toast.success(
+            saved.length === 1
+              ? t("planningUi.copilotScreen.savedToast", { summary: saved[0]?.summary ?? "" })
+              : t("planningUi.copilotScreen.changesSaved", { count: saved.length }),
+          );
         if (failed.length) toast.error(failed[0]?.error ?? t("planningUi.copilotScreen.couldntSave"));
         // Lists elsewhere in the app now have new records.
         invalidateApiCache();
@@ -233,7 +238,8 @@ function ActionCard({
 function StatusPill({ action }: { action: CopilotAction }) {
   const { t } = useLocale();
   const pill = "inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11px] font-normal";
-  if (action.status === "proposed") return <span className={cn(pill, "bg-violet-500/10 text-violet-700 dark:text-violet-300")}>{t("planningUi.copilotScreen.notSavedYet")}</span>;
+  if (action.status === "proposed")
+    return <span className={cn(pill, "bg-violet-500/10 text-violet-700 dark:text-violet-300")}>{t("planningUi.copilotScreen.notSavedYet")}</span>;
   if (action.status === "applying")
     return (
       <span className={cn(pill, "bg-muted text-muted-foreground")}>
@@ -246,7 +252,8 @@ function StatusPill({ action }: { action: CopilotAction }) {
         <Check className="size-3" aria-hidden /> {t("planningUi.copilotScreen.saved")}
       </span>
     );
-  if (action.status === "failed") return <span className={cn(pill, "bg-red-500/10 text-red-700 dark:text-red-400")}>{t("planningUi.copilotScreen.notSaved")}</span>;
+  if (action.status === "failed")
+    return <span className={cn(pill, "bg-red-500/10 text-red-700 dark:text-red-400")}>{t("planningUi.copilotScreen.notSaved")}</span>;
   return <span className={cn(pill, "bg-muted text-muted-foreground")}>{t("planningUi.copilotScreen.discarded")}</span>;
 }
 

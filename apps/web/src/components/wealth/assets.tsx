@@ -21,7 +21,6 @@ import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import {
   AccountSelect,
-  useWealthKindLabels,
   ConfirmDialog,
   CurrencySelect,
   Field,
@@ -35,6 +34,7 @@ import {
   SwitchRow,
   toMinor,
   useRefresh,
+  useWealthKindLabels,
 } from "./shared";
 import { ValuationDialog, ValuationHistory } from "./valuations";
 
@@ -109,7 +109,14 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Gem} label={t("wealth.assets.currentValue")} value={money(totals.currentValue)} hint={t("wealth.assets.ownedCount", { count: totals.count })} tone="good" href="/wealth/net-worth" />
+        <StatCard
+          icon={Gem}
+          label={t("wealth.assets.currentValue")}
+          value={money(totals.currentValue)}
+          hint={t("wealth.assets.ownedCount", { count: totals.count })}
+          tone="good"
+          href="/wealth/net-worth"
+        />
         <StatCard icon={Tag} label={t("wealth.assets.paid")} value={money(totals.purchasePrice)} hint={t("wealth.assets.knownPrice")} />
         <StatCard
           icon={TrendingUp}
@@ -141,7 +148,9 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
           className="flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
         >
           <CircleAlert className="size-3.5 shrink-0" />
-          {t(list.unconvertible.length === 1 ? "wealth.assets.missingRatesOne" : "wealth.assets.missingRatesMany", { names: list.unconvertible.map((u) => `${u.name} (${u.currency})`).join(locale === "ar-PS" ? "، " : ", ") })}
+          {t(list.unconvertible.length === 1 ? "wealth.assets.missingRatesOne" : "wealth.assets.missingRatesMany", {
+            names: list.unconvertible.map((u) => `${u.name} (${u.currency})`).join(locale === "ar-PS" ? "، " : ", "),
+          })}
         </Link>
       )}
 
@@ -175,8 +184,15 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
                   <td className="min-w-0">
                     <Link href={`/wealth/assets/${asset.id}`} className="block hover:underline underline-offset-4">
                       <span className="flex items-center gap-2">
-                        <span dir="auto" className="truncate font-medium">{asset.name}</span>
-                        {asset.status !== "owned" && <StatusBadge status={asset.status === "sold" ? "paid" : "cancelled"} label={asset.status === "sold" ? t("wealth.assets.sold") : t("wealth.assets.disposed")} />}
+                        <span dir="auto" className="truncate font-medium">
+                          {asset.name}
+                        </span>
+                        {asset.status !== "owned" && (
+                          <StatusBadge
+                            status={asset.status === "sold" ? "paid" : "cancelled"}
+                            label={asset.status === "sold" ? t("wealth.assets.sold") : t("wealth.assets.disposed")}
+                          />
+                        )}
                       </span>
                     </Link>
                     <span className="block truncate text-xs text-muted-foreground">
@@ -378,7 +394,13 @@ export function AssetFormDialog({ open, onOpenChange, asset }: { open: boolean; 
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label={t("wealth.assets.purchasePrice")} htmlFor={`${id}-price`}>
-                <MoneyInput id={`${id}-price`} value={purchasePrice} onChange={setPurchasePrice} currency={currency} placeholder={t("wealth.assets.optional")} />
+                <MoneyInput
+                  id={`${id}-price`}
+                  value={purchasePrice}
+                  onChange={setPurchasePrice}
+                  currency={currency}
+                  placeholder={t("wealth.assets.optional")}
+                />
               </Field>
               <Field label={t("wealth.assets.boughtOn")} htmlFor={`${id}-bought`}>
                 <Input id={`${id}-bought`} type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
@@ -413,12 +435,7 @@ export function AssetFormDialog({ open, onOpenChange, asset }: { open: boolean; 
                     <Field label={t("wealth.assets.paidFrom")} htmlFor={`${id}-account`}>
                       <AccountSelect id={`${id}-account`} value={accountId} onChange={setAccountId} enabled={open} />
                     </Field>
-                    <AttachmentField
-                      value={invoice}
-                      onChange={setInvoice}
-                      label={t("wealth.assets.purchaseInvoice")}
-                      hint={t("wealth.assets.invoiceHint")}
-                    />
+                    <AttachmentField value={invoice} onChange={setInvoice} label={t("wealth.assets.purchaseInvoice")} hint={t("wealth.assets.invoiceHint")} />
                   </>
                 )}
               </div>
@@ -491,7 +508,12 @@ export function SellDialog({ open, onOpenChange, asset }: { open: boolean; onOpe
       });
       toast.success(mode === "sold" ? t("wealth.assets.saleRecorded") : t("wealth.assets.markedDisposed"), {
         description:
-          result.realizedGain !== null ? t("wealth.assets.gainAmount", { label: result.realizedGain >= 0 ? t("wealth.assets.gain") : t("wealth.assets.loss"), amount: money(Math.abs(result.realizedGain), asset.currency) }) : undefined,
+          result.realizedGain !== null
+            ? t("wealth.assets.gainAmount", {
+                label: result.realizedGain >= 0 ? t("wealth.assets.gain") : t("wealth.assets.loss"),
+                amount: money(Math.abs(result.realizedGain), asset.currency),
+              })
+            : undefined,
       });
       refresh();
       onOpenChange(false);
@@ -532,7 +554,11 @@ export function SellDialog({ open, onOpenChange, asset }: { open: boolean; onOpe
                   gain >= 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
                 )}
               >
-                {t("wealth.assets.gainAgainst", { label: gain >= 0 ? t("wealth.assets.gain") : t("wealth.assets.loss"), amount: money(Math.abs(gain), asset.currency), price: money(asset.purchasePrice, asset.currency) })}
+                {t("wealth.assets.gainAgainst", {
+                  label: gain >= 0 ? t("wealth.assets.gain") : t("wealth.assets.loss"),
+                  amount: money(Math.abs(gain), asset.currency),
+                  price: money(asset.purchasePrice, asset.currency),
+                })}
               </p>
             )}
             <div className="space-y-2 rounded-lg border border-border px-3 py-2">
@@ -621,7 +647,12 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
           <div>
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               {assetKinds[asset.kind]} · {asset.currency}
-              {!owned && <StatusBadge status={asset.status === "sold" ? "paid" : "cancelled"} label={asset.status === "sold" ? t("wealth.assets.sold") : t("wealth.assets.disposed")} />}
+              {!owned && (
+                <StatusBadge
+                  status={asset.status === "sold" ? "paid" : "cancelled"}
+                  label={asset.status === "sold" ? t("wealth.assets.sold") : t("wealth.assets.disposed")}
+                />
+              )}
             </p>
             <p className="mt-1 text-3xl font-semibold tabular-nums">{money(owned ? asset.currentValue : (asset.soldAmount ?? 0), asset.currency)}</p>
             {asset.baseCurrentValue !== null && asset.baseCurrentValue !== asset.currentValue && owned && (
@@ -634,13 +665,15 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
             )}
             {asset.gain !== null && (
               <p className={cn("mt-1 text-sm tabular-nums", asset.gain >= 0 ? "text-money-in" : "text-red-600 dark:text-red-400")}>
-                {money(asset.gain, asset.currency, { signed: true })} ({percentText(asset.gainPercent)}) {owned ? t("wealth.assets.vsPurchasePrice") : t("wealth.assets.realised")}
+                {money(asset.gain, asset.currency, { signed: true })} ({percentText(asset.gainPercent)}){" "}
+                {owned ? t("wealth.assets.vsPurchasePrice") : t("wealth.assets.realised")}
               </p>
             )}
             <p className="mt-2 text-xs text-muted-foreground">
               {owned
                 ? asset.valuedAt
-                  ? t("wealth.assets.lastValued", { date: formatDay(asset.valuedAt, undefined, dateLocale) }) + (asset.valuationAgeDays && asset.valuationAgeDays > 180 ? t("wealth.assets.valuationDue") : "")
+                  ? t("wealth.assets.lastValued", { date: formatDay(asset.valuedAt, undefined, dateLocale) }) +
+                    (asset.valuationAgeDays && asset.valuationAgeDays > 180 ? t("wealth.assets.valuationDue") : "")
                   : t("wealth.assets.notValuedYet")
                 : t("wealth.assets.soldOn", { date: asset.soldOn ? formatDay(asset.soldOn, undefined, dateLocale) : "" })}
             </p>

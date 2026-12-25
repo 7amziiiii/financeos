@@ -100,7 +100,8 @@ export const billingUi = {
     paymentsEmpty: "Payments appear here with their receipts once you upgrade or buy credits.",
     stopRenewalTitle: "Stop renewal reminders?",
     cancelTitle: "Cancel your plan?",
-    cancelBody: "{plan} stays active until {date}. After that you move to Free: your records stay, but Free's limits apply to workspaces, people, storage and AI credits.",
+    cancelBody:
+      "{plan} stays active until {date}. After that you move to Free: your records stay, but Free's limits apply to workspaces, people, storage and AI credits.",
     keepPlanButton: "Keep plan",
     cancelAtEnd: "Cancel at period end",
     planFallback: "Plan",
@@ -185,7 +186,8 @@ export const billingUi = {
     billingOn: "Billing on",
     billingOff: "Billing off",
     chargeTitle: "Charge for this installation",
-    chargeHint: "On: every user is on a plan (a plan covers every workspace they own) and AI is paid for in credits. Off: everything is unlimited, as for a self-hosted install.",
+    chargeHint:
+      "On: every user is on a plan (a plan covers every workspace they own) and AI is paid for in credits. Off: everything is unlimited, as for a self-hosted install.",
     creditsRate: "AI credits per US$1 of model cost",
     creditsRateHint: "100 = 1 credit per US$0.01. Every AI call costs at least 1 credit.",
     creditsRateShort: "Credits per US$1",
@@ -277,6 +279,7 @@ export const billingUi = {
   page: {
     settingsDescription: "Your plan, what it includes, AI credits and payments.",
     adminTitle: "Billing",
-    adminDescription: "Plans, prices and AI credits for the hosted service, the payment providers, and the people paying. Off by default: a self-hosted install isn't billed.",
+    adminDescription:
+      "Plans, prices and AI credits for the hosted service, the payment providers, and the people paying. Off by default: a self-hosted install isn't billed.",
   },
 } as const;

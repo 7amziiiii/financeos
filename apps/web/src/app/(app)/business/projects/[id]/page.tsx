@@ -1,5 +1,3 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/app/page-shell";
@@ -8,6 +6,8 @@ import { ProjectProfileView, type ProjectTab } from "@/components/business/proje
 import { api, apiOrNull } from "@/lib/api/server";
 import type { Project } from "@/lib/api/types";
 import type { EmployeeList, ProjectProfile } from "@/lib/api/types/business";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 const TABS: ProjectTab[] = ["overview", "revenue", "cost", "payroll"];
 

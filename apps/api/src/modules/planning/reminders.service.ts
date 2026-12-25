@@ -4,6 +4,8 @@ import { and, eq, or } from "drizzle-orm";
 import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { db } from "../../db/index.js";
 import { commitments, subscriptions } from "../../db/schema/index.js";
+import { pick } from "../../i18n/locale.js";
+import { inDaysAr, renewalCopyAr } from "../../i18n/renewal.js";
 import { InboxService, NotificationsService } from "../system/notify.service.js";
 import { CommitmentsService } from "./commitments.service.js";
 import { GoalsService } from "./goals.service.js";
@@ -132,13 +134,23 @@ export class RemindersService {
     const href = subscription ? links.subscription(subscription.id) : links.commitment(commitment.id);
     let notifications = 0;
     let inboxItems = 0;
+    const copyFor = (alert: RenewalAlert) =>
+      renewalCopyAr(alert, {
+        name: commitment.name,
+        amountLabel,
+        incoming: commitment.direction === "in",
+        autoPay: commitment.autoPay,
+        autoRenew: subscription ? subscription.autoRenew : commitment.autoPay,
+        reworded: !subscription,
+      });
     for (const alert of alerts) {
+      const ar = copyFor(alert);
       notifications += await this.notifications.notify({
         workspaceId: ctx.workspaceId,
         kind: alert.kind === "renewal" ? (subscription ? "renewal" : "payment_due") : alert.kind,
         severity: alert.severity,
-        title: alert.title,
-        body: alert.body,
+        title: (locale) => pick(locale, { en: alert.title, ar: ar.title }),
+        body: (locale) => pick(locale, { en: alert.body, ar: ar.body }),
         link: href,
         entityType: subscription ? "subscription" : "commitment",
         entityId: subscription?.id ?? commitment.id,
@@ -151,6 +163,7 @@ export class RemindersService {
           severity: "warning",
           title: alert.title,
           body: alert.body,
+          i18n: { "ar-PS": { title: ar.title, body: ar.body } },
           data: {
             commitmentId: commitment.id,
             subscriptionId: subscription?.id,
@@ -187,12 +200,24 @@ export class RemindersService {
     ).filter((alert) => alert.kind === "expiry");
     let sent = 0;
     for (const alert of alerts) {
+      const ar = renewalCopyAr(alert, {
+        name: commitment.name,
+        amountLabel: formatMoney(commitment.amount, commitment.currency),
+        incoming: false,
+        autoPay: false,
+        autoRenew: false,
+        reworded: false,
+      });
       sent += await this.notifications.notify({
         workspaceId: ctx.workspaceId,
         kind: "expiry",
         severity: alert.severity,
-        title: alert.title,
-        body: `${commitment.name} was cancelled; access ends ${inDays(alert.days)} (${formatDay(expiry)}).`,
+        title: (locale) => pick(locale, { en: alert.title, ar: ar.title }),
+        body: (locale) =>
+          pick(locale, {
+            en: `${commitment.name} was cancelled; access ends ${inDays(alert.days)} (${formatDay(expiry)}).`,
+            ar: `أُلغي ${commitment.name}؛ ينتهي الوصول ${inDaysAr(alert.days)} (${formatDay(expiry)}).`,
+          }),
         link: links.subscription(subscription.id),
         entityType: "subscription",
         entityId: subscription.id,

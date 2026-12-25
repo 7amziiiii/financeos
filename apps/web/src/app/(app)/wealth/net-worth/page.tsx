@@ -1,10 +1,10 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { PageShell } from "@/components/app/page-shell";
 import { NetWorthView } from "@/components/wealth/net-worth";
 import { api } from "@/lib/api/server";
 import type { NetWorthCurrent, NetWorthHistory } from "@/lib/api/types/wealth";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.netWorth") };

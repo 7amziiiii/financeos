@@ -18,6 +18,7 @@ import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { assertFound, conflict, unprocessable } from "../../common/errors.js";
 import { db, type Executor } from "../../db/index.js";
 import { files, financialAccounts, goalContributions, goals, transactions } from "../../db/schema/index.js";
+import { pick } from "../../i18n/locale.js";
 import { AccountsService } from "../ledger/accounts.service.js";
 import { FxService } from "../ledger/fx.service.js";
 import { assertInWorkspace } from "../ledger/references.js";
@@ -181,8 +182,12 @@ export class GoalsService {
         workspaceId: ctx.workspaceId,
         kind: "goal_achieved",
         severity: "success",
-        title: `Goal reached: ${goal.name}`,
-        body: `${goal.name} reached ${formatMoney(standing.current, goal.currency)} of its ${formatMoney(goal.targetAmount, goal.currency)} target.`,
+        title: (locale) => pick(locale, { en: `Goal reached: ${goal.name}`, ar: `تم بلوغ الهدف: ${goal.name}` }),
+        body: (locale) =>
+          pick(locale, {
+            en: `${goal.name} reached ${formatMoney(standing.current, goal.currency)} of its ${formatMoney(goal.targetAmount, goal.currency)} target.`,
+            ar: `وصل ${goal.name} إلى ${formatMoney(standing.current, goal.currency)} من هدفه البالغ ${formatMoney(goal.targetAmount, goal.currency)}.`,
+          }),
         link: links.goal(goal.id),
         entityType: "goal",
         entityId: goal.id,

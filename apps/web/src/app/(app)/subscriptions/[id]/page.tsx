@@ -1,11 +1,11 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/app/page-shell";
 import { SubscriptionDetailView } from "@/components/planning/subscription-detail";
 import { apiOrNull } from "@/lib/api/server";
 import type { SubscriptionDetail } from "@/lib/api/types/planning";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translate(await getRequestLocale(), "routes.subscription") };
@@ -20,7 +20,12 @@ export default async function SubscriptionPage({ params }: { params: Promise<{ i
   const subscription = await apiOrNull<SubscriptionDetail>(`/subscriptions/${id}`);
   if (!subscription) notFound();
   return (
-    <PageShell title={subscription.name} crumbs={[{ label: translate(locale, "planning.pages.subscriptions"), href: "/subscriptions" }]} backHref="/subscriptions" width="wide">
+    <PageShell
+      title={subscription.name}
+      crumbs={[{ label: translate(locale, "planning.pages.subscriptions"), href: "/subscriptions" }]}
+      backHref="/subscriptions"
+      width="wide"
+    >
       <SubscriptionDetailView subscription={subscription} />
     </PageShell>
   );

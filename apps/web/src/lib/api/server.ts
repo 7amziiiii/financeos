@@ -1,8 +1,8 @@
 import "server-only";
-import { translate } from "../i18n";
-import { getRequestLocale } from "../locale-server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { translate } from "../i18n";
+import { getRequestLocale } from "../locale-server";
 import { ApiError, type ApiErrorBody, buildQuery, type Query } from "./shared";
 
 const API_URL = (process.env.API_INTERNAL_URL ?? "http://localhost:4100").replace(/\/+$/, "");

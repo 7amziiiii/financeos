@@ -1,9 +1,9 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import type { SupportStatus } from "@financeos/core";
 import { AdminPage } from "@/components/admin/admin-page";
 import { type SupportList, SupportRequests } from "@/components/admin/support-requests";
 import { api } from "@/lib/api/server";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata() {
   return { title: translate(await getRequestLocale(), "routes.adminSupport") };

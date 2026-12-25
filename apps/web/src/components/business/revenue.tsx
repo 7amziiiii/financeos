@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDay, formatMoney, FREQUENCIES, TRANSACTION_SOURCES } from "@financeos/core";
+import { FREQUENCIES, formatDay, formatMoney, TRANSACTION_SOURCES } from "@financeos/core";
 import { ArrowDownLeft, CalendarRange, Receipt, Repeat, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useApp } from "@/components/app/app-context";
@@ -10,8 +10,8 @@ import { BarsChart, SERIES } from "@/components/charts/charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Drill, RevenueAnalytics } from "@/lib/api/types/business";
-import { useLocale } from "@/lib/locale-context";
 import { formatMonth } from "@/lib/format-client";
+import { useLocale } from "@/lib/locale-context";
 import { drillHref } from "./drill";
 import { RangeSelect } from "./range-select";
 
@@ -43,7 +43,9 @@ function ShareList({ rows, empty }: { rows: ShareRow[]; empty: string }) {
             </span>
             <span className="mt-1 flex items-center gap-2">
               <ProgressBar value={Math.max(0, row.share ?? 0)} className="h-1" />
-              <span className="w-12 shrink-0 text-end text-[11px] text-muted-foreground tabular-nums">{row.share === null ? "—" : percent.format(row.share / 100)}</span>
+              <span className="w-12 shrink-0 text-end text-[11px] text-muted-foreground tabular-nums">
+                {row.share === null ? "—" : percent.format(row.share / 100)}
+              </span>
             </span>
           </Link>
         </li>
@@ -107,11 +109,7 @@ export function RevenueView({ data, preset }: { data: RevenueAnalytics; preset: 
         <EmptyState
           icon={ArrowDownLeft}
           title={t("business.revenue.emptyTitle")}
-          description={
-            isBusiness
-              ? t("business.revenue.businessEmpty")
-              : t("business.revenue.personalEmpty")
-          }
+          description={isBusiness ? t("business.revenue.businessEmpty") : t("business.revenue.personalEmpty")}
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button size="sm" onClick={() => openAddTransaction("income")}>
@@ -204,23 +202,27 @@ export function RevenueView({ data, preset }: { data: RevenueAnalytics; preset: 
         {data.expectedRecurring.items.length ? (
           <>
             <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-              <p className="text-2xl font-semibold tabular-nums">
-                {t("business.revenue.monthly", { amount: money(data.expectedRecurring.monthly) })}
-              </p>
+              <p className="text-2xl font-semibold tabular-nums">{t("business.revenue.monthly", { amount: money(data.expectedRecurring.monthly) })}</p>
               <p className="text-sm text-muted-foreground tabular-nums">{t("business.revenue.annual", { amount: money(data.expectedRecurring.annualized) })}</p>
             </div>
             <ul className="divide-y divide-border">
               {data.expectedRecurring.items.map((item) => (
                 <li key={item.commitmentId} className="flex items-center justify-between gap-3 py-2">
                   <span className="min-w-0">
-                    <span dir="auto" className="block truncate text-sm">{item.name}</span>
+                    <span dir="auto" className="block truncate text-sm">
+                      {item.name}
+                    </span>
                     <span className="block text-xs text-muted-foreground">
                       {money(item.amount, item.currency)} {frequencyLabel(item.frequency)}
                       {item.nextDueDate ? t("business.revenue.next", { date: day(item.nextDueDate) }) : ""}
                     </span>
                   </span>
                   <span className="shrink-0 text-sm tabular-nums">
-                    {item.baseMonthly === null ? <span className="text-xs text-amber-600 dark:text-amber-400">{t("business.revenue.noRate")}</span> : t("business.projects.perMonth", { amount: money(item.baseMonthly) })}
+                    {item.baseMonthly === null ? (
+                      <span className="text-xs text-amber-600 dark:text-amber-400">{t("business.revenue.noRate")}</span>
+                    ) : (
+                      t("business.projects.perMonth", { amount: money(item.baseMonthly) })
+                    )}
                   </span>
                 </li>
               ))}

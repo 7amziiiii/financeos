@@ -119,11 +119,7 @@ export function SupportRequests({ data, status, focus }: { data: SupportList; st
                       <Button
                         size="sm"
                         variant="outline"
-                        render={
-                          <a
-                            href={`mailto:${item.email}?subject=${encodeURIComponent(t("adminUi.support.replySubject", { subject: item.subject }))}`}
-                          />
-                        }
+                        render={<a href={`mailto:${item.email}?subject=${encodeURIComponent(t("adminUi.support.replySubject", { subject: item.subject }))}`} />}
                       >
                         <Mail aria-hidden /> {t("adminUi.support.replyEmail")}
                       </Button>

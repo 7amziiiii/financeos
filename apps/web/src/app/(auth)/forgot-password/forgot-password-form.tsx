@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
-import { AuthHeader, AuthNotice, authErrorMessage } from "../auth-form";
 import { useLocale } from "@/lib/locale-context";
+import { AuthHeader, AuthNotice, authErrorMessage } from "../auth-form";
 
 export function ForgotPasswordForm() {
   const { t } = useLocale();
@@ -36,14 +36,7 @@ export function ForgotPasswordForm() {
         <span className="flex size-10 items-center justify-center rounded-xl bg-info/10 text-info-foreground">
           <MailCheck className="size-5" />
         </span>
-        <AuthHeader
-          title={t("public.auth.checkInbox")}
-          description={
-            <>
-              {t("public.auth.sentReset", { email: sentTo })}
-            </>
-          }
-        />
+        <AuthHeader title={t("public.auth.checkInbox")} description={<>{t("public.auth.sentReset", { email: sentTo })}</>} />
         <p className="text-xs text-muted-foreground">{t("public.auth.spamHint")}</p>
         <div className="flex items-center justify-between text-sm">
           <button

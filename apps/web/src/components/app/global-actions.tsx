@@ -294,7 +294,9 @@ function Notifications({ compact }: { compact?: boolean }) {
         <div className="flex items-center gap-2 px-3.5 pt-3 pb-2">
           <span className="text-sm font-semibold">{t("shell.actions.notifications")}</span>
           {unread > 0 && (
-            <span className="rounded-full bg-destructive/10 px-1.5 py-px text-[11px] font-semibold text-destructive tabular-nums">{unread} {t("shell.actions.new")}</span>
+            <span className="rounded-full bg-destructive/10 px-1.5 py-px text-[11px] font-semibold text-destructive tabular-nums">
+              {unread} {t("shell.actions.new")}
+            </span>
           )}
           <div className="ml-auto flex items-center gap-0.5">
             {unread > 0 && (

@@ -33,7 +33,8 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
     reportClientError(error, "global");
   }, [error]);
   const locale = readLocale();
-  const t = (key: "appUi.errors.global.title" | "appUi.errors.global.heading" | "appUi.errors.global.body" | "appUi.errors.global.retry") => translate(locale, key);
+  const t = (key: "appUi.errors.global.title" | "appUi.errors.global.heading" | "appUi.errors.global.body" | "appUi.errors.global.retry") =>
+    translate(locale, key);
 
   return (
     <html lang={locale} dir={getDirection(locale)}>

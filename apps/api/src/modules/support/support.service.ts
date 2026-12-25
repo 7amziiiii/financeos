@@ -5,6 +5,7 @@ import { assertFound } from "../../common/errors.js";
 import { db } from "../../db/index.js";
 import { supportRequests, users } from "../../db/schema/index.js";
 import { env } from "../../env.js";
+import { localeForUser, pick } from "../../i18n/locale.js";
 import { appLink, EmailService } from "../system/email.service.js";
 import { PlatformAuditService } from "../system/platform-audit.service.js";
 
@@ -68,12 +69,27 @@ export class SupportService {
     } else {
       this.logger.warn(`Support request ${request.id} saved, but no SUPPORT_EMAIL or admin address to notify`);
     }
+    // The sender's own language when they are signed in; the operator inbox above stays in English.
+    const locale = await localeForUser(requester.userId);
     void this.email.send({
       to: request.email,
-      subject: `We got your message: ${request.subject}`,
-      heading: "Thanks — we got your message",
-      paragraphs: [`We'll reply to ${request.email}, usually within one working day.`, "If you have more to add, just reply to this email."],
-      details: [{ label: "Reference", value: request.id.slice(-8).toUpperCase() }],
+      locale,
+      subject: pick(locale, {
+        en: `We got your message: ${request.subject}`,
+        ar: `وصلتنا رسالتك: ${request.subject}`,
+      }),
+      heading: pick(locale, { en: "Thanks — we got your message", ar: "شكراً، وصلتنا رسالتك" }),
+      paragraphs: [
+        pick(locale, {
+          en: `We'll reply to ${request.email}, usually within one working day.`,
+          ar: `سنرد على ${request.email}، عادةً خلال يوم عمل واحد.`,
+        }),
+        pick(locale, {
+          en: "If you have more to add, just reply to this email.",
+          ar: "إن كان لديك ما تضيفه، فقط ردّ على هذه الرسالة.",
+        }),
+      ],
+      details: [{ label: pick(locale, { en: "Reference", ar: "المرجع" }), value: request.id.slice(-8).toUpperCase() }],
       replyTo: to[0],
     });
     return { id: request.id, reference: request.id.slice(-8).toUpperCase() };

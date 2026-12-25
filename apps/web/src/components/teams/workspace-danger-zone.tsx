@@ -255,7 +255,11 @@ function DeleteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
         </AlertDialogHeader>
         <div className="space-y-1 px-6 pb-4">
           <Label htmlFor={`${id}-confirm`}>
-            {t("appUi.teams.danger.typePrefix")} <span className="font-semibold" dir="auto">{workspace.name}</span> {t("appUi.teams.danger.typeSuffix")}
+            {t("appUi.teams.danger.typePrefix")}{" "}
+            <span className="font-semibold" dir="auto">
+              {workspace.name}
+            </span>{" "}
+            {t("appUi.teams.danger.typeSuffix")}
           </Label>
           <Input id={`${id}-confirm`} autoComplete="off" value={confirmName} onChange={(e) => setConfirmName(e.target.value)} />
         </div>

@@ -3,7 +3,7 @@ const integrations = {
     revokedKey: "أُلغي المفتاح {name}",
     revoked: "مُلغى",
     expired: "منتهي الصلاحية",
-    requiresAccount: "يتطلب `status: \"posted\"` إرسال `account_id`.",
+    requiresAccount: 'يتطلب `status: "posted"` إرسال `account_id`.',
     days30: "30 يومًا",
     days90: "90 يومًا",
     year1: "سنة واحدة",
@@ -13,7 +13,8 @@ const integrations = {
     neverExpires: "بلا انتهاء",
     allWorkspaces: "كل مساحات العمل",
     apiKeys: "مفاتيح API",
-    keysLetYourOwnAppsScripts: "تتيح المفاتيح لتطبيقاتك وبرامجك النصية ووكلاء الذكاء الاصطناعي القراءة والكتابة في مساحة العمل هذه أو جميع مساحاتك عبر واجهة API العامة وMCP.",
+    keysLetYourOwnAppsScripts:
+      "تتيح المفاتيح لتطبيقاتك وبرامجك النصية ووكلاء الذكاء الاصطناعي القراءة والكتابة في مساحة العمل هذه أو جميع مساحاتك عبر واجهة API العامة وMCP.",
     newKey: "مفتاح جديد",
     onlyWorkspaceOwnersAndAdminsCan: "يمكن لمالكي مساحة العمل ومشرفيها فقط عرض مفاتيح API وإنشاؤها.",
     createYourFirstKey: "أنشئ مفتاحك الأول",
@@ -40,7 +41,8 @@ const integrations = {
     write: "كتابة",
     createTransactionsRevenueAndExpensesThey: "أنشئ معاملات وإيرادات ومصروفات. تُحفظ مسودات ما لم يطلب الطلب ترحيلها.",
     allMyWorkspaces: "جميع مساحات عملي",
-    oneKeyForPersonalAndEvery: "مفتاح واحد للمساحة الشخصية وكل الأعمال التي تنتمي إليها. يختار الطلب المساحة عبر الترويسة X-Workspace-Id بالمعرّف أو الاسم. يستخدم الوكلاء list_workspaces. تبقى المساحات التي يمكنك عرضها فقط للقراءة.",
+    oneKeyForPersonalAndEvery:
+      "مفتاح واحد للمساحة الشخصية وكل الأعمال التي تنتمي إليها. يختار الطلب المساحة عبر الترويسة X-Workspace-Id بالمعرّف أو الاسم. يستخدم الوكلاء list_workspaces. تبقى المساحات التي يمكنك عرضها فقط للقراءة.",
     expiry: "انتهاء الصلاحية",
     cancel: "إلغاء",
     createKey: "أنشئ المفتاح",
@@ -57,7 +59,8 @@ const integrations = {
     xWorkspaceIdNamesAWorkspace: "تشير X-Workspace-Id إلى مساحة عمل لا يتيح المفتاح الوصول إليها.",
     moreThan120RequestsAMinute: "تجاوز مفتاح واحد 120 طلبًا في الدقيقة.",
     aiAgentsMcp: "وكلاء الذكاء الاصطناعي (MCP)",
-    letClaudeCursorOrAnyMcp: "اسمح لـ Claude أو Cursor أو أي عميل MCP بقراءة دفاترك. يتيح مفتاح الكتابة تسجيل المصروفات وإعداد البيانات بضوابط التطبيق وسجل التدقيق نفسه.",
+    letClaudeCursorOrAnyMcp:
+      "اسمح لـ Claude أو Cursor أو أي عميل MCP بقراءة دفاترك. يتيح مفتاح الكتابة تسجيل المصروفات وإعداد البيانات بضوابط التطبيق وسجل التدقيق نفسه.",
     mcpEndpointStreamableHttp: "نقطة نهاية MCP ‏(Streamable HTTP)",
     authentication: "المصادقة.",
     createAnApiKeyAboveAnd: "أنشئ مفتاح API أعلاه وأرسله بصيغة",
@@ -72,7 +75,8 @@ const integrations = {
     readKeys: "مفاتيح القراءة",
     getTheQuestionsBalancesSpendingBudgets: "تتيح الاستعلام عن الأرصدة والإنفاق والميزانيات والفواتير المستحقة وصافي الثروة، وإجراء بحث.",
     writeKeys: "مفاتيح الكتابة",
-    alsoRecordTransactionsAndCreateCategories: "تسجّل أيضًا المعاملات وتنشئ الفئات والحسابات والاشتراكات والميزانيات والأهداف والقواعد. تُنفَّذ الكتابة فورًا بعد طلب تأكيدك، وتنتظر المبالغ الكبيرة المراجعة إذا حددت حدًا للمراجعة.",
+    alsoRecordTransactionsAndCreateCategories:
+      "تسجّل أيضًا المعاملات وتنشئ الفئات والحسابات والاشتراكات والميزانيات والأهداف والقواعد. تُنفَّذ الكتابة فورًا بعد طلب تأكيدك، وتنتظر المبالغ الكبيرة المراجعة إذا حددت حدًا للمراجعة.",
     inTheApp: "في التطبيق،",
     copilot: "Copilot",
     doesTheSameFromChatWith: "ينفّذ الإجراءات نفسها من المحادثة، مع بطاقة تأكيد لكل تغيير.",
@@ -86,7 +90,8 @@ const integrations = {
     sendTheKeyAs: "أرسل المفتاح بصيغة",
     readScopeForGetWriteScope: ". يتطلب GET صلاحية القراءة، وتتطلب بقية الطرق صلاحية الكتابة.",
     money: "المبالغ.",
-    amountsAreIntegersInMinorUnits: "المبالغ أعداد صحيحة بوحدات العملة الصغرى (مثل البويشا أو السنت). القيمة 149950 تعني ৳1,499.50. للإيرادات والمصروفات يمكنك إرسال",
+    amountsAreIntegersInMinorUnits:
+      "المبالغ أعداد صحيحة بوحدات العملة الصغرى (مثل البويشا أو السنت). القيمة 149950 تعني ৳1,499.50. للإيرادات والمصروفات يمكنك إرسال",
     and149950InsteadDatesAre: "والقيمة 1499.50. صيغة التاريخ هي",
     idempotency: "منع التكرار.",
     sendingTheSame: "إرسال",
@@ -116,7 +121,8 @@ const integrations = {
     theCurrentUnixTimeInSeconds: ": وقت Unix الحالي بالثواني.",
     followedByTheHexHmacSha256: "ثم ناتج HMAC-SHA256 بالنظام الست عشري لـ",
     theTimestampADotThenThe: "(الطابع الزمني ثم نقطة ثم البايتات المرسلة حرفيًا)، باستخدام سر الاتصال.",
-    signingTheTimestampStopsReplaysRequests: "يمنع توقيع الطابع الزمني إعادة إرسال الطلب. يُرفض كل طلب يتقدم أو يتأخر بأكثر من خمس دقائق، وكذلك أي طلب عُدّل محتواه بعد التوقيع.",
+    signingTheTimestampStopsReplaysRequests:
+      "يمنع توقيع الطابع الزمني إعادة إرسال الطلب. يُرفض كل طلب يتقدم أو يتأخر بأكثر من خمس دقائق، وكذلك أي طلب عُدّل محتواه بعد التوقيع.",
     responses: "الاستجابات",
     acceptedAndQueued: "قُبل وأُضيف إلى قائمة الانتظار ·",
     thisIdWasAlreadyReceived: "استُلم هذا المعرّف سابقًا ·",
@@ -125,7 +131,7 @@ const integrations = {
     slowDown: "خفّض وتيرة الطلبات.",
     newCustomWebhook: "إشعار ويب مخصص جديد",
     eventBody: "محتوى الحدث",
-    shellCurlOpenssl: "سطر الأوامر (curl وopenssl)"
+    shellCurlOpenssl: "سطر الأوامر (curl وopenssl)",
   },
   connectionDetail: {
     lastActivity: "آخر نشاط {time}",
@@ -208,7 +214,8 @@ const integrations = {
     codeSamplesForSigning: "أمثلة شيفرة التوقيع",
     settings: "الإعدادات",
     nonSecretConfigurationAsStored: "الإعدادات غير السرية كما حُفظت",
-    syncingStopsTheCredentialsAndWebhook: "تتوقف المزامنة وتُحذف بيانات الاعتماد ونقطة نهاية إشعار الويب. تبقى البيانات المستوردة في دفاترك. يمكنك إعادة الاتصال بإدخال بيانات الاعتماد مجددًا.",
+    syncingStopsTheCredentialsAndWebhook:
+      "تتوقف المزامنة وتُحذف بيانات الاعتماد ونقطة نهاية إشعار الويب. تبقى البيانات المستوردة في دفاترك. يمكنك إعادة الاتصال بإدخال بيانات الاعتماد مجددًا.",
     itHasNotImportedAnythingSo: "لم يستورد هذا الاتصال أي بيانات، وسيُحذف نهائيًا مع سجل المزامنة.",
     rotateTheWebhookSecret: "هل تريد استبدال سر إشعار الويب؟",
     andSigningSecret: " وسر التوقيع",
@@ -228,7 +235,7 @@ const integrations = {
     seeTheRun: "اعرض العملية",
     close: "إغلاق",
     sendAnother: "أرسل حدثًا آخر",
-    sendTestEvent: "أرسل حدثًا اختباريًا"
+    sendTestEvent: "أرسل حدثًا اختباريًا",
   },
   connectionForm: {
     requiredField: "الحقل {field} مطلوب",
@@ -294,13 +301,14 @@ const integrations = {
     needsNoCredentialsSavingReconnectsIt: "لا يتطلب بيانات اعتماد. يؤدي الحفظ إلى إعادة الاتصال.",
     website: "الموقع الإلكتروني",
     reconnect: "إعادة الاتصال",
-    save: "حفظ"
+    save: "حفظ",
   },
   connectionsView: {
     disconnectedCount: "الاتصالات المقطوعة: {count}",
     syncedTime: "تمت المزامنة {time}",
     connectTheAppsYourMoneyFlows: "اربط التطبيقات التي تستخدمها لإدارة أموالك",
-    captureIsWhatYouTypeScan: "يتيح لك الالتقاط إدخال بياناتك أو مسحها ضوئيًا أو رفعها. يستورد الربط المعاملات تلقائيًا من البنوك والمحافظ وStripe وتطبيقاتك الخاصة عبر واجهة API أو إشعار ويب. جرّب بيئة الاختبار أولًا لاستيراد بيانات واقعية لثلاثة أشهر ومراجعتها داخل الخادم.",
+    captureIsWhatYouTypeScan:
+      "يتيح لك الالتقاط إدخال بياناتك أو مسحها ضوئيًا أو رفعها. يستورد الربط المعاملات تلقائيًا من البنوك والمحافظ وStripe وتطبيقاتك الخاصة عبر واجهة API أو إشعار ويب. جرّب بيئة الاختبار أولًا لاستيراد بيانات واقعية لثلاثة أشهر ومراجعتها داخل الخادم.",
     try: "جرّب",
     importAStatement: "استورد كشف حساب",
     askAWorkspaceOwnerOrAdmin: "اطلب من مالك مساحة العمل أو مشرفها ربط التطبيقات.",
@@ -332,7 +340,7 @@ const integrations = {
     onlyWorkspaceOwnersAndAdminsCan: "يمكن لمالكي مساحة العمل ومشرفيها فقط ربط التطبيقات.",
     comingSoon: "قريبًا",
     importAFile: "استورد ملفًا",
-    connect: "ربط"
+    connect: "ربط",
   },
   detailTabs: {
     anyStatus: "أي حالة",
@@ -370,7 +378,7 @@ const integrations = {
     signature: "التوقيع",
     status: "الحالة",
     valid: "صالح",
-    refused: "مرفوض"
+    refused: "مرفوض",
   },
   importWizard: {
     tabDelimiter: "جدولة",
@@ -383,7 +391,7 @@ const integrations = {
       importing: "قيد الاستيراد",
       cancelled: "مُلغى",
       failed: "فشل",
-      reverted: "تم التراجع عنه"
+      reverted: "تم التراجع عنه",
     },
     delimitedBy: " · الفاصل «{delimiter}»",
     accountCurrencyCode: "عملة الحساب{code}",
@@ -392,7 +400,8 @@ const integrations = {
     categoryMatch: "الفئة «{category}»{match}",
     transactionsImportedCount: "المعاملات المستوردة: {count}",
     revertedCount: "تم التراجع عن الاستيراد. المعاملات الملغاة: {count}",
-    revertDescription: "تُلغى المعاملات الناتجة عن هذا الاستيراد ({count}) وتعود الأرصدة إلى قيمها السابقة. تبقى هذه المعاملات في سجل التدقيق، وتظهر صفوفها كمستوردة سابقًا إذا حاولت استيرادها مجددًا.",
+    revertDescription:
+      "تُلغى المعاملات الناتجة عن هذا الاستيراد ({count}) وتعود الأرصدة إلى قيمها السابقة. تبقى هذه المعاملات في سجل التدقيق، وتظهر صفوفها كمستوردة سابقًا إذا حاولت استيرادها مجددًا.",
     date: "التاريخ",
     transactionOrValueDate: "تاريخ المعاملة أو تاريخ القيمة",
     description: "الوصف",
@@ -429,9 +438,11 @@ const integrations = {
     rows: "صف",
     readingTheFile: "جارٍ قراءة الملف…",
     dropAStatementHereOrChoose: "أسقط كشف الحساب هنا أو اختر ملفًا",
-    csvOrExcelXlsxExportsFrom: "استخدم ملف CSV أو Excel ‏(.xlsx) من بنكك أو بطاقتك أو bKash، بحد أقصى 12 ميغابايت و20,000 صف. نحدد الأعمدة تلقائيًا ونحفظ البيانات بعد تأكيد المعاينة.",
+    csvOrExcelXlsxExportsFrom:
+      "استخدم ملف CSV أو Excel ‏(.xlsx) من بنكك أو بطاقتك أو bKash، بحد أقصى 12 ميغابايت و20,000 صف. نحدد الأعمدة تلقائيًا ونحفظ البيانات بعد تأكيد المعاينة.",
     pdfStatementsAreReadByAi: "الالتقاط بالذكاء الاصطناعي يقرأ كشوف PDF",
-    aiCaptureExtractsTheTransactionsFrom: "يستخرج الالتقاط بالذكاء الاصطناعي المعاملات من PDF ويطلب منك تأكيدها. للاستيراد السريع هنا، نزّل كشف الحساب بصيغة CSV أو Excel.",
+    aiCaptureExtractsTheTransactionsFrom:
+      "يستخرج الالتقاط بالذكاء الاصطناعي المعاملات من PDF ويطلب منك تأكيدها. للاستيراد السريع هنا، نزّل كشف الحساب بصيغة CSV أو Excel.",
     openAiCapture: "افتح الالتقاط بالذكاء الاصطناعي",
     chooseTheAccountThisStatementBelongs: "اختر الحساب الذي ينتمي إليه كشف الحساب",
     mapTheDateColumn: "طابق عمود التاريخ",
@@ -479,7 +490,8 @@ const integrations = {
     cannotBeRead: "تتعذّر قراءتها",
     rulesRunAsTheyImportEverything: "تُطبَّق القواعد أثناء الاستيراد. تُرحّل السجلات إلى دفتر الأستاذ ما لم تطلب إحدى القواعد مراجعتها.",
     rowsDetail: "الصفوف",
-    rowsAlreadyImportedFromThisFile: "نتخطى الصفوف المستوردة سابقًا من هذا الملف والصفوف المطابقة لمعاملات أدخلتها بطريقة أخرى. حدد الصف لاستيراده على أي حال. يبقى استيراد الصف نفسه مرة واحدة فقط.",
+    rowsAlreadyImportedFromThisFile:
+      "نتخطى الصفوف المستوردة سابقًا من هذا الملف والصفوف المطابقة لمعاملات أدخلتها بطريقة أخرى. حدد الصف لاستيراده على أي حال. يبقى استيراد الصف نفسه مرة واحدة فقط.",
     noRowsAreReadyCheckThe: "لا توجد صفوف جاهزة. راجع التبويبات الأخرى أو المطابقة.",
     noRowsHere: "لا توجد صفوف هنا.",
     backToMapping: "العودة إلى المطابقة",
@@ -507,7 +519,7 @@ const integrations = {
     status: "الحالة",
     uploaded: "تاريخ الرفع",
     needsMapping: "بحاجة إلى مطابقة",
-    readyToImport: "جاهز للاستيراد"
+    readyToImport: "جاهز للاستيراد",
   },
   runs: {
     syncWithTrigger: "مزامنة ({trigger})",
@@ -549,7 +561,7 @@ const integrations = {
     everythingItFoundWasAlreadyIn: "جميع السجلات التي عُثر عليها موجودة في دفاترك.",
     nothingNewSinceTheLastSync: "لا جديد منذ آخر مزامنة.",
     retry: "إعادة المحاولة",
-    close: "إغلاق"
+    close: "إغلاق",
   },
   shared: {
     copyField: "انسخ {label}",
@@ -590,7 +602,7 @@ const integrations = {
     cancel: "إلغاء",
     sync: "مزامنة",
     webhooks: "إشعارات الويب",
-    fileImport: "استيراد ملف"
+    fileImport: "استيراد ملف",
   },
   syncHistoryView: {
     anyStatus: "أي حالة",
@@ -616,7 +628,7 @@ const integrations = {
     recordErrorsThisPage: "أخطاء السجلات في هذه الصفحة",
     noRunsMatchTheseFilters: "لا توجد عمليات تطابق هذه الفلاتر",
     tryAWiderDateRangeOr: "جرّب نطاقًا زمنيًا أوسع أو امسح الفلاتر.",
-    clearFilters: "امسح الفلاتر"
+    clearFilters: "امسح الفلاتر",
   },
   detailExtra: { posted: "المعاملات المرحّلة: {count}", runResult: "المنشأة: {created}، المتخطاة: {skipped}، الأخطاء: {errors}" },
 } as const;

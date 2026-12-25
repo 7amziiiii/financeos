@@ -1,6 +1,17 @@
 "use client";
 
-import { addDays, addMonths, addYears, COMMON_CURRENCIES, formatDay, INTERVAL_UNITS, type IntervalUnit, minorToInput, parseMoneyInput, today } from "@financeos/core";
+import {
+  addDays,
+  addMonths,
+  addYears,
+  COMMON_CURRENCIES,
+  formatDay,
+  INTERVAL_UNITS,
+  type IntervalUnit,
+  minorToInput,
+  parseMoneyInput,
+  today,
+} from "@financeos/core";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { useApp } from "@/components/app/app-context";
@@ -12,8 +23,8 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { BillingCycle, SubscriptionDetail, SubscriptionView } from "@/lib/api/types/planning";
-import { useLocale } from "@/lib/locale-context";
 import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache, useApi } from "@/lib/use-api";
 import { accountOptions, categoryOptions, Field, FormError, fromOption, NONE, OptionSelect, projectOptions, ReminderOffsetsField, useCatalog } from "./shared";
@@ -187,7 +198,9 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
         ? await clientApi<SubscriptionDetail>(`/subscriptions/${subscription.id}`, { method: "PATCH", body })
         : await clientApi<SubscriptionDetail>("/subscriptions", { method: "POST", body });
       toast.success(subscription ? t("subscriptionsUi.form.updated") : t("subscriptionsUi.form.added", { name: saved.name }), {
-        description: saved.nextRenewalDate ? t("subscriptionsUi.form.renewalToast", { date: formatDay(saved.nextRenewalDate, "medium", dateLocale) }) : undefined,
+        description: saved.nextRenewalDate
+          ? t("subscriptionsUi.form.renewalToast", { date: formatDay(saved.nextRenewalDate, "medium", dateLocale) })
+          : undefined,
       });
       invalidateApiCache("/subscriptions");
       invalidateApiCache("/commitments");
@@ -400,13 +413,7 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
             )}
 
             <Field label={f("notes")} htmlFor={`${id}-notes`}>
-              <Textarea
-                id={`${id}-notes`}
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={f("notesPlaceholder")}
-              />
+              <Textarea id={`${id}-notes`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={f("notesPlaceholder")} />
             </Field>
             <AttachmentField
               value={attachments}

@@ -1,9 +1,9 @@
-import { getRequestLocale } from "@/lib/locale-server";
-import { translate } from "@/lib/i18n";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminAuditView } from "@/components/admin/admin-views";
 import { type PlatformAuditRow, PlatformAuditSection } from "@/components/admin/platform-audit";
 import { api } from "@/lib/api/server";
+import { translate } from "@/lib/i18n";
+import { getRequestLocale } from "@/lib/locale-server";
 
 export async function generateMetadata() {
   return { title: translate(await getRequestLocale(), "routes.adminAudit") };

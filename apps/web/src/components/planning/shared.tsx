@@ -29,22 +29,38 @@ import { Switch } from "@/components/ui/switch";
 import type { Account, Category, Project } from "@/lib/api/types";
 import type { PriceChange, SubscriptionView } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
-import { useApi } from "@/lib/use-api";
-import { useLocale } from "@/lib/locale-context";
 import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
+import { useApi } from "@/lib/use-api";
 
 export const NONE = "__none__";
 
 export const COMMITMENT_KIND_MESSAGE_KEYS: Record<CommitmentKind, MessageKey> = {
-  subscription: "planning.kinds.subscription", rent: "planning.kinds.rent", loan_payment: "planning.kinds.loan_payment",
-  insurance: "planning.kinds.insurance", tax: "planning.kinds.tax", utility: "planning.kinds.utility", domain: "planning.kinds.domain",
-  hosting: "planning.kinds.hosting", software: "planning.kinds.software", salary: "planning.kinds.salary", payroll: "planning.kinds.payroll",
-  contractor: "planning.kinds.contractor", education: "planning.kinds.education", income: "planning.kinds.income", custom: "planning.kinds.custom",
+  subscription: "planning.kinds.subscription",
+  rent: "planning.kinds.rent",
+  loan_payment: "planning.kinds.loan_payment",
+  insurance: "planning.kinds.insurance",
+  tax: "planning.kinds.tax",
+  utility: "planning.kinds.utility",
+  domain: "planning.kinds.domain",
+  hosting: "planning.kinds.hosting",
+  software: "planning.kinds.software",
+  salary: "planning.kinds.salary",
+  payroll: "planning.kinds.payroll",
+  contractor: "planning.kinds.contractor",
+  education: "planning.kinds.education",
+  income: "planning.kinds.income",
+  custom: "planning.kinds.custom",
 };
 
 export const FREQUENCY_MESSAGE_KEYS: Record<Frequency, MessageKey> = {
-  once: "planning.schedule.once", weekly: "planning.schedule.weekly", monthly: "planning.schedule.monthly", quarterly: "planning.schedule.quarterly",
-  half_yearly: "planning.schedule.half_yearly", yearly: "planning.schedule.yearly", custom: "planning.schedule.custom",
+  once: "planning.schedule.once",
+  weekly: "planning.schedule.weekly",
+  monthly: "planning.schedule.monthly",
+  quarterly: "planning.schedule.quarterly",
+  half_yearly: "planning.schedule.half_yearly",
+  yearly: "planning.schedule.yearly",
+  custom: "planning.schedule.custom",
 };
 
 /** URL-driven state for filters and tabs: updates the query and keeps the scroll. */
@@ -174,7 +190,9 @@ export function DueDate({ date, today, className }: { date: string | null | unde
   return (
     <span className={cn("tabular-nums", className)}>
       {formatDay(date, "medium", locale === "en" ? undefined : locale)}
-      <span className={cn("ms-1 text-xs", overdue ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>· {t(overdue ? "planning.shared.daysOverdue" : "planning.shared.daysFromNow", { count: Math.abs(diffDays(today, date)) })}</span>
+      <span className={cn("ms-1 text-xs", overdue ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>
+        · {t(overdue ? "planning.shared.daysOverdue" : "planning.shared.daysFromNow", { count: Math.abs(diffDays(today, date)) })}
+      </span>
     </span>
   );
 }

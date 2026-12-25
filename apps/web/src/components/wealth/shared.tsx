@@ -23,8 +23,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import type { Account, Category, Project } from "@/lib/api/types";
 import type { LinkedTx } from "@/lib/api/types/wealth";
-import { useLocale } from "@/lib/locale-context";
 import { cn } from "@/lib/cn";
+import { useLocale } from "@/lib/locale-context";
 import { invalidateApiCache, useApi } from "@/lib/use-api";
 
 export const NONE = "__none__";
@@ -273,7 +273,9 @@ export function AccountSelect({
   return (
     <Select value={value ?? NONE} onValueChange={(v) => typeof v === "string" && onChange(v === NONE ? null : v)}>
       <SelectTrigger id={id}>
-        <SelectValue>{current ? `${current.name} · ${current.currency}` : value ? t("wealth.shared.account") : (noneLabel ?? t("wealth.shared.chooseAccount"))}</SelectValue>
+        <SelectValue>
+          {current ? `${current.name} · ${current.currency}` : value ? t("wealth.shared.account") : (noneLabel ?? t("wealth.shared.chooseAccount"))}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {noneLabel && <SelectItem value={NONE}>{noneLabel}</SelectItem>}

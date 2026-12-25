@@ -104,6 +104,8 @@ export type ConnectionConfig = Record<string, unknown>;
 export type SyncErrorDetail = { externalId?: string; message: string };
 
 export type InboxData = {
+  /** Translations of the item's title and body, by locale. The English title and body stay the record. */
+  i18n?: { "ar-PS"?: { title: string; body?: string } };
   transactionIds?: string[];
   matchTransactionId?: string;
   score?: number;

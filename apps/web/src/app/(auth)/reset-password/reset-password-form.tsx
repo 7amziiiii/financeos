@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
-import { AuthHeader, AuthNotice, authErrorMessage } from "../auth-form";
 import { useLocale } from "@/lib/locale-context";
+import { AuthHeader, AuthNotice, authErrorMessage } from "../auth-form";
 
 function ExpiredLink() {
   const { t } = useLocale();
