@@ -11,22 +11,41 @@ import { Button } from "@/components/ui/button";
 import type { NetWorthCurrent, NetWorthHistory, NetWorthWarning } from "@/lib/api/types/wealth";
 import { cn } from "@/lib/cn";
 import { formatMonth } from "@/lib/format-client";
-import { ASSET_KIND_LABELS, INVESTMENT_KIND_LABELS, LIABILITY_KIND_LABELS } from "./shared";
+import { useLocale } from "@/lib/locale-context";
+import { useWealthKindLabels } from "./shared";
 
 /** Where to fix each warning: the record behind it, or the currency settings. */
-function fixFor(warning: NetWorthWarning, current: NetWorthCurrent): { href: string; label: string } {
+function fixFor(warning: NetWorthWarning, current: NetWorthCurrent, t: ReturnType<typeof useLocale>["t"]): { href: string; label: string } {
   const { components } = current;
   const id = warning.entityId;
-  if (warning.code === "no_accounts") return { href: "/accounts", label: "Add an account" };
-  if (warning.code === "missing_rate") return { href: "/settings/currency", label: "Add an exchange rate" };
+  if (warning.code === "no_accounts") return { href: "/accounts", label: t("wealth.netWorth.addAccount") };
+  if (warning.code === "missing_rate") return { href: "/settings/currency", label: t("wealth.netWorth.addRate") };
   if (id && components.investments.some((i) => i.id === id))
     return {
       href: `/wealth/investments/${id}`,
-      label: warning.code === "stale_valuation" ? "Update its value" : "Record a value",
+      label: warning.code === "stale_valuation" ? t("wealth.netWorth.updateValue") : t("wealth.netWorth.recordValue"),
     };
-  if (id && components.assets.some((a) => a.id === id)) return { href: `/wealth/assets/${id}`, label: "Update its value" };
-  if (id && components.accounts.some((a) => a.id === id)) return { href: `/accounts/${id}`, label: "Open account" };
-  return { href: "/wealth/investments", label: "Review" };
+  if (id && components.assets.some((a) => a.id === id)) return { href: `/wealth/assets/${id}`, label: t("wealth.netWorth.updateValue") };
+  if (id && components.accounts.some((a) => a.id === id)) return { href: `/accounts/${id}`, label: t("wealth.netWorth.openAccount") };
+  return { href: "/wealth/investments", label: t("wealth.netWorth.review") };
+}
+
+function localizedWarning(warning: NetWorthWarning, current: NetWorthCurrent, t: ReturnType<typeof useLocale>["t"]) {
+  const { accounts, assets, investments, liabilities, receivables } = current.components;
+  const investment = investments.find((item) => item.id === warning.entityId);
+  const holding = [...accounts, ...assets, ...liabilities, ...investments].find((item) => item.id === warning.entityId);
+  const receivable = receivables.find((item) => item.id === warning.entityId);
+  const name = holding?.name ?? receivable?.title ?? t("wealth.netWorth.warningHolding");
+  switch (warning.code) {
+    case "no_accounts":
+      return t("wealth.netWorth.warningNoAccounts");
+    case "missing_rate":
+      return t("wealth.netWorth.warningMissingRate", { name });
+    case "stale_valuation":
+      return t("wealth.netWorth.warningStale", { name });
+    case "no_valuation":
+      return t(investment?.source === "cost_basis" ? "wealth.netWorth.warningNoValuationAtCost" : "wealth.netWorth.warningNoValuation", { name });
+  }
 }
 
 function Row({
@@ -54,7 +73,7 @@ function Row({
           </span>
           <span className="mt-1 flex items-center gap-2">
             <ProgressBar value={share} tone={tone} className="h-1" />
-            <span className="w-24 shrink-0 truncate text-right text-[11px] text-muted-foreground">{hint}</span>
+            <span className="w-24 shrink-0 truncate text-end text-[11px] text-muted-foreground">{hint}</span>
           </span>
         </span>
       </Link>
@@ -63,7 +82,10 @@ function Row({
 }
 
 export function NetWorthView({ current, history }: { current: NetWorthCurrent; history: NetWorthHistory }) {
-  const { money, locale, canWrite } = useApp();
+  const { money, canWrite } = useApp();
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? "en-GB" : locale;
+  const kinds = useWealthKindLabels();
   const [showAll, setShowAll] = useState(false);
   const { assets, liabilities, components } = current;
   const compact = (v: number) => formatMoney(v, current.currency, { locale, compact: true });
@@ -79,19 +101,19 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
     return (
       <EmptyState
         icon={Scale}
-        title="Your net worth starts with what you have"
-        description="Add your accounts with their balances, then what you own and owe. Net worth is everything you own minus everything you owe — and it says so when something cannot be valued."
+        title={t("wealth.netWorth.emptyTitle")}
+        description={t("wealth.netWorth.emptyDescription")}
         action={
           canWrite ? (
             <div className="flex flex-wrap justify-center gap-2">
               <Button size="sm" render={<Link href="/accounts" />}>
-                <Wallet className="size-3.5" /> Add accounts
+                <Wallet className="size-3.5" /> {t("wealth.netWorth.addAccounts")}
               </Button>
               <Button size="sm" variant="outline" render={<Link href="/wealth/assets?new=1" />}>
-                <Car className="size-3.5" /> Add an asset
+                <Car className="size-3.5" /> {t("wealth.netWorth.addAsset")}
               </Button>
               <Button size="sm" variant="outline" render={<Link href="/wealth/investments?new=1" />}>
-                <ChartLine className="size-3.5" /> Add an investment
+                <ChartLine className="size-3.5" /> {t("wealth.netWorth.addInvestment")}
               </Button>
             </div>
           ) : undefined
@@ -114,14 +136,14 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
         <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4">
           <div>
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              Net worth · {formatDay(current.asOf)}
+              {t("wealth.netWorth.netWorthAt", { date: formatDay(current.asOf, undefined, dateLocale) })}
               {current.complete ? (
                 <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                  <CircleCheck className="size-3" /> complete
+                  <CircleCheck className="size-3" /> {t("wealth.netWorth.complete")}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                  <CircleAlert className="size-3" /> incomplete
+                  <CircleAlert className="size-3" /> {t("wealth.netWorth.incomplete")}
                 </span>
               )}
             </p>
@@ -135,44 +157,44 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
                 </span>
                 <Delta value={current.changePercent} />
                 <span className="text-xs text-muted-foreground">
-                  since {formatMonth(current.previousMonth.month)} ({money(current.previous)})
+                  {t("wealth.netWorth.since", { month: formatMonth(current.previousMonth.month, dateLocale), amount: money(current.previous) })}
                 </span>
               </p>
             ) : (
-              <p className="mt-1 text-xs text-muted-foreground">Nothing was tracked at the end of last month, so there is no change to show yet.</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("wealth.netWorth.noChange")}</p>
             )}
             {!current.complete && (
               <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
-                Some holdings are left out or counted at cost. The figure is lower-bound until they are fixed below.
+                {t("wealth.netWorth.lowerBound")}
               </p>
             )}
           </div>
           <div className="grid grid-cols-2 gap-3 border-t border-border pt-3 text-sm">
             <div>
-              <p className="text-xs text-muted-foreground">You own</p>
+              <p className="text-xs text-muted-foreground">{t("wealth.netWorth.youOwn")}</p>
               <p className="font-semibold tabular-nums">{money(assets.total)}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">You owe</p>
+              <p className="text-xs text-muted-foreground">{t("wealth.netWorth.youOwe")}</p>
               <p className="font-semibold tabular-nums">{money(liabilities.total)}</p>
             </div>
           </div>
         </div>
 
         <Section
-          title="Net worth over time"
-          hint={`Month-end values, last ${history.points.length} months${incompleteMonths ? ` · ${incompleteMonths} incomplete` : ""}`}
+          title={t("wealth.netWorth.overTime")}
+          hint={t("wealth.netWorth.monthEnd", { count: history.points.length }) + (incompleteMonths ? t("wealth.netWorth.monthIncomplete", { count: incompleteMonths }) : "")}
         >
           <TrendChart
             data={history.points.map((p) => ({
               label: p.month,
               netWorth: p.netWorth,
             }))}
-            series={[{ key: "netWorth", label: "Net worth", color: SERIES.primary }]}
+            series={[{ key: "netWorth", label: t("wealth.netWorth.netWorth"), color: SERIES.primary }]}
             format={(v) => money(v)}
             axisFormat={compact}
-            tickFormat={(label) => formatMonth(label, "en-GB", true).split(" ")[0] ?? label}
-            labelFormat={(label) => formatMonth(label)}
+            tickFormat={(label) => formatMonth(label, dateLocale, true).replace(/\s+\p{Number}{4}$/u, "")}
+            labelFormat={(label) => formatMonth(label, dateLocale)}
             height={200}
             zeroLine
           />
@@ -182,22 +204,22 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
       {current.warnings.length > 0 && (
         <section
           className={cn("space-y-2 rounded-xl border p-4", blocking.length ? "border-amber-500/30 bg-amber-500/5" : "border-border bg-card")}
-          aria-label="What is missing"
+          aria-label={t("wealth.netWorth.missing")}
         >
           <div className="flex items-center gap-2">
             <CircleAlert className={cn("size-4", blocking.length ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")} />
             <h2 className="text-sm font-semibold">
-              {blocking.length ? `${blocking.length} ${blocking.length === 1 ? "item needs" : "items need"} attention before this is complete` : "Worth a look"}
+              {blocking.length ? t(blocking.length === 1 ? "wealth.netWorth.attentionOne" : "wealth.netWorth.attentionMany", { count: blocking.length }) : t("wealth.netWorth.worthLook")}
             </h2>
           </div>
           <ul className="divide-y divide-border/60">
             {shown.map((warning, index) => {
-              const fix = fixFor(warning, current);
+              const fix = fixFor(warning, current, t);
               return (
                 <li key={`${warning.code}-${warning.entityId ?? index}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span className="min-w-0 text-sm">
-                    {warning.message}
-                    {advisory.includes(warning) && <span className="ms-1 text-xs text-muted-foreground">(still counted)</span>}
+                    {locale === "ar-PS" ? localizedWarning(warning, current, t) : warning.message}
+                    {advisory.includes(warning) && <span className="ms-1 text-xs text-muted-foreground">{t("wealth.netWorth.stillCounted")}</span>}
                   </span>
                   <Link href={fix.href} className="inline-flex shrink-0 items-center gap-1 text-xs font-medium hover:underline underline-offset-4">
                     {fix.label} <ArrowRight className="size-3" />
@@ -208,52 +230,52 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
           </ul>
           {current.warnings.length > 4 && (
             <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowAll((v) => !v)}>
-              {showAll ? "Show fewer" : `Show all ${current.warnings.length}`}
+              {showAll ? t("wealth.netWorth.showFewer") : t("wealth.netWorth.showAll", { count: current.warnings.length })}
             </button>
           )}
         </section>
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="What you own" hint={money(assets.total)}>
+        <Section title={t("wealth.netWorth.whatOwn")} hint={money(assets.total)}>
           <ul className="space-y-1">
             <Row
               href="/accounts"
-              label="Cash in accounts"
+              label={t("wealth.netWorth.cash")}
               value={money(assets.cash)}
               share={(assets.cash / ownTotal) * 100}
-              hint={`${components.accounts.length} accounts`}
+              hint={t("wealth.netWorth.accountsCount", { count: components.accounts.length })}
               tone="good"
             />
             <Row
               href="/wealth/investments"
-              label="Investments"
+              label={t("wealth.netWorth.investments")}
               value={money(assets.investments)}
               share={(assets.investments / ownTotal) * 100}
-              hint={`${components.investments.length} holdings`}
+              hint={t("wealth.netWorth.holdingsCount", { count: components.investments.length })}
               tone="good"
             />
             <Row
               href="/wealth/assets"
-              label="Assets"
+              label={t("wealth.netWorth.assets")}
               value={money(assets.assets)}
               share={(assets.assets / ownTotal) * 100}
-              hint={`${components.assets.length} items`}
+              hint={t("wealth.netWorth.itemsCount", { count: components.assets.length })}
               tone="good"
             />
             <Row
               href="/wealth/receivables"
-              label="Owed to you"
+              label={t("wealth.netWorth.receivables")}
               value={money(assets.receivables)}
               share={(assets.receivables / ownTotal) * 100}
-              hint={`${components.receivables.length} open`}
+              hint={t("wealth.netWorth.openCount", { count: components.receivables.length })}
               tone="good"
             />
           </ul>
         </Section>
-        <Section title="What you owe" hint={money(liabilities.total)}>
+        <Section title={t("wealth.netWorth.whatOwe")} hint={money(liabilities.total)}>
           {liabilities.total === 0 ? (
-            <p className="py-4 text-center text-xs text-muted-foreground">Nothing owed. Debts, bills and overdrawn accounts would show here.</p>
+            <p className="py-4 text-center text-xs text-muted-foreground">{t("wealth.netWorth.nothingOwed")}</p>
           ) : (
             <ul className="space-y-1">
               {Object.entries(liabilities.byKind)
@@ -263,10 +285,10 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
                   <Row
                     key={kind}
                     href={kind === "accounts" ? "/accounts" : "/wealth/liabilities"}
-                    label={kind === "accounts" ? "Cards and overdrawn accounts" : (LIABILITY_KIND_LABELS[kind] ?? kind)}
+                    label={kind === "accounts" ? t("wealth.netWorth.cardsOverdrawn") : (kinds.liabilities[kind] ?? kind)}
                     value={money(value ?? 0)}
                     share={((value ?? 0) / oweTotal) * 100}
-                    hint={kind === "accounts" ? `${accountsWithDebt.length} accounts` : `${components.liabilities.filter((l) => l.kind === kind).length} debts`}
+                    hint={kind === "accounts" ? t("wealth.netWorth.accountsCount", { count: accountsWithDebt.length }) : t("wealth.netWorth.debtsCount", { count: components.liabilities.filter((l) => l.kind === kind).length })}
                     tone="danger"
                   />
                 ))}
@@ -275,10 +297,10 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
         </Section>
       </div>
 
-      <Section title="Everything counted" hint="Values in their own currency, converted at today's rate">
+      <Section title={t("wealth.netWorth.everything")} hint={t("wealth.netWorth.converted")}>
         <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
           <ComponentList
-            title="Accounts"
+            title={t("wealth.netWorth.accounts")}
             icon={Wallet}
             rows={components.accounts.map((a) => ({
               id: a.id,
@@ -289,31 +311,31 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
             }))}
           />
           <ComponentList
-            title="Investments"
+            title={t("wealth.netWorth.investments")}
             icon={ChartLine}
             rows={components.investments.map((i) => ({
               id: i.id,
               href: `/wealth/investments/${i.id}`,
               name: i.name,
-              detail: `${INVESTMENT_KIND_LABELS[i.kind]}${i.source === "cost_basis" ? " · at cost" : ""}`,
+              detail: kinds.investments[i.kind] + (i.source === "cost_basis" ? t("wealth.netWorth.cost") : ""),
               own: money(i.value, i.currency),
               base: i.baseValue,
             }))}
           />
           <ComponentList
-            title="Assets"
+            title={t("wealth.netWorth.assets")}
             icon={Car}
             rows={components.assets.map((a) => ({
               id: a.id,
               href: `/wealth/assets/${a.id}`,
               name: a.name,
-              detail: ASSET_KIND_LABELS[a.kind],
+              detail: kinds.assets[a.kind],
               own: money(a.value, a.currency),
               base: a.baseValue,
             }))}
           />
           <ComponentList
-            title="Owed to you"
+            title={t("wealth.netWorth.receivables")}
             icon={HandCoins}
             rows={components.receivables.map((r) => ({
               id: r.id,
@@ -325,14 +347,14 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
             }))}
           />
           <ComponentList
-            title="Debts"
+            title={t("wealth.netWorth.debts")}
             icon={Landmark}
             negative
             rows={components.liabilities.map((l) => ({
               id: l.id,
               href: `/wealth/liabilities/${l.id}`,
               name: l.name,
-              detail: LIABILITY_KIND_LABELS[l.kind],
+              detail: kinds.liabilities[l.kind],
               own: money(l.outstanding, l.currency),
               base: l.baseOutstanding,
             }))}
@@ -341,16 +363,16 @@ export function NetWorthView({ current, history }: { current: NetWorthCurrent; h
         {canWrite && (
           <div className="flex flex-wrap gap-2 pt-1">
             <Button size="xs" variant="outline" render={<Link href="/wealth/assets?new=1" />}>
-              <Plus className="size-3.5" /> Asset
+              <Plus className="size-3.5" /> {t("wealth.netWorth.asset")}
             </Button>
             <Button size="xs" variant="outline" render={<Link href="/wealth/investments?new=1" />}>
-              <Plus className="size-3.5" /> Investment
+              <Plus className="size-3.5" /> {t("wealth.netWorth.investment")}
             </Button>
             <Button size="xs" variant="outline" render={<Link href="/wealth/liabilities?new=1" />}>
-              <Plus className="size-3.5" /> Debt
+              <Plus className="size-3.5" /> {t("wealth.netWorth.debt")}
             </Button>
             <Button size="xs" variant="outline" render={<Link href="/wealth/receivables?new=1" />}>
-              <Plus className="size-3.5" /> Receivable
+              <Plus className="size-3.5" /> {t("wealth.netWorth.receivable")}
             </Button>
           </div>
         )}
@@ -378,6 +400,7 @@ function ComponentList({
   negative?: boolean;
 }) {
   const { money } = useApp();
+  const { t } = useLocale();
   if (!rows.length) return null;
   return (
     <div className="min-w-0">
@@ -389,15 +412,15 @@ function ComponentList({
           <li key={row.id}>
             <Link href={row.href} className="flex items-center justify-between gap-3 py-1.5 hover:opacity-80">
               <span className="min-w-0">
-                <span className="block truncate text-sm">{row.name}</span>
+                <span dir="auto" className="block truncate text-sm">{row.name}</span>
                 {row.detail && <span className="block truncate text-xs text-muted-foreground">{row.detail}</span>}
               </span>
-              <span className="shrink-0 text-right">
+              <span className="shrink-0 text-end">
                 <span className={cn("block text-sm tabular-nums", negative && "text-red-600 dark:text-red-400")}>
                   {row.base === null ? row.own : money(negative ? -row.base : row.base)}
                 </span>
                 {row.base === null ? (
-                  <span className="block text-[11px] text-amber-600 dark:text-amber-400">no exchange rate</span>
+                  <span className="block text-[11px] text-amber-600 dark:text-amber-400">{t("wealth.netWorth.noRate")}</span>
                 ) : (
                   row.own !== money(row.base) && <span className="block text-[11px] text-muted-foreground tabular-nums">{row.own}</span>
                 )}

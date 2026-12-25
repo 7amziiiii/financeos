@@ -4,8 +4,15 @@ import { planning } from "./ar-PS/planning";
 import { publicMessages } from "./ar-PS/public";
 import { shell } from "./ar-PS/shell";
 import { settingsMessages } from "./ar-PS/settings";
+import { admin } from "./ar-PS/admin";
+import { business } from "./ar-PS/business";
+import { wealth } from "./ar-PS/wealth";
+import { ai } from "./ar-PS/ai";
+import { routes } from "./ar-PS/routes";
+import { settingsDetail } from "./ar-PS/settings-detail";
+import { integrations } from "./ar-PS/integrations";
 import { en } from "./en";
 
-export const arPS: DeepPartial<typeof en> = { ...base, money, planning, public: publicMessages, shell, ...settingsMessages };
+export const arPS: DeepPartial<typeof en> = { ...base, money, planning, public: publicMessages, shell, ...settingsMessages, admin, business, wealth, ai, routes, ...settingsDetail, integrations };
 
 type DeepPartial<T> = T extends string ? string : { [K in keyof T]?: DeepPartial<T[K]> };

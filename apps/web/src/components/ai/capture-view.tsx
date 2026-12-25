@@ -13,25 +13,30 @@ import { Textarea } from "@/components/ui/textarea";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { AiStatusView, CaptureListItem, CaptureView as CaptureViewData } from "@/lib/api/types/ai";
 import { cn } from "@/lib/cn";
-import { timeAgo } from "@/lib/format";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
-import { AiAvailabilityNotice, CAPTURE_KIND, Callout, Segmented, StageBadge } from "./shared";
+import { AiAvailabilityNotice, CAPTURE_KIND, Callout, captureTimeAgo, Segmented, StageBadge } from "./shared";
 
 export type CaptureMode = "screenshot" | "receipt" | "text" | "voice";
 
-const MODES: Array<{ value: CaptureMode; label: string; icon: typeof Camera }> = [
-  { value: "screenshot", label: "Screenshot", icon: Camera },
-  { value: "receipt", label: "Receipt", icon: Receipt },
-  { value: "text", label: "Text", icon: Type },
-  { value: "voice", label: "Voice", icon: Mic },
+const MODES: Array<{ value: CaptureMode; label: MessageKey; icon: typeof Camera }> = [
+  { value: "screenshot", label: "ai.captureView.screenshot", icon: Camera },
+  { value: "receipt", label: "ai.captureView.receipt", icon: Receipt },
+  { value: "text", label: "ai.captureView.text", icon: Type },
+  { value: "voice", label: "ai.captureView.voice", icon: Mic },
 ];
 
 const MAX_BYTES = 12 * 1024 * 1024;
 const ACCEPTED = /^(image\/(png|jpe?g|webp|gif|heic|heif)|application\/pdf)$/i;
 const POLL_MS = 1500;
 const POLL_LIMIT_MS = 120_000;
-const PROGRESS = ["Reading the amount and the date…", "Matching your accounts and merchants…", "Checking it isn't already in your books…", "Almost there…"];
-const EXAMPLES = ["আজ বিকাশে ১২৫০ টাকা Foodpanda", "Paid 20$ ChatGPT from Amex", "salary 185k received", "gotokal rickshaw 80 tk cash"];
+const PROGRESS = [
+  "ai.captureView.readingTheAmountAndTheDate",
+  "ai.captureView.matchingYourAccountsAndMerchants",
+  "ai.captureView.checkingItIsntAlreadyInYourBooks",
+  "ai.captureView.almostThere",
+] as const;
 
 type Busy =
   | { phase: "idle" }
@@ -78,6 +83,7 @@ export function CaptureView({
   status: AiStatusView | null;
   recent: CaptureListItem[];
 }) {
+  const { t } = useLocale();
   const router = useRouter();
   const { canWrite } = useApp();
   const [mode, setMode] = useState<CaptureMode>(initialMode);
@@ -117,17 +123,17 @@ export function CaptureView({
         setBusy({
           phase: "failed",
           captureId: id,
-          message: view.capture.error ?? "This capture could not be read.",
+          message: view.capture.error ?? t("ai.captureView.thisCaptureCouldNotBeRead"),
           retryable: view.capture.retryable,
           preview,
           label,
         });
         return;
       }
-      if (stage === "posted") toast.success("Posted automatically", { description: "Every field was read with near certainty." });
+      if (stage === "posted") toast.success(t("ai.captureView.postedAutomatically"), { description: t("ai.captureView.everyFieldWasReadWithNearCertainty") });
       router.push(`/capture/${id}`);
     },
-    [router],
+    [router, t],
   );
 
   const poll = useCallback(
@@ -152,7 +158,7 @@ export function CaptureView({
           setBusy({
             phase: "failed",
             captureId,
-            message: "This is taking longer than usual. It will keep going in the background and show up in Recent captures.",
+            message: t("ai.captureView.thisIsTakingLongerThanUsualIt"),
             retryable: true,
             preview,
             label,
@@ -161,7 +167,7 @@ export function CaptureView({
         }
       }
     },
-    [settle],
+    [settle, t],
   );
 
   const handle = useCallback(
@@ -175,12 +181,12 @@ export function CaptureView({
   const upload = useCallback(
     async (file: File, kind: "screenshot" | "receipt" | "pdf") => {
       if (!canWrite) return;
-      if (!ACCEPTED.test(file.type)) return toast.error("That file type can't be read", { description: "Use a PNG, JPEG, WebP or HEIC image, or a PDF." });
-      if (file.size > MAX_BYTES) return toast.error("That file is larger than 12 MB");
+      if (!ACCEPTED.test(file.type)) return toast.error(t("ai.captureView.thatFileTypeCantBeRead"), { description: t("ai.captureView.useAPngJpegWebpOrHeic") });
+      if (file.size > MAX_BYTES) return toast.error(t("ai.captureView.thatFileIsLargerThan12Mb"));
       if (previewRef.current) URL.revokeObjectURL(previewRef.current);
       const preview = file.type.startsWith("image/") && !/hei[cf]/i.test(file.type) ? URL.createObjectURL(file) : null;
       previewRef.current = preview;
-      const label = file.name || (kind === "receipt" ? "Receipt photo" : "Pasted screenshot");
+      const label = file.name || (kind === "receipt" ? t("ai.captureView.receiptPhoto") : t("ai.captureView.pastedScreenshot"));
       setBusy({ phase: "uploading", label, preview });
       const body = new FormData();
       body.append("file", file, file.name || `capture.${file.type.split("/")[1] ?? "png"}`);
@@ -192,22 +198,22 @@ export function CaptureView({
         setBusy({ phase: "failed", captureId: null, message: errorMessage(error), retryable: false, preview, label });
       }
     },
-    [canWrite, handle],
+    [canWrite, handle, t],
   );
 
   const submitText = useCallback(
     async (value: string, kind: "text" | "voice") => {
       const trimmed = value.trim();
       if (trimmed.length < 2 || !canWrite) return;
-      setBusy({ phase: "uploading", label: kind === "voice" ? "Voice note" : "Note", preview: null });
+      setBusy({ phase: "uploading", label: kind === "voice" ? t("ai.captureView.voiceNote") : t("ai.captureView.note"), preview: null });
       try {
         const view = await clientApi<CaptureViewData>("/captures/text", { method: "POST", body: { text: trimmed, kind } });
-        handle(view, null, kind === "voice" ? "Voice note" : "Note");
+        handle(view, null, kind === "voice" ? t("ai.captureView.voiceNote") : t("ai.captureView.note"));
       } catch (error) {
-        setBusy({ phase: "failed", captureId: null, message: errorMessage(error), retryable: false, preview: null, label: "Note" });
+        setBusy({ phase: "failed", captureId: null, message: errorMessage(error), retryable: false, preview: null, label: t("ai.captureView.note") });
       }
     },
-    [canWrite, handle],
+    [canWrite, handle, t],
   );
 
   // `?text=` from the command palette submits once.
@@ -256,15 +262,20 @@ export function CaptureView({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Capture</h1>
-        <p className="text-sm text-muted-foreground">
-          A screenshot, a receipt, a sentence or your voice becomes a draft you confirm. Nothing is posted until you say so.
-        </p>
+        <h1 className="text-xl font-semibold">{t("ai.captureView.capture")}</h1>
+        <p className="text-sm text-muted-foreground">{t("ai.captureView.aScreenshotAReceiptASentenceOr")}</p>
       </div>
 
       <AiAvailabilityNotice status={status} />
 
-      <Segmented value={mode} onChange={chooseMode} items={MODES} size="md" label="Capture mode" className="max-w-xl" />
+      <Segmented
+        value={mode}
+        onChange={chooseMode}
+        items={MODES.map((option) => ({ ...option, label: t(option.label) }))}
+        size="md"
+        label={t("ai.captureView.captureMode")}
+        className="max-w-xl"
+      />
 
       {busy.phase !== "idle" ? (
         <BusyCard busy={busy} tick={tick} onRetry={() => void retry()} onReset={() => setBusy({ phase: "idle" })} />
@@ -283,10 +294,10 @@ export function CaptureView({
       )}
 
       <Section
-        title="Recent captures"
-        hint="Everything you capture waits here until it is posted or discarded."
+        title={t("ai.captureView.recentCaptures")}
+        hint={t("ai.captureView.everythingYouCaptureWaitsHereUntilIt")}
         href="/ai/inbox?show=drafts"
-        linkLabel="Drafts in the inbox"
+        linkLabel={t("ai.captureView.draftsInInbox")}
       >
         {recent.length ? (
           <ul className="-mx-1 divide-y divide-border">
@@ -295,10 +306,7 @@ export function CaptureView({
             ))}
           </ul>
         ) : (
-          <EmptyNote>
-            Nothing captured yet. Drop a bKash or bank screenshot, snap a receipt, or type “lunch 350 tk”: each becomes a draft with the amount, date, account
-            and category filled in for you to check.
-          </EmptyNote>
+          <EmptyNote>{t("ai.captureView.nothingCapturedYetDropABkashOr")}</EmptyNote>
         )}
       </Section>
     </div>
@@ -306,9 +314,14 @@ export function CaptureView({
 }
 
 function RecentRow({ item }: { item: CaptureListItem }) {
+  const { t, locale } = useLocale();
   const kind = CAPTURE_KIND[item.kind];
   const Icon = kind.icon;
-  const summary = item.inputText ?? (item.draftCount ? `${item.draftCount} transaction${item.draftCount === 1 ? "" : "s"} found` : (item.error ?? kind.label));
+  const summary =
+    item.inputText ??
+    (item.draftCount
+      ? t("ai.captureView.countTransactionPluralFound", { count: item.draftCount, plural: item.draftCount === 1 ? "" : "s" })
+      : (item.error ?? t(kind.label)));
   return (
     <li>
       <Link href={`/capture/${item.id}`} className="flex items-center gap-3 rounded-lg px-1 py-2 hover:bg-accent/40">
@@ -318,8 +331,8 @@ function RecentRow({ item }: { item: CaptureListItem }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm">{summary}</span>
           <span className="block truncate text-xs text-muted-foreground">
-            {kind.label} · {timeAgo(item.createdAt)}
-            {item.isSubscription && " · subscription detected"}
+            {t(kind.label)} · {captureTimeAgo(item.createdAt, locale)}
+            {item.isSubscription && t("ai.captureView.subscriptionDetected")}
           </span>
         </span>
         <StageBadge stage={item.stage} />
@@ -344,6 +357,7 @@ function DropZone({
   onFile: (file: File) => void;
   disabled: boolean;
 }) {
+  const { t } = useLocale();
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const pick = (input: HTMLInputElement | null) => {
@@ -353,7 +367,7 @@ function DropZone({
   };
   return (
     <section
-      aria-label={mode === "receipt" ? "Upload a receipt" : "Upload a screenshot"}
+      aria-label={mode === "receipt" ? t("ai.captureView.uploadAReceipt") : t("ai.captureView.uploadAScreenshot")}
       onDragOver={(event) => {
         event.preventDefault();
         if (!disabled) setDragging(true);
@@ -369,17 +383,16 @@ function DropZone({
         {mode === "receipt" ? <Receipt className="size-7" /> : <ImageUp className="size-7" />}
       </span>
       <div className="max-w-md space-y-1">
-        <p className="text-base font-medium">{mode === "receipt" ? "Snap or upload a receipt" : "Drop a screenshot here"}</p>
+        <p className="text-base font-medium">{mode === "receipt" ? t("ai.captureView.snapOrUploadAReceipt") : t("ai.captureView.dropAScreenshotHere")}</p>
         <p className="text-sm text-muted-foreground">
-          {mode === "receipt"
-            ? "A shop receipt, an invoice or a PDF. The total, date and merchant are read; line items are kept."
-            : "bKash, Nagad, Rocket, a banking app or a card SMS. Several payments on one screen become several drafts."}
+          {mode === "receipt" ? t("ai.captureView.aShopReceiptAnInvoiceOrA") : t("ai.captureView.bkashNagadRocketABankingAppOr")}
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {mode === "receipt" && (
           <Button type="button" className="md:hidden" disabled={disabled} onClick={() => cameraRef.current?.click()}>
-            <Camera className="size-4" /> Take a photo
+            <Camera className="size-4" />
+            {t("ai.captureView.takeAPhoto")}
           </Button>
         )}
         <Button
@@ -389,20 +402,24 @@ function DropZone({
           disabled={disabled}
           onClick={() => fileRef.current?.click()}
         >
-          <ImageUp className="size-4" /> Choose a file
+          <ImageUp className="size-4" />
+          {t("ai.captureView.chooseAFile")}
         </Button>
         {mode === "receipt" && (
           <Button type="button" variant="outline" className="md:hidden" disabled={disabled} onClick={() => fileRef.current?.click()}>
-            <ImageUp className="size-4" /> From gallery
+            <ImageUp className="size-4" />
+            {t("ai.captureView.fromGallery")}
           </Button>
         )}
       </div>
       <p className="hidden items-center gap-1.5 text-xs text-muted-foreground md:flex">
-        <ClipboardPaste className="size-3.5" /> or paste it anywhere on this page with <Kbd>⌘</Kbd>
+        <ClipboardPaste className="size-3.5" />
+        {t("ai.captureView.orPasteItAnywhereOnThisPage")}
+        <Kbd>⌘</Kbd>
         <Kbd>V</Kbd> / <Kbd>Ctrl</Kbd>
         <Kbd>V</Kbd>
       </p>
-      <p className="text-[11px] text-muted-foreground">PNG, JPEG, WebP, HEIC or PDF up to 12 MB.</p>
+      <p className="text-[11px] text-muted-foreground">{t("ai.captureView.pngJpegWebpHeicOrPdfUp")}</p>
       <input ref={fileRef} type="file" accept="image/*,application/pdf" className="sr-only" tabIndex={-1} onChange={(e) => pick(e.currentTarget)} />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} onChange={(e) => pick(e.currentTarget)} />
     </section>
@@ -422,6 +439,7 @@ function TextCapture({
   disabled: boolean;
   aiAvailable: boolean;
 }) {
+  const { t } = useLocale();
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSubmit();
@@ -429,10 +447,11 @@ function TextCapture({
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
       <label htmlFor="capture-text" className="text-sm font-medium">
-        Type it the way you'd say it
+        {t("ai.captureView.typeItTheWayYoudSayIt")}
       </label>
       <Textarea
         id="capture-text"
+        dir="auto"
         rows={4}
         autoFocus
         value={value}
@@ -443,28 +462,32 @@ function TextCapture({
             onSubmit();
           }
         }}
-        placeholder={EXAMPLES.join("\n")}
+        placeholder={t("ai.captureView.examples")}
         disabled={disabled}
       />
       <div className="flex flex-wrap gap-1.5">
-        {EXAMPLES.slice(0, 3).map((example) => (
-          <button
-            key={example}
-            type="button"
-            onClick={() => onChange(example)}
-            className="rounded-full border border-border px-2.5 py-0.5 text-xs text-muted-foreground hover:bg-accent/40 hover:text-foreground"
-          >
-            {example}
-          </button>
-        ))}
+        {t("ai.captureView.examples")
+          .split("\n")
+          .slice(0, 3)
+          .map((example) => (
+            <button
+              key={example}
+              type="button"
+              onClick={() => onChange(example)}
+              className="rounded-full border border-border px-2.5 py-0.5 text-xs text-muted-foreground hover:bg-accent/40 hover:text-foreground"
+            >
+              {example}
+            </button>
+          ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          Bangla, English or Banglish.{" "}
-          {aiAvailable ? "Clear notes are read instantly without AI; the model helps with the rest." : "Read by the built-in parser."}
+          {t("ai.captureView.banglaEnglishOrBanglish")}{" "}
+          {aiAvailable ? t("ai.captureView.clearNotesAreReadInstantlyWithoutAi") : t("ai.captureView.readByTheBuiltInParser")}
         </p>
         <Button type="submit" disabled={disabled || value.trim().length < 2}>
-          <Send className="size-4" /> Make a draft
+          <Send className="size-4" />
+          {t("ai.captureView.makeADraft")}
           <Kbd className="ms-1 hidden sm:inline-flex">⌘↵</Kbd>
         </Button>
       </div>
@@ -473,6 +496,7 @@ function TextCapture({
 }
 
 function VoiceCapture({ onSubmit, disabled }: { onSubmit: (value: string, kind: "text" | "voice") => void; disabled: boolean }) {
+  const { t } = useLocale();
   const [supported, setSupported] = useState<boolean | null>(null);
   const [lang, setLang] = useState<"bn-BD" | "en-US">("bn-BD");
   const [listening, setListening] = useState(false);
@@ -510,10 +534,10 @@ function VoiceCapture({ onSubmit, disabled }: { onSubmit: (value: string, kind: 
     rec.onerror = (event) => {
       setError(
         event.error === "not-allowed"
-          ? "Microphone access was blocked. Allow it in the browser to use voice."
+          ? t("ai.captureView.microphoneAccessWasBlockedAllowItIn")
           : event.error === "no-speech"
-            ? "Didn't catch anything. Try again a little closer."
-            : `Voice input stopped (${event.error}).`,
+            ? t("ai.captureView.didntCatchAnythingTryAgainALittle")
+            : t("ai.captureView.voiceInputStoppedError", { error: event.error }),
       );
       setListening(false);
     };
@@ -532,8 +556,8 @@ function VoiceCapture({ onSubmit, disabled }: { onSubmit: (value: string, kind: 
   if (supported === false) {
     return (
       <div className="flex flex-col gap-3">
-        <Callout tone="info" icon={MicOff} title="Voice input isn't supported in this browser">
-          Chrome, Edge and Safari support it. You can type the same thing below; it is read the same way.
+        <Callout tone="info" icon={MicOff} title={t("ai.captureView.voiceInputIsntSupportedInThisBrowser")}>
+          {t("ai.captureView.chromeEdgeAndSafariSupportItYou")}
         </Callout>
         <TextFallback onSubmit={(value) => onSubmit(value, "text")} disabled={disabled} />
       </div>
@@ -546,13 +570,13 @@ function VoiceCapture({ onSubmit, disabled }: { onSubmit: (value: string, kind: 
         <Segmented
           value={lang}
           onChange={(value) => setLang(value)}
-          label="Language"
+          label={t("ai.captureView.language")}
           items={[
-            { value: "bn-BD", label: "বাংলা" },
-            { value: "en-US", label: "English" },
+            { value: "bn-BD", label: t("ai.captureView.bangla") },
+            { value: "en-US", label: t("ai.captureView.english") },
           ]}
         />
-        <p className="text-xs text-muted-foreground">Speech is turned into text by your browser; only the text is sent.</p>
+        <p className="text-xs text-muted-foreground">{t("ai.captureView.speechIsTurnedIntoTextByYour")}</p>
       </div>
       <div className="flex flex-col items-center gap-3 py-4">
         <button
@@ -560,7 +584,7 @@ function VoiceCapture({ onSubmit, disabled }: { onSubmit: (value: string, kind: 
           disabled={disabled || supported === null}
           onClick={listening ? stop : start}
           aria-pressed={listening}
-          aria-label={listening ? "Stop listening" : "Start listening"}
+          aria-label={listening ? t("ai.captureView.stopListening") : t("ai.captureView.startListening")}
           className={cn(
             "relative flex size-20 items-center justify-center rounded-full transition-colors disabled:opacity-50",
             listening ? "bg-red-500 text-white" : "bg-primary text-primary-foreground hover:bg-primary/90",
@@ -571,10 +595,10 @@ function VoiceCapture({ onSubmit, disabled }: { onSubmit: (value: string, kind: 
         </button>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {listening
-            ? "Listening… say the amount, what it was for and how you paid."
+            ? t("ai.captureView.listeningSayTheAmountWhatItWas")
             : finalText
-              ? "Check the text, then make the draft."
-              : "Tap and speak, e.g. “Foodpanda te 650 taka bKash diye”."}
+              ? t("ai.captureView.checkTheTextThenMakeTheDraft")
+              : t("ai.captureView.tapAndSpeakEGFoodpandaTe")}
         </p>
       </div>
       <Textarea
@@ -582,18 +606,21 @@ function VoiceCapture({ onSubmit, disabled }: { onSubmit: (value: string, kind: 
         value={listening ? transcript : finalText}
         onChange={(e) => setFinalText(e.target.value)}
         readOnly={listening}
-        placeholder="Your words appear here"
-        aria-label="Transcript"
+        placeholder={t("ai.captureView.yourWordsAppearHere")}
+        aria-label={t("ai.captureView.transcript")}
+        dir="auto"
       />
       {error && <p className="text-sm text-destructive-foreground">{error}</p>}
       <div className="flex justify-end gap-2">
         {finalText && !listening && (
           <Button type="button" variant="outline" onClick={() => setFinalText("")}>
-            <RotateCcw className="size-4" /> Clear
+            <RotateCcw className="size-4" />
+            {t("ai.captureView.clear")}
           </Button>
         )}
         <Button type="button" disabled={disabled || listening || finalText.trim().length < 2} onClick={() => onSubmit(finalText, "voice")}>
-          <Send className="size-4" /> Make a draft
+          <Send className="size-4" />
+          {t("ai.captureView.makeADraft")}
         </Button>
       </div>
     </div>
@@ -606,6 +633,7 @@ function TextFallback({ onSubmit, disabled }: { onSubmit: (value: string) => voi
 }
 
 function BusyCard({ busy, tick, onRetry, onReset }: { busy: Exclude<Busy, { phase: "idle" }>; tick: number; onRetry: () => void; onReset: () => void }) {
+  const { t } = useLocale();
   return (
     <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-card px-6 py-8 text-center sm:flex-row sm:text-left">
       <div className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
@@ -622,38 +650,38 @@ function BusyCard({ busy, tick, onRetry, onReset }: { busy: Exclude<Busy, { phas
         <p className="truncate text-sm text-muted-foreground">{busy.label}</p>
         {busy.phase === "uploading" && (
           <p className="flex items-center justify-center gap-2 text-base font-medium sm:justify-start">
-            <Spinner className="size-4" /> Sending…
+            <Spinner className="size-4" />
+            {t("ai.captureView.sending")}
           </p>
         )}
         {busy.phase === "reading" && (
           <>
             <p className="flex items-center justify-center gap-2 text-base font-medium sm:justify-start">
-              <Spinner className="size-4" /> {PROGRESS[tick % PROGRESS.length]}
+              <Spinner className="size-4" /> {t(PROGRESS[tick % PROGRESS.length] ?? PROGRESS[0])}
             </p>
             <p className="text-xs text-muted-foreground">
-              {busy.slow
-                ? "Taking a little longer than usual. You can leave this page; the draft will be waiting in Recent captures."
-                : "Usually a few seconds."}
+              {busy.slow ? t("ai.captureView.takingALittleLongerThanUsualYou") : t("ai.captureView.usuallyAFewSeconds")}
             </p>
           </>
         )}
         {busy.phase === "failed" && (
           <>
-            <p className="text-base font-medium">Couldn't finish reading this</p>
+            <p className="text-base font-medium">{t("ai.captureView.couldntFinishReadingThis")}</p>
             <p className="text-sm text-muted-foreground">{busy.message}</p>
             <div className="flex flex-wrap justify-center gap-2 pt-1 sm:justify-start">
               {busy.captureId && busy.retryable && (
                 <Button size="sm" onClick={onRetry}>
-                  <RotateCcw className="size-3.5" /> Try again
+                  <RotateCcw className="size-3.5" />
+                  {t("ai.captureView.tryAgain")}
                 </Button>
               )}
               {busy.captureId && (
                 <Button size="sm" variant="outline" render={<Link href={`/capture/${busy.captureId}`} />}>
-                  Enter it by hand
+                  {t("ai.captureView.enterItByHand")}
                 </Button>
               )}
               <Button size="sm" variant="ghost" onClick={onReset}>
-                Capture something else
+                {t("ai.captureView.captureSomethingElse")}
               </Button>
             </div>
           </>

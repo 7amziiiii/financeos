@@ -6,10 +6,11 @@ import { ChevronRight, MoreHorizontal } from "lucide-react";
 import type * as React from "react";
 
 import { cn } from "@/lib/cn";
-import { i18n } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 
 function Breadcrumb({ ...props }: React.ComponentProps<"nav">) {
-  return <nav aria-label={i18n.t("common:breadcrumb.label")} data-slot="breadcrumb" {...props} />;
+  const { t } = useLocale();
+  return <nav aria-label={t("common.breadcrumb.label")} data-slot="breadcrumb" {...props} />;
 }
 
 function BreadcrumbList({ className, ...props }: React.ComponentProps<"ol">) {
@@ -62,10 +63,11 @@ function BreadcrumbSeparator({ children, className, ...props }: React.ComponentP
 }
 
 function BreadcrumbEllipsis({ className, ...props }: React.ComponentProps<"span">) {
+  const { t } = useLocale();
   return (
     <span aria-hidden="true" className={className} data-slot="breadcrumb-ellipsis" role="presentation" {...props}>
       <MoreHorizontal className="size-4" />
-      <span className="sr-only">{i18n.t("common:breadcrumb.more")}</span>
+      <span className="sr-only">{t("common.breadcrumb.more")}</span>
     </span>
   );
 }

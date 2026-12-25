@@ -1,3 +1,5 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { PageShell } from "@/components/app/page-shell";
 import { SyncHistoryView } from "@/components/integrations/sync-history-view";
@@ -6,12 +8,15 @@ import { fromSearchParams } from "@/lib/api/shared";
 import type { Account } from "@/lib/api/types";
 import type { Connection, Page, RunSummary } from "@/lib/api/types/integrations";
 
-export const metadata: Metadata = { title: "Sync history" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translate(await getRequestLocale(), "routes.syncHistory") };
+}
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function SyncHistoryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const locale = await getRequestLocale();
   const query = fromSearchParams(await searchParams);
   const filters = {
     connectionId: query.connectionId && UUID.test(query.connectionId) ? query.connectionId : undefined,
@@ -30,7 +35,7 @@ export default async function SyncHistoryPage({ searchParams }: { searchParams: 
     api<Account[]>("/accounts"),
   ]);
   return (
-    <PageShell frame="settings" title="Sync history" crumbs={[{ label: "Integrations", href: "/integrations" }]} width="wide">
+    <PageShell frame="settings" title={translate(locale, "routes.syncHistory")} crumbs={[{ label: translate(locale, "routes.integrations"), href: "/integrations" }]} width="wide">
       <SyncHistoryView runs={runs} connections={connections} accounts={accounts} filters={filters} />
     </PageShell>
   );

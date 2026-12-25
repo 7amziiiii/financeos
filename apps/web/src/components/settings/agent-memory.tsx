@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import { timeAgo } from "@/lib/format";
+import { isolateText } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 
 /**
@@ -18,6 +20,7 @@ import { toast } from "@/lib/toast";
  * and to MCP agents through get_setup. Add, read and remove them here.
  */
 export function AgentMemorySettings({ items }: { items: AgentMemoryItem[] }) {
+  const { locale, t } = useLocale();
   const router = useRouter();
   const { canWrite } = useApp();
   const [text, setText] = useState("");
@@ -30,7 +33,7 @@ export function AgentMemorySettings({ items }: { items: AgentMemoryItem[] }) {
     setSaving(true);
     try {
       const result = await clientApi<{ duplicate: boolean }>("/copilot/memory", { method: "POST", body: { text: text.trim() } });
-      toast.success(result.duplicate ? "Already remembered" : "The copilot will remember that");
+      toast.success(result.duplicate ? t("settingsDetail.alreadyRemembered") : t("settingsDetail.memorySaved"));
       setText("");
       router.refresh();
     } catch (error) {
@@ -44,7 +47,7 @@ export function AgentMemorySettings({ items }: { items: AgentMemoryItem[] }) {
     setRemoving(id);
     try {
       await clientApi(`/copilot/memory/${id}`, { method: "DELETE" });
-      toast.success("Forgotten");
+      toast.success(t("settingsDetail.memoryRemoved"));
       router.refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -55,21 +58,26 @@ export function AgentMemorySettings({ items }: { items: AgentMemoryItem[] }) {
 
   return (
     <div id="memory" className="scroll-mt-20">
-      <Section
-        title="What the copilot remembers"
-        hint="Context you gave it — which account pays what, your salary day, what a shop is. It uses these in every conversation; tell it “remember …” in the chat or add them here."
-      >
+      <Section title={t("settingsDetail.memoryTitle")} hint={t("settingsDetail.memoryDescription")}>
         {items.length ? (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {items.map((item) => (
               <li key={item.id} className="flex items-start gap-3 px-3 py-2.5">
                 <Brain className="mt-0.5 size-4 shrink-0 text-violet-600 dark:text-violet-400" aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm break-words">{item.text}</p>
-                  <p className="text-xs text-muted-foreground">{timeAgo(item.createdAt)}</p>
+                  <p dir="auto" className="text-sm break-words">
+                    {item.text}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{locale === "en" ? timeAgo(item.createdAt) : new Date(item.createdAt).toLocaleString(locale)}</p>
                 </div>
                 {canWrite && (
-                  <Button size="icon-xs" variant="ghost" aria-label={`Forget “${item.text}”`} onClick={() => remove(item.id)} loading={removing === item.id}>
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={t("settingsDetail.forget", { itemText: isolateText(item.text) })}
+                    onClick={() => remove(item.id)}
+                    loading={removing === item.id}
+                  >
                     <Trash2 aria-hidden />
                   </Button>
                 )}
@@ -77,9 +85,7 @@ export function AgentMemorySettings({ items }: { items: AgentMemoryItem[] }) {
             ))}
           </ul>
         ) : (
-          <p className="rounded-lg bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">
-            Nothing yet. Try telling the copilot “remember that my salary arrives in BRAC Bank on the 5th”, or add a note below.
-          </p>
+          <p className="rounded-lg bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">{t("settingsDetail.memoryEmpty")}</p>
         )}
         {canWrite && (
           <form onSubmit={add} className="flex flex-col gap-2 sm:flex-row">
@@ -87,11 +93,11 @@ export function AgentMemorySettings({ items }: { items: AgentMemoryItem[] }) {
               value={text}
               onChange={(e) => setText(e.target.value)}
               maxLength={300}
-              placeholder="e.g. Shwapno and Chaldal are groceries; rent is paid from City Bank"
-              aria-label="Something for the copilot to remember"
+              placeholder={t("settingsDetail.memoryExample")}
+              aria-label={t("settingsDetail.memoryInput")}
             />
             <Button type="submit" size="sm" variant="outline" loading={saving} disabled={text.trim().length < 2} className="shrink-0">
-              <Plus aria-hidden /> Remember
+              <Plus aria-hidden /> {t("settingsDetail.remember")}
             </Button>
           </form>
         )}

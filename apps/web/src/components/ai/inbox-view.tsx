@@ -1,6 +1,5 @@
 "use client";
 
-import { TYPE_LABELS } from "@financeos/core";
 import {
   AlertTriangle,
   Camera,
@@ -29,26 +28,28 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Category, Project } from "@/lib/api/types";
 import type { AiStatusView, BulkResult, InboxView as InboxData, InboxDraftView, InboxShow, InboxStatus, UncategorizedView } from "@/lib/api/types/ai";
 import { cn } from "@/lib/cn";
-import { formatDay, titleFromKind } from "@/lib/format";
+import { formatDay } from "@/lib/format";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { InboxItemCard, KIND_GROUPS } from "./inbox-items";
 import { CAPTURE_KIND, Segmented, SourceTag, transactionsHref } from "./shared";
 
-const TILES: Array<{ show: InboxShow; label: string; key: keyof InboxData["summary"]; icon: LucideIcon; tone: Tone; hint: string }> = [
-  { show: "drafts", label: "Needs review", key: "needsReview", icon: FileWarning, tone: "warn", hint: "drafts & pending" },
-  { show: "uncategorized", label: "Uncategorized", key: "uncategorized", icon: Tags, tone: "info", hint: "last 90 days" },
-  { show: "duplicates", label: "Duplicates", key: "duplicates", icon: Copy, tone: "danger", hint: "possible doubles" },
-  { show: "recurring", label: "Recurring", key: "recurring", icon: Repeat, tone: "info", hint: "not tracked yet" },
-  { show: "anomalies", label: "Anomalies", key: "anomalies", icon: TrendingUp, tone: "warn", hint: "unusual spending" },
-  { show: "integrations", label: "Integrations", key: "integrationErrors", icon: PlugZap, tone: "danger", hint: "need attention" },
-  { show: "warnings", label: "Warnings", key: "warnings", icon: AlertTriangle, tone: "warn", hint: "budgets & renewals" },
+const TILES: Array<{ show: InboxShow; label: MessageKey; key: keyof InboxData["summary"]; icon: LucideIcon; tone: Tone; hint: MessageKey }> = [
+  { show: "drafts", label: "ai.inboxView.needsReview", key: "needsReview", icon: FileWarning, tone: "warn", hint: "ai.inboxView.draftsPending" },
+  { show: "uncategorized", label: "ai.inboxView.uncategorized", key: "uncategorized", icon: Tags, tone: "info", hint: "ai.inboxView.last90Days" },
+  { show: "duplicates", label: "ai.inboxView.duplicates", key: "duplicates", icon: Copy, tone: "danger", hint: "ai.inboxView.possibleDoubles" },
+  { show: "recurring", label: "ai.inboxView.recurring", key: "recurring", icon: Repeat, tone: "info", hint: "ai.inboxView.notTrackedYet" },
+  { show: "anomalies", label: "ai.inboxView.anomalies", key: "anomalies", icon: TrendingUp, tone: "warn", hint: "ai.inboxView.unusualSpending" },
+  { show: "integrations", label: "ai.inboxView.integrations", key: "integrationErrors", icon: PlugZap, tone: "danger", hint: "ai.inboxView.needAttention" },
+  { show: "warnings", label: "ai.inboxView.warnings", key: "warnings", icon: AlertTriangle, tone: "warn", hint: "ai.inboxView.budgetsRenewals" },
 ];
 
-const STATUSES: Array<{ value: InboxStatus; label: string }> = [
-  { value: "open", label: "Open" },
-  { value: "snoozed", label: "Snoozed" },
-  { value: "resolved", label: "Done" },
-  { value: "dismissed", label: "Dismissed" },
+const STATUSES: Array<{ value: InboxStatus; label: MessageKey }> = [
+  { value: "open", label: "ai.inboxView.open" },
+  { value: "snoozed", label: "ai.inboxView.snoozed" },
+  { value: "resolved", label: "ai.inboxView.done" },
+  { value: "dismissed", label: "ai.inboxView.dismissed" },
 ];
 
 const SHOW_GROUPS: Partial<Record<InboxShow, string>> = {
@@ -88,6 +89,7 @@ export function InboxView({
   show: InboxShow;
   status: InboxStatus;
 }) {
+  const { t } = useLocale();
   const router = useRouter();
   const summary = inbox.summary;
   const total = Object.values(summary).reduce((sum, value) => sum + value, 0);
@@ -102,13 +104,12 @@ export function InboxView({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold">AI Inbox</h1>
-          <p className="text-sm text-muted-foreground">
-            Drafts to confirm, spending to categorise, and everything the daily checks found. Nothing changes until you decide.
-          </p>
+          <h1 className="text-xl font-semibold">{t("ai.inboxView.aiInbox")}</h1>
+          <p className="text-sm text-muted-foreground">{t("ai.inboxView.draftsToConfirmSpendingToCategoriseAnd")}</p>
         </div>
         <Button size="sm" render={<Link href="/capture" />}>
-          <Camera className="size-3.5" /> Capture
+          <Camera className="size-3.5" />
+          {t("ai.inboxView.capture")}
         </Button>
       </div>
 
@@ -120,9 +121,9 @@ export function InboxView({
             <div key={tile.show} className={cn("rounded-xl", active && "ring-2 ring-primary ring-offset-2 ring-offset-background")}>
               <StatCard
                 icon={tile.icon}
-                label={tile.label}
+                label={t(tile.label)}
                 value={value}
-                hint={tile.hint}
+                hint={t(tile.hint)}
                 tone={value ? tile.tone : "default"}
                 href={active ? inboxHref("all", status) : inboxHref(tile.show, "open")}
                 valueClassName={value ? undefined : "text-muted-foreground"}
@@ -133,10 +134,15 @@ export function InboxView({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Segmented value={status} onChange={(next) => router.push(inboxHref(show, next), { scroll: false })} items={STATUSES} label="Status" />
+        <Segmented
+          value={status}
+          onChange={(next) => router.push(inboxHref(show, next), { scroll: false })}
+          items={STATUSES.map((option) => ({ ...option, label: t(option.label) }))}
+          label={t("ai.inboxView.status")}
+        />
         {show !== "all" && (
           <Button size="xs" variant="ghost" render={<Link href={inboxHref("all", status)} />}>
-            Show everything
+            {t("ai.inboxView.showEverything")}
           </Button>
         )}
       </div>
@@ -144,26 +150,27 @@ export function InboxView({
       {total === 0 && status === "open" && show === "all" ? (
         <EmptyState
           icon={CheckCheck}
-          title="You're all caught up"
-          description="Captured drafts, uncategorised spending, possible duplicates, recurring charges and unusual activity land here for you to decide on."
+          title={t("ai.inboxView.youreAllCaughtUp")}
+          description={t("ai.inboxView.capturedDraftsUncategorisedSpendingPossibleDuplicatesRecurring")}
           action={
             <Button size="sm" render={<Link href="/capture" />}>
-              <Camera className="size-3.5" /> Capture a payment
+              <Camera className="size-3.5" />
+              {t("ai.inboxView.captureAPayment")}
             </Button>
           }
         />
       ) : nothingHere ? (
         <EmptyState
           icon={Inbox}
-          title={status === "open" ? "Nothing here right now" : `No ${STATUSES.find((s) => s.value === status)?.label.toLowerCase()} items`}
-          description={
+          title={
             status === "open"
-              ? "This filter is clear. Other tiles may still have something waiting."
-              : "Items you snooze, finish or dismiss are kept here for reference."
+              ? t("ai.inboxView.nothingHereRightNow")
+              : t("ai.inboxView.noStatusItems", { status: t(STATUSES.find((s) => s.value === status)?.label ?? "ai.inboxView.open") })
           }
+          description={status === "open" ? t("ai.inboxView.thisFilterIsClearOtherTilesMay") : t("ai.inboxView.itemsYouSnoozeFinishOrDismissAre")}
           action={
             <Button size="sm" variant="outline" render={<Link href={inboxHref("all", "open")} />}>
-              Back to the open inbox
+              {t("ai.inboxView.backToTheOpenInbox")}
             </Button>
           }
         />
@@ -181,7 +188,7 @@ export function InboxView({
       )}
 
       {groups.map((group) => (
-        <Section key={group.id} title={group.title} hint={group.hint}>
+        <Section key={group.id} title={t(group.title)} hint={t(group.hint)}>
           <ul className="flex flex-col gap-2">
             {group.items.map((item) => (
               <InboxItemCard key={item.id} item={item} categories={categories} />
@@ -194,6 +201,7 @@ export function InboxView({
 }
 
 function DraftsSection({ drafts, total }: { drafts: InboxDraftView[]; total: number }) {
+  const { t, locale } = useLocale();
   const router = useRouter();
   const { money, canWrite } = useApp();
   const [selected, setSelected] = useState<string[]>([]);
@@ -205,9 +213,11 @@ function DraftsSection({ drafts, total }: { drafts: InboxDraftView[]; total: num
     try {
       const result = await clientApi<BulkResult>("/transactions/bulk", { method: "POST", body: { ids: selected, action: "post" } });
       const posted = result.changed ?? 0;
-      if (posted) toast.success(`${posted} posted to the ledger`);
+      if (posted) toast.success(t("ai.inboxView.countPostedToTheLedger", { count: posted }));
       if (result.failures.length) {
-        toast.warning(`${result.failures.length} still need${result.failures.length === 1 ? "s" : ""} details`, { description: result.failures[0]?.message });
+        toast.warning(t("ai.inboxView.countStillNeedPluralDetails", { count: result.failures.length, plural: result.failures.length === 1 ? "s" : "" }), {
+          description: result.failures[0]?.message,
+        });
       }
       setSelected([]);
       router.refresh();
@@ -220,14 +230,19 @@ function DraftsSection({ drafts, total }: { drafts: InboxDraftView[]; total: num
 
   return (
     <Section
-      title="Drafts to review"
-      hint={total > drafts.length ? `The latest ${drafts.length} of ${total}` : "Suggested by captures, imports and rules. They're not in your balances yet."}
+      title={t("ai.inboxView.draftsToReview")}
+      hint={
+        total > drafts.length
+          ? t("ai.inboxView.theLatestCountOfTotal", { count: drafts.length, total: total })
+          : t("ai.inboxView.suggestedByCapturesImportsAndRulesTheyre")
+      }
       href="/transactions?status=draft,pending&period=all_time"
-      linkLabel="All drafts"
+      linkLabel={t("ai.inboxView.allDrafts")}
       actions={
         canWrite && selected.length > 0 ? (
           <Button size="xs" loading={busy} onClick={() => void post()}>
-            Post {selected.length}
+            {t("ai.inboxView.post")}
+            {selected.length}
           </Button>
         ) : undefined
       }
@@ -241,14 +256,14 @@ function DraftsSection({ drafts, total }: { drafts: InboxDraftView[]; total: num
                   <Checkbox
                     checked={allSelected}
                     onCheckedChange={(checked) => setSelected(checked ? drafts.map((d) => d.id) : [])}
-                    aria-label="Select all drafts"
+                    aria-label={t("ai.inboxView.selectAllDrafts")}
                   />
                 </th>
               )}
-              <th>What</th>
-              <th className="text-right!">Amount</th>
-              <th>Needs</th>
-              <th className="w-24">Confidence</th>
+              <th>{t("ai.inboxView.what")}</th>
+              <th className="text-right!">{t("ai.inboxView.amount")}</th>
+              <th>{t("ai.inboxView.needs")}</th>
+              <th className="w-24">{t("ai.inboxView.confidence")}</th>
               <th className="w-6" />
             </tr>
           </thead>
@@ -263,7 +278,7 @@ function DraftsSection({ drafts, total }: { drafts: InboxDraftView[]; total: num
                       <Checkbox
                         checked={selected.includes(draft.id)}
                         onCheckedChange={(checked) => setSelected((current) => (checked ? [...current, draft.id] : current.filter((id) => id !== draft.id)))}
-                        aria-label="Select draft"
+                        aria-label={t("ai.inboxView.selectDraft")}
                       />
                     </td>
                   )}
@@ -271,9 +286,10 @@ function DraftsSection({ drafts, total }: { drafts: InboxDraftView[]; total: num
                     <Link href={href} className="flex min-w-0 items-start gap-2 hover:underline-offset-4 [&:hover_.title]:underline">
                       <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                       <span className="min-w-0">
-                        <span className="title block truncate">{draft.merchant ?? draft.description ?? TYPE_LABELS[draft.type]}</span>
+                        <span className="title block truncate">{draft.merchant ?? draft.description ?? t(`money.transactions.typeLabels.${draft.type}`)}</span>
                         <span className="block truncate text-xs text-muted-foreground">
-                          {formatDay(draft.date)} · {draft.accountName ?? "no account"} · {titleFromKind(draft.source)}
+                          {formatDay(draft.date, "medium", locale)} · {draft.accountName ?? t("ai.inboxView.noAccount")} ·{" "}
+                          {t(`money.transactions.sources.${draft.source}`)}
                           {draft.categoryName && ` · ${draft.categoryName}`}
                         </span>
                         {draft.reviewReason && <span className="block truncate text-xs text-amber-700 dark:text-amber-300">{draft.reviewReason}</span>}
@@ -295,7 +311,7 @@ function DraftsSection({ drafts, total }: { drafts: InboxDraftView[]; total: num
                   </td>
                   <td>{draft.confidence ? <ConfidenceMeter value={draft.confidence.overall} /> : <span className="text-xs text-muted-foreground">—</span>}</td>
                   <td>
-                    <Link href={href} aria-label="Review">
+                    <Link href={href} aria-label={t("ai.inboxView.review")}>
                       <ChevronRight className="size-4 text-muted-foreground" />
                     </Link>
                   </td>
@@ -322,6 +338,7 @@ function UncategorizedSection({
   aiAvailable: boolean;
   total: number;
 }) {
+  const { t, locale } = useLocale();
   const router = useRouter();
   const { money, canWrite, isBusiness } = useApp();
   const [data, setData] = useState(initial);
@@ -353,7 +370,7 @@ function UncategorizedSection({
         for (const item of next.items) if (item.suggestion && !merged[item.transaction.id]) merged[item.transaction.id] = item.suggestion.categoryId;
         return merged;
       });
-      if (!next.ai.used) toast.info(next.ai.reason ?? "No AI suggestions this time");
+      if (!next.ai.used) toast.info(next.ai.reason ?? t("ai.inboxView.noAiSuggestionsThisTime"));
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -369,14 +386,18 @@ function UncategorizedSection({
       const projectId = item?.suggestion?.categoryId === categoryId && isBusiness ? item.suggestion.projectId : null;
       return [{ transactionId: id, categoryId, ...(projectId ? { projectId } : {}) }];
     });
-    if (!items.length) return toast.error("Choose a category first");
+    if (!items.length) return toast.error(t("ai.inboxView.chooseACategoryFirst"));
     setBusy(ids.length === 1 ? (ids[0] ?? "one") : "all");
     try {
       const result = await clientApi<BulkResult>("/inbox/uncategorized/apply", { method: "POST", body: { items } });
       const done = new Set(items.map((i) => i.transactionId).filter((id) => !result.failures.some((f) => f.transactionId === id)));
       setData((current) => ({ ...current, items: current.items.filter((i) => !done.has(i.transaction.id)), total: current.total - done.size }));
-      toast.success(done.size === 1 ? "Categorised, and remembered for this merchant" : `${done.size} categorised; merchants remembered`);
-      if (result.failures.length) toast.error(result.failures[0]?.message ?? "Some couldn't be updated");
+      toast.success(
+        done.size === 1
+          ? t("ai.inboxView.categorisedAndRememberedForThisMerchant")
+          : t("ai.inboxView.countCategorisedMerchantsRemembered", { count: done.size }),
+      );
+      if (result.failures.length) toast.error(result.failures[0]?.message ?? t("ai.inboxView.someCouldntBeUpdated"));
       router.refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -389,21 +410,25 @@ function UncategorizedSection({
 
   return (
     <Section
-      title="Uncategorized"
-      hint={`${total} posted in the last 90 days without a category. Choosing one teaches merchant memory for next time.`}
+      title={t("ai.inboxView.uncategorized")}
+      hint={t("ai.inboxView.countPostedInTheLast90Days", { count: total })}
       href="/transactions?categoryId=none&period=last_90_days"
-      linkLabel="Open in transactions"
+      linkLabel={t("ai.inboxView.openTransactions")}
       actions={
         canWrite ? (
           <span className="flex gap-1.5">
             {aiAvailable && unplaced > 0 && !asked && (
               <Button size="xs" variant="outline" loading={busy === "ai"} onClick={() => void askAi()}>
-                <Sparkles className="size-3" /> Suggest {unplaced} with AI
+                <Sparkles className="size-3" />
+                {t("ai.inboxView.suggest")}
+                {unplaced}
+                {t("ai.inboxView.withAi")}
               </Button>
             )}
             {ready.length > 0 && (
               <Button size="xs" loading={busy === "all"} onClick={() => void apply(ready)}>
-                Apply {ready.length}
+                {t("ai.inboxView.apply")}
+                {ready.length}
               </Button>
             )}
           </span>
@@ -413,27 +438,31 @@ function UncategorizedSection({
       {data.items.length ? (
         <ul className="-mx-1 divide-y divide-border">
           {data.items.map((item) => {
-            const t = item.transaction;
-            const kind = t.type === "income" ? "income" : "expense";
-            const choice = choices[t.id] ?? "";
+            const transaction = item.transaction;
+            const kind = transaction.type === "income" ? "income" : "expense";
+            const choice = choices[transaction.id] ?? "";
             const list = options[kind];
             return (
-              <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1 py-2">
-                <Link href={transactionsHref([t.id])} className="min-w-0 flex-1 basis-56">
-                  <span className="block truncate text-sm hover:underline">{t.merchant ?? t.description ?? TYPE_LABELS[t.type]}</span>
+              <li key={transaction.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1 py-2">
+                <Link href={transactionsHref([transaction.id])} className="min-w-0 flex-1 basis-56">
+                  <span className="block truncate text-sm hover:underline">
+                    {transaction.merchant ?? transaction.description ?? t(`money.transactions.typeLabels.${transaction.type}`)}
+                  </span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {formatDay(t.date)} · {t.accountName ?? "—"}
+                    {formatDay(transaction.date, "medium", locale)} · {transaction.accountName ?? "—"}
                   </span>
                 </Link>
-                <span className={cn("w-28 text-right text-sm tabular-nums", t.direction === "in" && "text-money-in")}>{money(t.amount, t.currency)}</span>
+                <span className={cn("w-28 text-right text-sm tabular-nums", transaction.direction === "in" && "text-money-in")}>
+                  {money(transaction.amount, transaction.currency)}
+                </span>
                 <div className="flex w-full items-center gap-2 sm:w-auto">
                   <Select
                     value={choice || null}
                     disabled={!canWrite}
-                    onValueChange={(v) => typeof v === "string" && setChoices((current) => ({ ...current, [t.id]: v }))}
+                    onValueChange={(v) => typeof v === "string" && setChoices((current) => ({ ...current, [transaction.id]: v }))}
                   >
-                    <SelectTrigger className="sm:w-52" aria-label="Category">
-                      <SelectValue>{list.find((c) => c.id === choice)?.name ?? "Choose a category"}</SelectValue>
+                    <SelectTrigger className="sm:w-52" aria-label={t("ai.inboxView.category")}>
+                      <SelectValue>{list.find((c) => c.id === choice)?.name ?? t("ai.inboxView.chooseACategory")}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {list.map((c) => (
@@ -444,8 +473,8 @@ function UncategorizedSection({
                     </SelectContent>
                   </Select>
                   {canWrite && (
-                    <Button size="xs" variant="outline" disabled={!choice} loading={busy === t.id} onClick={() => void apply([t.id])}>
-                      Apply
+                    <Button size="xs" variant="outline" disabled={!choice} loading={busy === transaction.id} onClick={() => void apply([transaction.id])}>
+                      {t("ai.inboxView.apply")}
                     </Button>
                   )}
                 </div>
@@ -463,7 +492,7 @@ function UncategorizedSection({
           })}
         </ul>
       ) : (
-        <EmptyNote>Everything recent has a category.</EmptyNote>
+        <EmptyNote>{t("ai.inboxView.everythingRecentHasACategory")}</EmptyNote>
       )}
     </Section>
   );

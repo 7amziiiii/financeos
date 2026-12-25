@@ -36,34 +36,35 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Account, Category, TransactionPage } from "@/lib/api/types";
 import type { BillingCycle, DuplicateResolution, InboxItemView, TrackResult } from "@/lib/api/types/ai";
 import { cn } from "@/lib/cn";
-import { timeAgo, titleFromKind } from "@/lib/format";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { useApi } from "@/lib/use-api";
-import { transactionsHref } from "./shared";
+import { captureTimeAgo, transactionsHref } from "./shared";
 
 /** How inbox kinds are grouped on the page, in order of urgency. */
-export const KIND_GROUPS: Array<{ id: string; title: string; hint: string; kinds: InboxKind[] }> = [
-  { id: "duplicates", title: "Possible duplicates", hint: "The same money recorded twice? Keep one, or both if they are two payments.", kinds: ["duplicate"] },
-  { id: "integrations", title: "Integration problems", hint: "A connection needs attention before it can sync again.", kinds: ["integration_error"] },
+export const KIND_GROUPS: Array<{ id: string; title: MessageKey; hint: MessageKey; kinds: InboxKind[] }> = [
+  { id: "duplicates", title: "ai.inboxItems.possibleDuplicates", hint: "ai.inboxItems.theSameMoneyRecordedTwiceKeepOne", kinds: ["duplicate"] },
+  { id: "integrations", title: "ai.inboxItems.integrationProblems", hint: "ai.inboxItems.aConnectionNeedsAttentionBeforeItCan", kinds: ["integration_error"] },
   {
     id: "anomalies",
-    title: "Unusual activity",
-    hint: "Spending well above its own pattern, with the transactions behind it.",
+    title: "ai.inboxItems.unusualActivity",
+    hint: "ai.inboxItems.spendingWellAboveItsOwnPatternWith",
     kinds: ["anomaly", "large_transaction"],
   },
   {
     id: "recurring",
-    title: "Recurring charges and subscriptions",
-    hint: "Track them to get reminded before they renew.",
+    title: "ai.inboxItems.recurringChargesAndSubscriptions",
+    hint: "ai.inboxItems.trackThemToGetRemindedBeforeThey",
     kinds: ["recurring_candidate", "subscription_candidate"],
   },
   {
     id: "warnings",
-    title: "Warnings",
-    hint: "Budgets, renewals, price changes and money owed to you.",
+    title: "ai.inboxItems.warnings",
+    hint: "ai.inboxItems.budgetsRenewalsPriceChangesAndMoneyOwed",
     kinds: ["budget_warning", "forecast_warning", "price_change", "renewal", "receivable_overdue"],
   },
-  { id: "observations", title: "Observations", hint: "Worth knowing; nothing to do.", kinds: ["observation"] },
+  { id: "observations", title: "ai.inboxItems.observations", hint: "ai.inboxItems.worthKnowingNothingToDo", kinds: ["observation"] },
 ];
 
 const SEVERITY: Record<InboxItemView["severity"], { tone: Tone; icon: LucideIcon }> = {
@@ -82,13 +83,13 @@ const KIND_ICON: Partial<Record<InboxKind, LucideIcon>> = {
   integration_error: PlugZap,
 };
 
-const CADENCE_LABELS: Record<string, string> = {
-  weekly: "Weekly",
-  monthly: "Monthly",
-  quarterly: "Quarterly",
-  half_yearly: "Every 6 months",
-  yearly: "Yearly",
-  custom: "Custom",
+const CADENCE_LABELS: Partial<Record<string, MessageKey>> = {
+  weekly: "ai.inboxItems.weekly",
+  monthly: "ai.inboxItems.monthly",
+  quarterly: "ai.inboxItems.quarterly",
+  half_yearly: "ai.inboxItems.every6Months",
+  yearly: "ai.inboxItems.yearly",
+  custom: "ai.inboxItems.custom",
 };
 
 type Data = InboxItemView["data"] & {
@@ -116,7 +117,13 @@ type Data = InboxItemView["data"] & {
   };
 };
 
+function cadenceLabel(cadence: string, t: ReturnType<typeof useLocale>["t"]) {
+  const key = CADENCE_LABELS[cadence];
+  return key ? t(key) : cadence;
+}
+
 function useAct(item: InboxItemView) {
+  const { t } = useLocale();
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const act = async (action: "resolve" | "dismiss" | "snooze" | "reopen", snoozeDays?: number) => {
@@ -125,12 +132,12 @@ function useAct(item: InboxItemView) {
       await clientApi(`/inbox/${item.id}/action`, { method: "POST", body: { action, ...(snoozeDays ? { snoozeDays } : {}) } });
       toast.success(
         action === "snooze"
-          ? `Snoozed for ${snoozeDays} day${snoozeDays === 1 ? "" : "s"}`
+          ? t("ai.inboxItems.snoozedForDaysDayPlural", { days: snoozeDays ?? 1, plural: snoozeDays === 1 ? "" : "s" })
           : action === "reopen"
-            ? "Reopened"
+            ? t("ai.inboxItems.reopened")
             : action === "resolve"
-              ? "Marked as done"
-              : "Dismissed",
+              ? t("ai.inboxItems.markedAsDone")
+              : t("ai.inboxItems.dismissed"),
       );
       router.refresh();
     } catch (error) {
@@ -144,6 +151,7 @@ function useAct(item: InboxItemView) {
 
 /** One inbox item: what was found, the evidence, and what can be done about it. */
 export function InboxItemCard({ item, categories }: { item: InboxItemView; categories: Category[] }) {
+  const { t, locale } = useLocale();
   const { money, canWrite } = useApp();
   const { act, busy } = useAct(item);
   const [tracking, setTracking] = useState<"subscription" | "commitment" | null>(null);
@@ -174,26 +182,28 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
               {item.body && <p className="text-sm text-muted-foreground">{item.body}</p>}
             </div>
             <span className="shrink-0 text-xs text-muted-foreground">
-              {titleFromKind(item.kind)} · {timeAgo(item.createdAt)}
+              {t(`ai.inboxItems.${item.kind}`)} · {captureTimeAgo(item.createdAt, locale)}
               {item.status === "snoozed" &&
                 item.snoozedUntil &&
-                ` · snoozed until ${new Date(item.snoozedUntil).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
+                t("ai.inboxItems.snoozedUntilDate", {
+                  date: new Date(item.snoozedUntil).toLocaleDateString(locale === "en" ? "en-GB" : locale, { day: "numeric", month: "short" }),
+                })}
             </span>
           </div>
 
           {(item.kind === "anomaly" || item.kind === "large_transaction") && typeof data.actual === "number" && typeof data.expected === "number" && (
             <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
               <div className="flex gap-1.5">
-                <dt className="text-muted-foreground">Usually</dt>
+                <dt className="text-muted-foreground">{t("ai.inboxItems.usually")}</dt>
                 <dd className="tabular-nums">{money(data.expected, data.currency)}</dd>
               </div>
               <div className="flex gap-1.5">
-                <dt className="text-muted-foreground">This time</dt>
+                <dt className="text-muted-foreground">{t("ai.inboxItems.thisTime")}</dt>
                 <dd className="font-medium tabular-nums">{money(data.actual, data.currency)}</dd>
               </div>
               {typeof data.percentChange === "number" && (
                 <div className="flex gap-1.5">
-                  <dt className="text-muted-foreground">Change</dt>
+                  <dt className="text-muted-foreground">{t("ai.inboxItems.change")}</dt>
                   <dd
                     className={cn(
                       "font-medium tabular-nums",
@@ -205,16 +215,26 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
                   </dd>
                 </div>
               )}
-              {data.transactionIds?.length ? <span className="text-muted-foreground">{data.transactionIds.length} transactions behind it</span> : null}
+              {data.transactionIds?.length ? (
+                <span className="text-muted-foreground">
+                  {data.transactionIds.length}
+                  {t("ai.inboxItems.transactionsBehindIt")}
+                </span>
+              ) : null}
             </dl>
           )}
 
           {(item.kind === "recurring_candidate" || item.kind === "subscription_candidate") && (
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              {data.cadence && <span>{CADENCE_LABELS[data.cadence] ?? data.cadence}</span>}
+              {data.cadence && <span>{cadenceLabel(data.cadence, t)}</span>}
               {typeof data.amount === "number" && data.currency && <span className="tabular-nums">about {money(data.amount, data.currency)}</span>}
-              {typeof data.occurrences === "number" && <span>{data.occurrences} payments seen</span>}
-              {data.nextExpected && <span>next around {formatDay(data.nextExpected)} (estimate)</span>}
+              {typeof data.occurrences === "number" && (
+                <span>
+                  {data.occurrences}
+                  {t("ai.inboxItems.paymentsSeen")}
+                </span>
+              )}
+              {data.nextExpected && <span>{t("ai.inboxItems.estimatedNext", { date: formatDay(data.nextExpected, "medium", locale) })}</span>}
             </p>
           )}
 
@@ -222,51 +242,61 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
 
           {item.kind === "duplicate" && closed && typeof data.resolution === "string" && (
             <p className="text-xs text-muted-foreground">
-              {data.resolution === "both" ? "Kept both." : `Kept the ${data.resolution} one; the other was voided.`}
+              {data.resolution === "both"
+                ? t("ai.inboxItems.keptBoth")
+                : t("ai.inboxItems.keptTheChoiceOneTheOtherWas", {
+                    choice: data.resolution === "first" ? t("ai.inboxItems.first") : t("ai.inboxItems.second"),
+                  })}
             </p>
           )}
 
           <div className="flex flex-wrap items-center gap-1.5">
             {canWrite && has("track_subscription") && (
               <Button size="xs" onClick={() => setTracking("subscription")}>
-                <Repeat className="size-3" /> Track as subscription
+                <Repeat className="size-3" />
+                {t("ai.inboxItems.trackAsSubscription")}
               </Button>
             )}
             {canWrite && has("track_commitment") && (
               <Button size="xs" variant="outline" onClick={() => setTracking("commitment")}>
-                Track as commitment
+                {t("ai.inboxItems.trackAsCommitment")}
               </Button>
             )}
             {captureHref && (
               <Button size="xs" variant="outline" render={<Link href={captureHref} />}>
-                <Camera className="size-3" /> Review capture
+                <Camera className="size-3" />
+                {t("ai.inboxItems.reviewCapture")}
               </Button>
             )}
             {href && (
               <Button size="xs" variant="outline" render={<Link href={href} />}>
-                View transactions <ArrowRight className="size-3" />
+                {t("ai.inboxItems.viewTransactions")}
+                <ArrowRight className="size-3" />
               </Button>
             )}
             {otherHref && (
               <Button size="xs" variant="outline" render={<Link href={otherHref} />}>
-                Open <ExternalLink className="size-3" />
+                {t("ai.inboxItems.open")}
+                <ExternalLink className="size-3" />
               </Button>
             )}
             <span className="flex-1" />
             {canWrite && has("resolve") && (
               <Button size="xs" variant="ghost" loading={busy === "resolve"} onClick={() => void act("resolve")}>
-                <Check className="size-3" /> Done
+                <Check className="size-3" />
+                {t("ai.inboxItems.done")}
               </Button>
             )}
             {canWrite && has("snooze") && (
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button size="xs" variant="ghost" loading={busy === "snooze"} />}>
-                  <BellOff className="size-3" /> Snooze
+                  <BellOff className="size-3" />
+                  {t("ai.inboxItems.snooze")}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {[1, 7, 30].map((days) => (
                     <DropdownMenuItem key={days} onClick={() => void act("snooze", days)}>
-                      {days === 1 ? "Until tomorrow" : `For ${days} days`}
+                      {days === 1 ? t("ai.inboxItems.untilTomorrow") : t("ai.inboxItems.forDaysDays", { days: days })}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -274,12 +304,14 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
             )}
             {canWrite && has("dismiss") && (
               <Button size="xs" variant="ghost" loading={busy === "dismiss"} onClick={() => void act("dismiss")}>
-                <X className="size-3" /> Dismiss
+                <X className="size-3" />
+                {t("ai.inboxItems.dismiss")}
               </Button>
             )}
             {canWrite && has("reopen") && (
               <Button size="xs" variant="ghost" loading={busy === "reopen"} onClick={() => void act("reopen")}>
-                <RotateCcw className="size-3" /> Reopen
+                <RotateCcw className="size-3" />
+                {t("ai.inboxItems.reopen")}
               </Button>
             )}
           </div>
@@ -292,6 +324,7 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
 
 /** The two transactions side by side, and the three ways to settle it. */
 function DuplicateCompare({ item, canWrite }: { item: InboxItemView; canWrite: boolean }) {
+  const { t, locale } = useLocale();
   const router = useRouter();
   const { money } = useApp();
   const ids = (item.data.transactionIds ?? []).slice(0, 2);
@@ -303,7 +336,7 @@ function DuplicateCompare({ item, canWrite }: { item: InboxItemView; canWrite: b
     setBusy(keepWhich);
     try {
       const result = await clientApi<DuplicateResolution>(`/inbox/${item.id}/duplicate`, { method: "POST", body: { keep: keepWhich } });
-      toast.success(result.voidedTransactionId ? "Duplicate removed" : "Kept both");
+      toast.success(result.voidedTransactionId ? t("ai.inboxItems.duplicateRemoved") : t("ai.inboxItems.keptBoth2"));
       router.refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -319,19 +352,20 @@ function DuplicateCompare({ item, canWrite }: { item: InboxItemView; canWrite: b
           tx ? (
             <div key={tx.id} className="space-y-1 rounded-lg border border-border bg-background p-3 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-muted-foreground">{index === 0 ? "First" : "Second"}</span>
+                <span className="font-medium text-muted-foreground">{index === 0 ? t("ai.inboxItems.first") : t("ai.inboxItems.second")}</span>
                 <span className={cn("text-sm font-semibold tabular-nums", tx.direction === "in" && "text-money-in")}>{money(tx.amount, tx.currency)}</span>
               </div>
               <p className="truncate text-sm">{tx.counterpartyName ?? tx.merchant ?? tx.description ?? "—"}</p>
               <p className="text-muted-foreground">
-                {formatDay(tx.date)} · {tx.accountName ?? "no account"} · {titleFromKind(tx.source)}
+                {formatDay(tx.date, "medium", locale)} · {tx.accountName ?? t("ai.inboxItems.noAccount")} · {t(`money.transactions.sources.${tx.source}`)}
               </p>
               {tx.reference && <p className="font-mono text-muted-foreground">{tx.reference}</p>}
               <Link
                 href={transactionsHref([tx.id])}
                 className="inline-flex items-center gap-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
-                Open <ExternalLink className="size-3" />
+                {t("ai.inboxItems.open")}
+                <ExternalLink className="size-3" />
               </Link>
             </div>
           ) : (
@@ -341,19 +375,19 @@ function DuplicateCompare({ item, canWrite }: { item: InboxItemView; canWrite: b
       </div>
       {typeof item.data.score === "number" && Array.isArray(item.data.reasons) && (
         <p className="text-xs text-muted-foreground">
-          {(item.data.reasons as string[]).join(", ")} · {Math.round((item.data.score as number) * 100)}% alike
+          {(item.data.reasons as string[]).join(", ")} · {t("ai.inboxItems.similarity", { score: Math.round((item.data.score as number) * 100) })}
         </p>
       )}
       {canWrite && (
         <div className="flex flex-wrap gap-1.5">
           <Button size="xs" variant="outline" loading={busy === "first"} disabled={busy !== null} onClick={() => void keep("first")}>
-            Keep first
+            {t("ai.inboxItems.keepFirst")}
           </Button>
           <Button size="xs" variant="outline" loading={busy === "second"} disabled={busy !== null} onClick={() => void keep("second")}>
-            Keep second
+            {t("ai.inboxItems.keepSecond")}
           </Button>
           <Button size="xs" variant="ghost" loading={busy === "both"} disabled={busy !== null} onClick={() => void keep("both")}>
-            Keep both, they're different
+            {t("ai.inboxItems.keepBothTheyreDifferent")}
           </Button>
         </div>
       )}
@@ -361,11 +395,11 @@ function DuplicateCompare({ item, canWrite }: { item: InboxItemView; canWrite: b
   );
 }
 
-const CYCLES: Array<{ value: BillingCycle; label: string }> = [
-  { value: "monthly", label: "Monthly" },
-  { value: "quarterly", label: "Quarterly" },
-  { value: "half_yearly", label: "Every 6 months" },
-  { value: "yearly", label: "Yearly" },
+const CYCLES: Array<{ value: BillingCycle; label: MessageKey }> = [
+  { value: "monthly", label: "ai.inboxItems.monthly" },
+  { value: "quarterly", label: "ai.inboxItems.quarterly" },
+  { value: "half_yearly", label: "ai.inboxItems.every6Months" },
+  { value: "yearly", label: "ai.inboxItems.yearly" },
 ];
 
 /** Turns a recurring or subscription candidate into tracking, prefilled from what was detected. */
@@ -380,6 +414,7 @@ function TrackDialog({
   categories: Category[];
   onClose: () => void;
 }) {
+  const { t } = useLocale();
   const id = useId();
   const router = useRouter();
   const { workspace } = useApp();
@@ -395,6 +430,7 @@ function TrackDialog({
   const [cycle, setCycle] = useState<BillingCycle | "">(CYCLES.some((c) => c.value === cycle0) ? (cycle0 as BillingCycle) : "");
   const [nextDate, setNextDate] = useState(suggestion?.nextRenewalDate ?? data.nextExpected ?? "");
   const [accountId, setAccountId] = useState("");
+  const cycleLabel = CYCLES.find((option) => option.value === cycle)?.label;
   const [categoryId, setCategoryId] = useState("");
   const [autoRenew, setAutoRenew] = useState(suggestion?.autoRenew ?? true);
   const [error, setError] = useState<string | null>(null);
@@ -404,8 +440,8 @@ function TrackDialog({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const minor = amount.trim() ? parseMoneyInput(amount, currency) : null;
-    if (amount.trim() && !minor) return setError(`Enter the amount in ${currency}`);
-    if (!nextDate) return setError("Enter when it's next due");
+    if (amount.trim() && !minor) return setError(t("ai.inboxItems.enterTheAmountInCurrency", { currency: currency }));
+    if (!nextDate) return setError(t("ai.inboxItems.enterWhenItsNextDue"));
     setSaving(true);
     setError(null);
     try {
@@ -423,9 +459,9 @@ function TrackDialog({
         },
       });
       const target = result.subscriptionId ? `/subscriptions/${result.subscriptionId}` : `/commitments?focus=${result.commitmentId}`;
-      toast.success(kind === "subscription" ? "Subscription tracked" : "Commitment tracked", {
-        description: result.purchaseTransactionId ? "The latest charge is linked as its first payment." : undefined,
-        action: { label: "Open", onClick: () => router.push(target) },
+      toast.success(kind === "subscription" ? t("ai.inboxItems.subscriptionTracked") : t("ai.inboxItems.commitmentTracked"), {
+        description: result.purchaseTransactionId ? t("ai.inboxItems.theLatestChargeIsLinkedAsIts") : undefined,
+        action: { label: t("ai.inboxItems.open"), onClick: () => router.push(target) },
       });
       onClose();
       router.refresh();
@@ -441,32 +477,30 @@ function TrackDialog({
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{kind === "subscription" ? "Track as a subscription" : "Track as a commitment"}</DialogTitle>
+            <DialogTitle>{kind === "subscription" ? t("ai.inboxItems.trackAsASubscription") : t("ai.inboxItems.trackAsACommitment")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              {kind === "subscription"
-                ? "You'll be reminded before each renewal, and the charges already paid are linked, not recorded again."
-                : "A scheduled payment on your calendar and in the cash forecast."}
+              {kind === "subscription" ? t("ai.inboxItems.youllBeRemindedBeforeEachRenewalAnd") : t("ai.inboxItems.aScheduledPaymentOnYourCalendarAnd")}
             </p>
             <div className="space-y-1">
-              <Label htmlFor={`${id}-name`}>Name</Label>
+              <Label htmlFor={`${id}-name`}>{t("ai.inboxItems.name")}</Label>
               <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
             <div className="grid grid-cols-[1fr_6rem] gap-3">
               <div className="space-y-1">
-                <Label htmlFor={`${id}-amount`}>Amount each time</Label>
+                <Label htmlFor={`${id}-amount`}>{t("ai.inboxItems.amountEachTime")}</Label>
                 <Input
                   id={`${id}-amount`}
                   inputMode="decimal"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   className="tabular-nums"
-                  placeholder="As detected"
+                  placeholder={t("ai.inboxItems.asDetected")}
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`${id}-currency`}>Currency</Label>
+                <Label htmlFor={`${id}-currency`}>{t("ai.inboxItems.currency")}</Label>
                 <Select value={currency} onValueChange={(v) => typeof v === "string" && setCurrency(v)}>
                   <SelectTrigger id={`${id}-currency`} className="min-w-0">
                     <SelectValue>{currency}</SelectValue>
@@ -483,33 +517,37 @@ function TrackDialog({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor={`${id}-cycle`}>How often</Label>
+                <Label htmlFor={`${id}-cycle`}>{t("ai.inboxItems.howOften")}</Label>
                 <Select value={cycle || null} onValueChange={(v) => typeof v === "string" && setCycle(v as BillingCycle)}>
                   <SelectTrigger id={`${id}-cycle`}>
                     <SelectValue>
-                      {CYCLES.find((c) => c.value === cycle)?.label ?? (data.cadence ? `${CADENCE_LABELS[data.cadence] ?? data.cadence} (detected)` : "Choose")}
+                      {cycleLabel
+                        ? t(cycleLabel)
+                        : data.cadence
+                          ? t("ai.inboxItems.cadenceDetected", { cadence: cadenceLabel(data.cadence, t) })
+                          : t("ai.inboxItems.choose")}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {CYCLES.map((c) => (
                       <SelectItem key={c.value} value={c.value}>
-                        {c.label}
+                        {t(c.label)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`${id}-next`}>Next due</Label>
+                <Label htmlFor={`${id}-next`}>{t("ai.inboxItems.nextDue")}</Label>
                 <Input id={`${id}-next`} type="date" value={nextDate} onChange={(e) => setNextDate(e.target.value)} required />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor={`${id}-account`}>Paid from</Label>
+                <Label htmlFor={`${id}-account`}>{t("ai.inboxItems.paidFrom")}</Label>
                 <Select value={accountId || null} onValueChange={(v) => typeof v === "string" && setAccountId(v)}>
                   <SelectTrigger id={`${id}-account`}>
-                    <SelectValue>{accounts.data?.find((a) => a.id === accountId)?.name ?? "Same as the last charge"}</SelectValue>
+                    <SelectValue>{accounts.data?.find((a) => a.id === accountId)?.name ?? t("ai.inboxItems.sameAsTheLastCharge")}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {(accounts.data ?? []).map((a) => (
@@ -521,10 +559,10 @@ function TrackDialog({
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`${id}-category`}>Category</Label>
+                <Label htmlFor={`${id}-category`}>{t("ai.inboxItems.category")}</Label>
                 <Select value={categoryId || null} onValueChange={(v) => typeof v === "string" && setCategoryId(v)}>
                   <SelectTrigger id={`${id}-category`}>
-                    <SelectValue>{expenseCategories.find((c) => c.id === categoryId)?.name ?? "Same as the last charge"}</SelectValue>
+                    <SelectValue>{expenseCategories.find((c) => c.id === categoryId)?.name ?? t("ai.inboxItems.sameAsTheLastCharge")}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {expenseCategories.map((c) => (
@@ -539,7 +577,7 @@ function TrackDialog({
             {kind === "subscription" && (
               <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
                 <Label htmlFor={`${id}-auto`} className="font-normal">
-                  Renews automatically
+                  {t("ai.inboxItems.renewsAutomatically")}
                 </Label>
                 <Switch id={`${id}-auto`} checked={autoRenew} onCheckedChange={setAutoRenew} />
               </div>
@@ -552,10 +590,10 @@ function TrackDialog({
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              Cancel
+              {t("ai.inboxItems.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              Track it
+              {t("ai.inboxItems.trackIt")}
             </Button>
           </DialogFooter>
         </form>

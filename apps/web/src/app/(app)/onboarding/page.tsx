@@ -1,9 +1,13 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import { redirect } from "next/navigation";
 import { OnboardingForm } from "@/components/onboarding/onboarding-form";
 import { api } from "@/lib/api/server";
 import type { CurrentWorkspace, Me } from "@/lib/api/types";
 
-export const metadata = { title: "Set up your books" };
+export async function generateMetadata() {
+  return { title: translate(await getRequestLocale(), "routes.setupBooks") };
+}
 
 export default async function Page() {
   const [me, current] = await Promise.all([api<Me>("/me"), api<CurrentWorkspace>("/workspaces/current")]);

@@ -12,6 +12,8 @@ import type { AiStatusView, AiUsageReportView, InboxItemView } from "@/lib/api/t
 import type { SubscriptionAnalytics } from "@/lib/api/types/planning";
 import { cn } from "@/lib/cn";
 import { formatMonth } from "@/lib/format-client";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { transactionsHref, usd } from "./shared";
 
 type Period = { range: { from: string; to: string }; statement: Statement; categories: CategoryShare[] };
@@ -42,11 +44,12 @@ export function InsightsView({
   aiStatus: AiStatusView | null;
   today: string;
 }) {
+  const { t, locale } = useLocale();
   const { money, isBusiness, canManage } = useApp();
   const now = current.statement;
   const before = previous.statement;
-  const span = `${formatDay(current.range.from, "short")} – ${formatDay(current.range.to, "short")}`;
-  const priorSpan = `${formatDay(previous.range.from, "short")} – ${formatDay(previous.range.to, "short")}`;
+  const span = `${formatDay(current.range.from, "short", locale)} – ${formatDay(current.range.to, "short", locale)}`;
+  const priorSpan = `${formatDay(previous.range.from, "short", locale)} – ${formatDay(previous.range.to, "short", locale)}`;
 
   const changes = mergeCategories(current.categories, previous.categories).slice(0, 6);
   const trend = monthly.map((point) => ({
@@ -54,28 +57,25 @@ export function InsightsView({
     income: point.income,
     expenses: point.expenses,
   }));
-  const question = encodeURIComponent(
-    isBusiness ? "Why did my costs change this month compared with last month?" : "What changed in my spending this month compared with last month?",
-  );
+  const question = encodeURIComponent(isBusiness ? t("ai.insightsView.costsPrompt") : t("ai.insightsView.spendingPrompt"));
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold">Insights</h1>
-          <p className="text-sm text-muted-foreground">
-            This month so far ({span}) against the same days last month ({priorSpan}). Figures come from posted transactions only.
-          </p>
+          <h1 className="text-xl font-semibold">{t("ai.insightsView.insights")}</h1>
+          <p className="text-sm text-muted-foreground">{t("ai.insightsView.comparison", { current: span, previous: priorSpan })}</p>
         </div>
         <Button size="sm" variant="outline" render={<Link href={`/ai/copilot?q=${question}`} />}>
-          <Bot className="size-3.5" /> Ask the copilot
+          <Bot className="size-3.5" />
+          {t("ai.insightsView.askTheCopilot")}
         </Button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           icon={ArrowUpRight}
-          label={isBusiness ? "Costs so far" : "Spending so far"}
+          label={isBusiness ? t("ai.insightsView.costsSoFar") : t("ai.insightsView.spendingSoFar")}
           value={money(now.expenses, undefined, { trimZeroFraction: true })}
           hint={
             <span className="inline-flex items-center gap-1.5">
@@ -87,7 +87,7 @@ export function InsightsView({
         />
         <StatCard
           icon={ArrowDownLeft}
-          label={isBusiness ? "Revenue so far" : "Income so far"}
+          label={isBusiness ? t("ai.insightsView.revenueSoFar") : t("ai.insightsView.incomeSoFar")}
           value={money(now.income, undefined, { trimZeroFraction: true })}
           hint={
             <span className="inline-flex items-center gap-1.5">
@@ -99,44 +99,44 @@ export function InsightsView({
         />
         <StatCard
           icon={Scale}
-          label="Net"
+          label={t("ai.insightsView.net")}
           value={money(now.net, undefined, { trimZeroFraction: true, signed: true })}
           valueClassName={now.net < 0 ? "text-red-600 dark:text-red-400" : undefined}
-          hint={`same days last month: ${money(before.net, undefined, { compact: true, signed: true })}`}
+          hint={t("ai.insightsView.sameDaysLastMonthAmount", { amount: money(before.net, undefined, { compact: true, signed: true }) })}
           href={`/transactions?from=${current.range.from}&to=${current.range.to}`}
         />
         <StatCard
           icon={PiggyBank}
-          label={isBusiness ? "Net margin" : "Savings rate"}
+          label={isBusiness ? t("ai.insightsView.netMargin") : t("ai.insightsView.savingsRate")}
           value={now.rate === null ? "—" : `${now.rate}%`}
-          hint={before.rate === null ? "no income last month" : `${before.rate}% same days last month`}
+          hint={before.rate === null ? t("ai.insightsView.noIncomeLastMonth") : t("ai.insightsView.rateSameDaysLastMonth", { rate: before.rate })}
           href="/reports"
         />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
         <Section
-          title="Six months"
-          hint="Income and spending per month; the current month is so far."
+          title={t("ai.insightsView.sixMonths")}
+          hint={t("ai.insightsView.incomeAndSpendingPerMonthTheCurrent")}
           className="lg:col-span-3"
           href="/reports?tab=summary&period=last_12_months"
-          linkLabel="Reports"
+          linkLabel={t("ai.insightsView.reports")}
         >
           <TrendChart
             data={trend}
             series={[
-              { key: "income", label: isBusiness ? "Revenue" : "Income", color: SERIES.primary },
-              { key: "expenses", label: isBusiness ? "Costs" : "Spending", color: SERIES.secondary },
+              { key: "income", label: isBusiness ? t("ai.insightsView.revenue") : t("ai.insightsView.income"), color: SERIES.primary },
+              { key: "expenses", label: isBusiness ? t("ai.insightsView.costs") : t("ai.insightsView.spending"), color: SERIES.secondary },
             ]}
             format={(value) => money(value, undefined, { trimZeroFraction: true })}
             axisFormat={(value) => money(value, undefined, { compact: true })}
-            labelFormat={(label) => `${formatMonth(label)}${label === today.slice(0, 7) ? " (so far)" : ""}`}
-            tickFormat={(label) => formatMonth(label, "en-GB", true)}
+            labelFormat={(label) => `${formatMonth(label, locale)}${label === today.slice(0, 7) ? t("ai.insightsView.soFar") : ""}`}
+            tickFormat={(label) => formatMonth(label, locale, true)}
             height={220}
           />
         </Section>
 
-        <Section title="What moved" hint="Spending categories with the biggest change against the same days last month." className="lg:col-span-2">
+        <Section title={t("ai.insightsView.whatMoved")} hint={t("ai.insightsView.spendingCategoriesWithTheBiggestChangeAgainst")} className="lg:col-span-2">
           {changes.length ? (
             <ul className="divide-y divide-border">
               {changes.map((row) => (
@@ -152,7 +152,7 @@ export function InsightsView({
                           was {money(row.previous, undefined, { trimZeroFraction: true })}
                         </Link>
                       ) : (
-                        "new this month"
+                        t("ai.insightsView.newThisMonth")
                       )}
                     </p>
                   </div>
@@ -172,17 +172,17 @@ export function InsightsView({
               ))}
             </ul>
           ) : (
-            <EmptyNote>No spending in either period yet. Capture a payment and it shows up here.</EmptyNote>
+            <EmptyNote>{t("ai.insightsView.noSpendingInEitherPeriodYetCapture")}</EmptyNote>
           )}
         </Section>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section
-          title="Unusual activity"
-          hint="From the daily check: category spikes, large payments and revenue drops."
+          title={t("ai.insightsView.unusualActivity")}
+          hint={t("ai.insightsView.fromTheDailyCheckCategorySpikesLarge")}
           href="/ai/inbox?show=anomalies"
-          linkLabel="In the inbox"
+          linkLabel={t("ai.insightsView.inbox")}
         >
           {anomalies.length ? (
             <ul className="divide-y divide-border">
@@ -197,12 +197,12 @@ export function InsightsView({
                     </p>
                     {typeof data.expected === "number" && typeof data.actual === "number" && (
                       <p className="ps-6 text-xs text-muted-foreground tabular-nums">
-                        Usually {money(data.expected, data.currency)} · this time {money(data.actual, data.currency)}
+                        {t("ai.insightsView.usually")} {money(data.expected, data.currency)} {t("ai.insightsView.thisTime")} {money(data.actual, data.currency)}
                       </p>
                     )}
                     {href && (
                       <Link href={href} className="ps-6 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-                        View the transactions
+                        {t("ai.insightsView.viewTheTransactions")}
                       </Link>
                     )}
                   </li>
@@ -210,15 +210,15 @@ export function InsightsView({
               })}
             </ul>
           ) : (
-            <EmptyNote>Nothing unusual right now. Each night spending is compared with its own recent pattern.</EmptyNote>
+            <EmptyNote>{t("ai.insightsView.nothingUnusualRightNowEachNightSpending")}</EmptyNote>
           )}
         </Section>
 
         <Section
-          title="Recurring charges not tracked yet"
-          hint="Payments that repeat on a schedule. Track them to be reminded before they renew."
+          title={t("ai.insightsView.recurringChargesNotTrackedYet")}
+          hint={t("ai.insightsView.paymentsThatRepeatOnAScheduleTrack")}
           href="/ai/inbox?show=recurring"
-          linkLabel="Review"
+          linkLabel={t("ai.insightsView.review")}
         >
           {recurring.length ? (
             <ul className="divide-y divide-border">
@@ -230,7 +230,7 @@ export function InsightsView({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm">{item.title}</p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {data.nextExpected ? `Next around ${formatDay(data.nextExpected)} (estimate)` : item.body}
+                        {data.nextExpected ? t("ai.insightsView.nextAroundDateEstimate", { date: formatDay(data.nextExpected, "medium", locale) }) : item.body}
                       </p>
                     </div>
                     {typeof data.amount === "number" && data.currency && (
@@ -243,28 +243,37 @@ export function InsightsView({
               })}
             </ul>
           ) : (
-            <EmptyNote>No untracked recurring charges found. Subscriptions you already track are on the Subscriptions page.</EmptyNote>
+            <EmptyNote>{t("ai.insightsView.noUntrackedRecurringChargesFoundSubscriptionsYou")}</EmptyNote>
           )}
         </Section>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         {subscriptions && (
-          <Section title="Subscriptions" hint="Active subscriptions in your base currency." href="/subscriptions" linkLabel="All subscriptions">
+          <Section
+            title={t("ai.insightsView.subscriptions")}
+            hint={t("ai.insightsView.activeSubscriptionsInYourBaseCurrency")}
+            href="/subscriptions"
+            linkLabel={t("ai.insightsView.allSubscriptions")}
+          >
             <div className="grid grid-cols-3 gap-3">
               <Figure
-                label="A month (equivalent)"
+                label={t("ai.insightsView.aMonthEquivalent")}
                 value={money(subscriptions.monthlyTotal, subscriptions.baseCurrency, { trimZeroFraction: true })}
                 href="/subscriptions"
               />
-              <Figure label="A year" value={money(subscriptions.annualTotal, subscriptions.baseCurrency, { trimZeroFraction: true })} href="/subscriptions" />
-              <Figure label="Active" value={String(subscriptions.activeCount)} href="/subscriptions" />
+              <Figure
+                label={t("ai.insightsView.aYear")}
+                value={money(subscriptions.annualTotal, subscriptions.baseCurrency, { trimZeroFraction: true })}
+                href="/subscriptions"
+              />
+              <Figure label={t("ai.insightsView.active")} value={String(subscriptions.activeCount)} href="/subscriptions" />
             </div>
             {subscriptions.upcoming30.items.length > 0 ? (
               <div className="space-y-1.5">
                 <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <CalendarClock className="size-3.5" /> Renewing in the next 30 days ·{" "}
-                  {money(subscriptions.upcoming30.total, subscriptions.baseCurrency, { trimZeroFraction: true })}
+                  <CalendarClock className="size-3.5" />
+                  {t("ai.insightsView.renewingInTheNext30Days")} {money(subscriptions.upcoming30.total, subscriptions.baseCurrency, { trimZeroFraction: true })}
                 </p>
                 <ul className="divide-y divide-border">
                   {subscriptions.upcoming30.items.slice(0, 4).map((item) => (
@@ -272,7 +281,7 @@ export function InsightsView({
                       <Link href={`/subscriptions/${item.subscriptionId}`} className="flex items-center justify-between gap-3 py-1.5 text-sm hover:underline">
                         <span className="truncate">{item.name}</span>
                         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                          {formatDay(item.date, "short")} · {money(item.amount, item.currency)}
+                          {formatDay(item.date, "short", locale)} · {money(item.amount, item.currency)}
                         </span>
                       </Link>
                     </li>
@@ -280,17 +289,17 @@ export function InsightsView({
                 </ul>
               </div>
             ) : (
-              <EmptyNote>Nothing renews in the next 30 days.</EmptyNote>
+              <EmptyNote>{t("ai.insightsView.nothingRenewsInTheNext30Days")}</EmptyNote>
             )}
           </Section>
         )}
 
         {canManage && usage && (
           <Section
-            title="AI this month"
-            hint="What reading captures and suggestions cost. Rules and merchant memory are free."
+            title={t("ai.insightsView.aiThisMonth")}
+            hint={t("ai.insightsView.whatReadingCapturesAndSuggestionsCostRules")}
             href="/settings/ai"
-            linkLabel="AI settings"
+            linkLabel={t("ai.shared.aiSettings")}
           >
             <AiUsageSummary usage={usage} status={aiStatus} />
           </Section>
@@ -311,6 +320,7 @@ function Figure({ label, value, href }: { label: string; value: string; href: st
 
 /** Spend against the budget and the features behind it. */
 export function AiUsageSummary({ usage, status }: { usage: AiUsageReportView; status: AiStatusView | null }) {
+  const { t } = useLocale();
   const budget = usage.budget;
   const pct = budget.percentUsed ?? 0;
   return (
@@ -318,12 +328,14 @@ export function AiUsageSummary({ usage, status }: { usage: AiUsageReportView; st
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-2xl font-semibold tabular-nums">{usd(usage.totals.costUsd, 2)}</span>
-          <span className="text-xs text-muted-foreground">{budget.limitUsd === null ? "no monthly limit" : `of ${usd(budget.limitUsd, 2)} budget`}</span>
+          <span className="text-xs text-muted-foreground">
+            {budget.limitUsd === null ? t("ai.insightsView.noMonthlyLimit") : t("ai.insightsView.ofAmountBudget", { amount: usd(budget.limitUsd, 2) })}
+          </span>
         </div>
         {budget.limitUsd !== null && <ProgressBar value={pct} tone={pct >= 90 ? "danger" : pct >= 70 ? "warn" : "default"} />}
         <p className="text-xs text-muted-foreground">
-          {usage.totals.providerCalls} model call{usage.totals.providerCalls === 1 ? "" : "s"}
-          {usage.totals.blocked > 0 && ` · ${usage.totals.blocked} skipped (AI off or budget)`}
+          {t("ai.insightsView.modelCalls", { count: usage.totals.providerCalls })}
+          {usage.totals.blocked > 0 && t("ai.insightsView.countSkippedAiOffOrBudget", { count: usage.totals.blocked })}
           {status?.model && ` · ${status.model}`}
         </p>
       </div>
@@ -333,7 +345,7 @@ export function AiUsageSummary({ usage, status }: { usage: AiUsageReportView; st
             <li key={row.feature} className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 truncate">
                 <Sparkles className="size-3.5 text-violet-500" />
-                {FEATURE_LABELS[row.feature] ?? row.feature}
+                {featureLabel(row.feature, t)}
               </span>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                 {row.calls} · {usd(row.costUsd)}
@@ -346,13 +358,13 @@ export function AiUsageSummary({ usage, status }: { usage: AiUsageReportView; st
   );
 }
 
-export const FEATURE_LABELS: Record<string, string> = {
-  "capture.extract": "Reading captures",
-  classify: "Category suggestions",
-  "report.narrative": "Report summaries",
-  summarize: "Summaries",
-  generate: "Writing",
-  copilot: "Copilot",
+const FEATURE_LABELS: Partial<Record<string, MessageKey>> = {
+  "capture.extract": "ai.insightsView.readingCaptures",
+  classify: "ai.insightsView.categorySuggestions",
+  "report.narrative": "ai.insightsView.reportSummaries",
+  summarize: "ai.insightsView.summaries",
+  generate: "ai.insightsView.writing",
+  copilot: "ai.insightsView.copilot",
 };
 
 type CategoryChange = {
@@ -366,6 +378,11 @@ type CategoryChange = {
   currentHref: string | null;
   previousHref: string | null;
 };
+
+export function featureLabel(feature: string, t: ReturnType<typeof useLocale>["t"]) {
+  const key = FEATURE_LABELS[feature];
+  return key ? t(key) : feature;
+}
 
 function mergeCategories(current: CategoryShare[], previous: CategoryShare[]): CategoryChange[] {
   const rows = new Map<string, CategoryChange>();

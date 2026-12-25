@@ -1,8 +1,13 @@
+"use client";
+
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import Link from "next/link";
+import { relativeTime } from "@/components/accounts/relative-time";
 import { Section } from "@/components/app/blocks";
 import { cn } from "@/lib/cn";
 import { formatDateTime, timeAgo } from "@/lib/format";
+import { formatDate, formatNumber, isolateText } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 
 export type AdminSystem = {
   version: string;
@@ -16,9 +21,6 @@ export type AdminSystem = {
   schedules: Array<{ name: string; lastSlot: string; runs: number }>;
   observability: { errorReporting: boolean; logFormat: string; trustProxy: string };
 };
-
-const uptime = (seconds: number) =>
-  seconds < 3600 ? `${Math.round(seconds / 60)} min` : seconds < 86_400 ? `${Math.round(seconds / 3600)} h` : `${Math.round(seconds / 86_400)} days`;
 
 function Row({ label, ok, children }: { label: string; ok?: boolean; children: React.ReactNode }) {
   return (
@@ -35,35 +37,64 @@ function Row({ label, ok, children }: { label: string; ok?: boolean; children: R
 
 /** Admin overview: whether this installation is healthy — migrations, database, worker, schedules, error reporting. */
 export function SystemStatus({ data }: { data: AdminSystem }) {
+  const { locale, t } = useLocale();
   const heartbeat = data.worker.heartbeat;
   const pending = data.migrations?.pending ?? [];
+  const number = (value: number) => formatNumber(value, locale);
+  const age = (value: string) => locale === "en" ? timeAgo(value) : relativeTime(value, locale);
+  const timestamp = (value: number) => locale === "en"
+    ? formatDateTime(new Date(value).toISOString())
+    : formatDate(value, locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const seconds = data.uptimeSeconds;
+  const uptime = seconds < 3600
+    ? t("admin.status.minutes", { count: number(Math.round(seconds / 60)) })
+    : seconds < 86_400
+      ? t("admin.status.hours", { count: number(Math.round(seconds / 3600)) })
+      : t("admin.status.days", { count: number(Math.round(seconds / 86_400)) });
+  const summary = t("admin.status.summary", {
+    version: isolateText(data.version),
+    environment: isolateText(data.environment),
+    node: isolateText(data.node),
+    uptime,
+  });
   return (
-    <Section title="System health" hint={`Version ${data.version} · ${data.environment} · Node ${data.node} · up ${uptime(data.uptimeSeconds)}`}>
+    <Section title={t("admin.status.title")} hint={summary}>
       <div className="grid gap-x-8 md:grid-cols-2">
         <dl>
-          <Row label="Ready for traffic" ok={data.ready}>
-            {data.ready ? "Yes" : "No — see migrations"}
+          <Row label={t("admin.status.ready")} ok={data.ready}>
+            {t(data.ready ? "admin.status.yes" : "admin.status.notReady")}
           </Row>
-          <Row label="Database" ok={data.database.ok}>
-            {data.database.ok ? `${data.database.latencyMs} ms · pool ${data.database.poolMax}` : "Unreachable"}
+          <Row label={t("admin.status.database")} ok={data.database.ok}>
+            {data.database.ok
+              ? t("admin.status.databaseDetails", { latency: number(data.database.latencyMs), poolMax: number(data.database.poolMax) })
+              : t("admin.status.unreachable")}
           </Row>
-          <Row label="Migrations" ok={pending.length === 0 && data.migrations !== null}>
+          <Row label={t("admin.status.migrations")} ok={pending.length === 0 && data.migrations !== null}>
             {data.migrations
               ? pending.length
-                ? `${pending.length} pending: ${pending.join(", ")}`
-                : `${data.migrations.applied} applied${data.migrations.lastAppliedAt ? ` · last ${formatDateTime(new Date(data.migrations.lastAppliedAt).toISOString())}` : ""}`
-              : "Unknown"}
+                ? t("admin.status.pending", { count: number(pending.length), names: isolateText(pending.join(", ")) })
+                : data.migrations.lastAppliedAt
+                  ? t("admin.status.appliedWithDate", { count: number(data.migrations.applied), date: timestamp(data.migrations.lastAppliedAt) })
+                  : t("admin.status.applied", { count: number(data.migrations.applied) })
+              : t("admin.status.unknown")}
           </Row>
         </dl>
         <dl>
-          <Row label={`Worker (${data.worker.mode})`} ok={Boolean(heartbeat?.healthy)}>
-            {heartbeat ? `${heartbeat.healthy ? "Running" : "Silent"} · last beat ${timeAgo(heartbeat.at)}` : "No heartbeat yet"}
+          <Row label={t("admin.status.worker", { mode: isolateText(data.worker.mode) })} ok={Boolean(heartbeat?.healthy)}>
+            {heartbeat
+              ? t(heartbeat.healthy ? "admin.status.running" : "admin.status.silent", { when: age(heartbeat.at) })
+              : t("admin.status.noHeartbeat")}
           </Row>
-          <Row label="Error reporting" ok={data.observability.errorReporting}>
-            {data.observability.errorReporting ? "Sentry on" : "Off (set SENTRY_DSN)"}
+          <Row label={t("admin.status.errorReporting")} ok={data.observability.errorReporting}>
+            {data.observability.errorReporting
+              ? t("admin.status.sentryOn")
+              : t("admin.status.sentryOff", { setting: isolateText("SENTRY_DSN") })}
           </Row>
-          <Row label="Logs">
-            {data.observability.logFormat === "json" ? "JSON" : "Text"} · trust proxy {data.observability.trustProxy}
+          <Row label={t("admin.status.logs")}>
+            {t("admin.status.logDetails", {
+              format: data.observability.logFormat === "json" ? isolateText("JSON") : t("admin.status.text"),
+              value: isolateText(data.observability.trustProxy),
+            })}
           </Row>
         </dl>
       </div>
@@ -76,9 +107,9 @@ export function SystemStatus({ data }: { data: AdminSystem }) {
               className={cn(
                 "rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground",
               )}
-              title={`${schedule.runs} runs`}
+              title={t("admin.status.runs", { count: number(schedule.runs) })}
             >
-              {schedule.name} · {timeAgo(schedule.lastSlot)}
+              {t("admin.status.schedule", { name: isolateText(schedule.name), when: age(schedule.lastSlot) })}
             </Link>
           ))}
         </div>

@@ -1,18 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { LocaleProvider } from "@/lib/locale-context";
-import { getDirection } from "@/lib/i18n";
+import { getDirection, translate } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/locale-server";
 import { ToastProvider } from "@/components/ui/toast";
 import { ThemeScript } from "./theme-script";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: { default: "FinanceOS", template: "%s · FinanceOS" },
-  description: "Your personal and business finances in one place: capture, connect, understand, act.",
-  applicationName: "FinanceOS",
-  icons: { icon: "/icon.svg" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getRequestLocale();
+  return {
+    title: { default: "FinanceOS", template: "%s · FinanceOS" },
+    description: translate(locale, "common.siteDescription"),
+    applicationName: "FinanceOS",
+    icons: { icon: "/icon.svg" },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

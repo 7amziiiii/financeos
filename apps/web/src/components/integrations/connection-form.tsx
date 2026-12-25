@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/lib/locale-context";
+
 import { CircleAlert, CircleCheck, ExternalLink, KeyRound, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -40,7 +42,7 @@ export function valuesFromConfig(fields: FieldSpec[], config: Record<string, unk
 }
 
 /** Turns form values into the API's shape; returns per-field errors instead of throwing. */
-function toPayload(fields: FieldSpec[], values: Values, section: "credentials" | "config", options: { keepEmpty?: boolean } = {}) {
+function toPayload(t: ReturnType<typeof useLocale>["t"], fields: FieldSpec[], values: Values, section: "credentials" | "config", options: { keepEmpty?: boolean } = {}) {
   const out: Record<string, unknown> = {};
   const errors: FieldErrors = {};
   for (const field of fields) {
@@ -51,8 +53,8 @@ function toPayload(fields: FieldSpec[], values: Values, section: "credentials" |
     }
     const text = typeof value === "string" ? value.trim() : "";
     if (!text) {
-      if (field.required && section === "config") errors[`${section}.${field.key}`] = `${field.label} is required`;
-      if (field.required && section === "credentials" && !options.keepEmpty) errors[`${section}.${field.key}`] = `${field.label} is required`;
+      if (field.required && section === "config") errors[`${section}.${field.key}`] = t("integrations.connectionForm.requiredField", { field: field.label });
+      if (field.required && section === "credentials" && !options.keepEmpty) errors[`${section}.${field.key}`] = t("integrations.connectionForm.requiredField", { field: field.label });
       if (section === "config" && options.keepEmpty) out[field.key] = null;
       continue;
     }
@@ -60,11 +62,11 @@ function toPayload(fields: FieldSpec[], values: Values, section: "credentials" |
       try {
         out[field.key] = JSON.parse(text);
       } catch {
-        errors[`${section}.${field.key}`] = "This is not valid JSON";
+        errors[`${section}.${field.key}`] = t("integrations.connectionForm.thisIsNotValidJson");
       }
     } else if (field.type === "number") {
       const number = Number(text);
-      if (!Number.isFinite(number)) errors[`${section}.${field.key}`] = "Enter a number";
+      if (!Number.isFinite(number)) errors[`${section}.${field.key}`] = t("integrations.connectionForm.enterANumber");
       else out[field.key] = number;
     } else out[field.key] = text;
   }
@@ -72,8 +74,8 @@ function toPayload(fields: FieldSpec[], values: Values, section: "credentials" |
 }
 
 /** API validation issues (`credentials.secretKey`, `config.endpoints.0.path`) keyed by the field they belong to. */
-function issuesByField(error: unknown): { fields: FieldErrors; message: string } {
-  if (!(error instanceof ApiError)) return { fields: {}, message: error instanceof Error ? error.message : "Something went wrong. Try again." };
+function issuesByField(t: ReturnType<typeof useLocale>["t"], error: unknown): { fields: FieldErrors; message: string } {
+  if (!(error instanceof ApiError)) return { fields: {}, message: error instanceof Error ? error.message : t("integrations.connectionForm.somethingWentWrongTryAgain") };
   const fields: FieldErrors = {};
   for (const issue of error.body?.issues ?? []) {
     const [section, key] = issue.path.split(".");
@@ -97,6 +99,7 @@ export function FieldInput({
   accounts: Account[];
   placeholder?: string;
 }) {
+  const { t } = useLocale();
   const id = useId();
   const text = typeof value === "string" ? value : "";
   const help = field.help && <p className="text-[11px] leading-snug text-muted-foreground">{field.help}</p>;
@@ -122,10 +125,10 @@ export function FieldInput({
     control = (
       <Select value={text || NONE} onValueChange={(v) => typeof v === "string" && onChange(v === NONE ? "" : v)}>
         <SelectTrigger id={id} aria-invalid={invalid}>
-          <SelectValue>{current?.label ?? (field.type === "account" ? "No account" : "Choose…")}</SelectValue>
+          <SelectValue>{current?.label ?? (field.type === "account" ? t("integrations.connectionForm.noAccount") : t("integrations.connectionForm.choose"))}</SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {!field.required && <SelectItem value={NONE}>{field.type === "account" ? "No account" : "Not set"}</SelectItem>}
+          {!field.required && <SelectItem value={NONE}>{field.type === "account" ? t("integrations.connectionForm.noAccount") : t("integrations.connectionForm.notSet")}</SelectItem>}
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}
@@ -187,13 +190,14 @@ function SectionTitle({ icon: Icon, children, hint }: { icon?: typeof KeyRound; 
 }
 
 function TrustChoice({ value, onChange }: { value: TrustLevel; onChange: (value: TrustLevel) => void }) {
+  const { t } = useLocale();
   const options: Array<{ value: TrustLevel; title: string; body: string }> = [
-    { value: "review", title: "Review first", body: "Records arrive as drafts. You confirm them before they touch balances." },
-    { value: "trusted", title: "Post automatically", body: "Records post straight to the ledger. Possible duplicates still wait for you." },
+    { value: "review", title: t("integrations.connectionForm.reviewFirst"), body: t("integrations.connectionForm.recordsArriveAsDraftsYouConfirm") },
+    { value: "trusted", title: t("integrations.connectionForm.postAutomatically"), body: t("integrations.connectionForm.recordsPostStraightToTheLedger") },
   ];
   return (
     <fieldset className="grid gap-2 sm:grid-cols-2">
-      <legend className="sr-only">How new records arrive</legend>
+      <legend className="sr-only">{t("integrations.connectionForm.howNewRecordsArrive")}</legend>
       {options.map((option) => (
         <button
           key={option.value}
@@ -214,18 +218,19 @@ function TrustChoice({ value, onChange }: { value: TrustLevel; onChange: (value:
 }
 
 function FrequencySelect({ value, onChange }: { value: SyncFrequency; onChange: (value: SyncFrequency) => void }) {
+  const { t } = useLocale();
   const id = useId();
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>Sync</Label>
+      <Label htmlFor={id}>{t("integrations.connectionForm.sync")}</Label>
       <Select value={value} onValueChange={(v) => typeof v === "string" && onChange(v as SyncFrequency)}>
         <SelectTrigger id={id}>
-          <SelectValue>{FREQUENCY_LABEL[value]}</SelectValue>
+          <SelectValue>{t(FREQUENCY_LABEL[value]!)}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {(["hourly", "daily", "manual"] as const).map((frequency) => (
             <SelectItem key={frequency} value={frequency}>
-              {FREQUENCY_LABEL[frequency]}
+              {t(FREQUENCY_LABEL[frequency]!)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -245,19 +250,20 @@ function AccountSelect({
   accounts: Account[];
   entry: Pick<CatalogEntry, "requiresAccount" | "createsAccount">;
 }) {
+  const { t } = useLocale();
   const id = useId();
   const label =
-    value === AUTO ? "Create one automatically" : value === NONE ? "No default account" : (accounts.find((a) => a.id === value)?.name ?? "Choose an account");
+    value === AUTO ? t("integrations.connectionForm.createOneAutomatically") : value === NONE ? t("integrations.connectionForm.noDefaultAccount") : (accounts.find((a) => a.id === value)?.name ?? t("integrations.connectionForm.chooseAnAccount"));
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>Account{entry.requiresAccount && !entry.createsAccount && <span className="text-muted-foreground"> *</span>}</Label>
+      <Label htmlFor={id}>{t("integrations.connectionForm.account")}{entry.requiresAccount && !entry.createsAccount && <span className="text-muted-foreground"> *</span>}</Label>
       <Select value={value} onValueChange={(v) => typeof v === "string" && onChange(v)}>
         <SelectTrigger id={id}>
           <SelectValue>{label}</SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {entry.createsAccount && <SelectItem value={AUTO}>Create one automatically</SelectItem>}
-          {!entry.requiresAccount && <SelectItem value={NONE}>No default account</SelectItem>}
+          {entry.createsAccount && <SelectItem value={AUTO}>{t("integrations.connectionForm.createOneAutomatically")}</SelectItem>}
+          {!entry.requiresAccount && <SelectItem value={NONE}>{t("integrations.connectionForm.noDefaultAccount")}</SelectItem>}
           {accounts.map((account) => (
             <SelectItem key={account.id} value={account.id}>
               {account.name} · {account.currency}
@@ -267,26 +273,27 @@ function AccountSelect({
       </Select>
       <p className="text-[11px] leading-snug text-muted-foreground">
         {entry.createsAccount
-          ? "Where records land. We can create a matching account (with the right currency) for you."
+          ? t("integrations.connectionForm.whereRecordsLandWeCanCreate")
           : entry.requiresAccount
-            ? "Where records land."
-            : "Where records land when the source does not name an account. Without one, records wait for you to choose."}
+            ? t("integrations.connectionForm.whereRecordsLand")
+            : t("integrations.connectionForm.whereRecordsLandWhenTheSource")}
       </p>
     </div>
   );
 }
 
 function ProjectSelect({ value, onChange, projects }: { value: string; onChange: (value: string) => void; projects: Project[] }) {
+  const { t } = useLocale();
   const id = useId();
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>Project</Label>
+      <Label htmlFor={id}>{t("integrations.connectionForm.project")}</Label>
       <Select value={value} onValueChange={(v) => typeof v === "string" && onChange(v)}>
         <SelectTrigger id={id}>
-          <SelectValue>{value === NONE ? "No default project" : (projects.find((p) => p.id === value)?.name ?? "Project")}</SelectValue>
+          <SelectValue>{value === NONE ? t("integrations.connectionForm.noDefaultProject") : (projects.find((p) => p.id === value)?.name ?? t("integrations.connectionForm.project"))}</SelectValue>
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NONE}>No default project</SelectItem>
+          <SelectItem value={NONE}>{t("integrations.connectionForm.noDefaultProject")}</SelectItem>
           {projects.map((project) => (
             <SelectItem key={project.id} value={project.id}>
               {project.name}
@@ -294,7 +301,7 @@ function ProjectSelect({ value, onChange, projects }: { value: string; onChange:
           ))}
         </SelectContent>
       </Select>
-      <p className="text-[11px] text-muted-foreground">Records without a project of their own are assigned to this one.</p>
+      <p className="text-[11px] text-muted-foreground">{t("integrations.connectionForm.recordsWithoutAProjectOfTheir")}</p>
     </div>
   );
 }
@@ -310,14 +317,14 @@ function ErrorNote({ children }: { children: ReactNode }) {
 
 /** URL and secret of a webhook endpoint, shown once. */
 export function WebhookRevealPanel({ reveal, providerName }: { reveal: WebhookReveal; providerName: string }) {
+  const { t } = useLocale();
   if (reveal.secretSource === "provider") {
     return (
       <div className="space-y-2 rounded-lg border border-border p-3">
-        <p className="text-sm font-medium">Webhook endpoint</p>
-        <CopyField label="Endpoint URL" value={reveal.url} />
+        <p className="text-sm font-medium">{t("integrations.connectionForm.webhookEndpoint")}</p>
+        <CopyField label={t("integrations.connectionForm.endpointUrl")} value={reveal.url} />
         <p className="text-xs text-muted-foreground">
-          Add this URL as a webhook endpoint in {providerName}, then paste the signing secret {providerName} gives you into this connection&apos;s credentials.
-          Events are verified with that secret{reveal.signatureHeader ? ` (${reveal.signatureHeader} header)` : ""}.
+          {t("integrations.connectionForm.addThisUrlAsAWebhook")}{" "}{providerName}{t("integrations.connectionForm.thenPasteTheSigningSecret")}{" "}{providerName}{" "}{t("integrations.connectionForm.givesYouIntoThisConnectionS")}{reveal.signatureHeader ? ` (${reveal.signatureHeader} header)` : ""}.
         </p>
       </div>
     );
@@ -326,16 +333,16 @@ export function WebhookRevealPanel({ reveal, providerName }: { reveal: WebhookRe
     <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
       <p className="flex items-center gap-1.5 text-sm font-medium">
         <ShieldCheck className="size-4 text-amber-600 dark:text-amber-400" />
-        Webhook endpoint and signing secret
+        {t("integrations.connectionForm.webhookEndpointAndSigningSecret")}
       </p>
-      <CopyField label="Endpoint URL" value={reveal.url} />
+      <CopyField label={t("integrations.connectionForm.endpointUrl")} value={reveal.url} />
       <CopyField
-        label="Signing secret"
+        label={t("integrations.connectionForm.signingSecret")}
         value={reveal.secret}
         secret
-        hint="Copy it now: you won't see this secret again. Rotate it from the connection if it is ever lost."
+        hint={t("integrations.connectionForm.copyItNowYouWonT")}
       />
-      {reveal.signatureHeader && <p className="text-[11px] text-muted-foreground">Signatures arrive in the {reveal.signatureHeader} header.</p>}
+      {reveal.signatureHeader && <p className="text-[11px] text-muted-foreground">{t("integrations.connectionForm.signaturesArriveInThe")}{" "}{reveal.signatureHeader}{" "}{t("integrations.connectionForm.header")}</p>}
     </div>
   );
 }
@@ -354,6 +361,7 @@ export function ConnectDialog({
   accounts: Account[];
   projects: Project[];
 }) {
+  const { t } = useLocale();
   const router = useRouter();
   const { isBusiness } = useApp();
   const nameId = useId();
@@ -394,13 +402,13 @@ export function ConnectDialog({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    const creds = toPayload(entry.credentialFields, credentials, "credentials");
-    const settings = toPayload(entry.configFields, config, "config");
+    const creds = toPayload(t, entry.credentialFields, credentials, "credentials");
+    const settings = toPayload(t, entry.configFields, config, "config");
     const errors = { ...creds.errors, ...settings.errors };
     setFieldErrors(errors);
     if (Object.keys(errors).length) return;
     if (entry.requiresAccount && !entry.createsAccount && (accountId === AUTO || accountId === NONE))
-      return setError("Choose the account these records land in");
+      return setError(t("integrations.connectionForm.chooseTheAccountTheseRecordsLand"));
     setSaving(true);
     try {
       const data = await clientApi<ConnectResult>("/integrations", {
@@ -421,7 +429,7 @@ export function ConnectDialog({
       invalidateApiCache("/accounts");
       router.refresh();
     } catch (err) {
-      const parsed = issuesByField(err);
+      const parsed = issuesByField(t, err);
       setFieldErrors(parsed.fields);
       setError(parsed.message);
     } finally {
@@ -437,14 +445,14 @@ export function ConnectDialog({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <CircleCheck className="size-5 text-emerald-600 dark:text-emerald-400" />
-                {result.connection.name} is connected
+                {result.connection.name}{" "}{t("integrations.connectionForm.isConnected")}
               </DialogTitle>
-              <DialogDescription>{result.validation?.message ?? `${entry.displayName} is ready.`}</DialogDescription>
+              <DialogDescription>{result.validation?.message ?? t("integrations.connectionForm.providerReady", { name: entry.displayName })}</DialogDescription>
             </DialogHeader>
             <DialogPanel className="space-y-3">
               {result.createdAccount && (
                 <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm">
-                  Records land in a new account,{" "}
+                  {t("integrations.connectionForm.recordsLandInANewAccount")}{" "}
                   <Link href={`/accounts/${result.createdAccount.id}`} className="font-medium underline-offset-4 hover:underline">
                     {result.createdAccount.name}
                   </Link>{" "}
@@ -453,28 +461,28 @@ export function ConnectDialog({
               )}
               {result.initialSyncRunId && (
                 <p className="rounded-lg bg-sky-500/10 px-3 py-2 text-sm text-sky-700 dark:text-sky-300">
-                  The first sync has started.{" "}
+                  {t("integrations.connectionForm.theFirstSyncHasStarted")}{" "}
                   <Link
                     href={`/integrations/${result.connection.id}?tab=runs&run=${result.initialSyncRunId}`}
                     className="font-medium underline underline-offset-4"
                   >
-                    Follow its progress
+                    {t("integrations.connectionForm.followItsProgress")}
                   </Link>
                 </p>
               )}
               {result.webhook && <WebhookRevealPanel reveal={result.webhook} providerName={entry.displayName} />}
               {result.connection.trustLevel === "review" && (
                 <p className="text-xs text-muted-foreground">
-                  Imported records arrive as drafts to review. Switch the connection to “Post automatically” once you trust it.
+                  {t("integrations.connectionForm.importedRecordsArriveAsDraftsTo")}
                 </p>
               )}
             </DialogPanel>
             <DialogFooter>
               <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-                Done
+                {t("integrations.connectionForm.done")}
               </Button>
               <Button size="sm" onClick={() => router.push(`/integrations/${result.connection.id}`)}>
-                Open connection
+                {t("integrations.connectionForm.openConnection")}
               </Button>
             </DialogFooter>
           </>
@@ -484,20 +492,20 @@ export function ConnectDialog({
               <div className="flex items-center gap-3">
                 <ProviderTile icon={entry.icon} category={entry.category} size="lg" />
                 <div className="min-w-0">
-                  <DialogTitle>Connect {entry.displayName}</DialogTitle>
+                  <DialogTitle>{t("integrations.connectionForm.connect")}{" "}{entry.displayName}</DialogTitle>
                   <DialogDescription className="line-clamp-2">{entry.description}</DialogDescription>
                 </div>
               </div>
             </DialogHeader>
             <DialogPanel className="space-y-3">
               <div className="space-y-1">
-                <Label htmlFor={nameId}>Name</Label>
+                <Label htmlFor={nameId}>{t("integrations.connectionForm.name")}</Label>
                 <Input id={nameId} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={entry.displayName} />
               </div>
               {entry.credentialFields.length > 0 && (
                 <>
-                  <SectionTitle icon={KeyRound} hint="Encrypted as soon as they arrive and never shown again.">
-                    Credentials
+                  <SectionTitle icon={KeyRound} hint={t("integrations.connectionForm.encryptedAsSoonAsTheyArrive")}>
+                    {t("integrations.connectionForm.credentials")}
                   </SectionTitle>
                   {entry.credentialFields.map((field) => (
                     <FieldInput
@@ -513,7 +521,7 @@ export function ConnectDialog({
               )}
               {entry.configFields.length > 0 && (
                 <>
-                  <SectionTitle>Settings</SectionTitle>
+                  <SectionTitle>{t("integrations.connectionForm.settings")}</SectionTitle>
                   {entry.configFields.map((field) => (
                     <FieldInput
                       key={field.key}
@@ -526,22 +534,22 @@ export function ConnectDialog({
                   ))}
                 </>
               )}
-              <SectionTitle>Where records go</SectionTitle>
+              <SectionTitle>{t("integrations.connectionForm.whereRecordsGo")}</SectionTitle>
               <AccountSelect value={accountId} onChange={setAccountId} accounts={accounts} entry={entry} />
               {isBusiness && <ProjectSelect value={projectId} onChange={setProjectId} projects={projects} />}
               {entry.capabilities.sync && <FrequencySelect value={frequency} onChange={setFrequency} />}
               <div className="space-y-1">
-                <Label>How new records arrive</Label>
+                <Label>{t("integrations.connectionForm.howNewRecordsArrive")}</Label>
                 <TrustChoice value={trust} onChange={setTrust} />
               </div>
               {error && <ErrorNote>{error}</ErrorNote>}
             </DialogPanel>
             <DialogFooter>
               <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-                Cancel
+                {t("integrations.connectionForm.cancel")}
               </Button>
               <Button type="submit" size="sm" loading={saving}>
-                {entry.capabilities.testConnection ? "Test and connect" : "Connect"}
+                {entry.capabilities.testConnection ? t("integrations.connectionForm.testAndConnect") : t("integrations.connectionForm.connect")}
               </Button>
             </DialogFooter>
           </form>
@@ -576,6 +584,7 @@ export function EditConnectionDialog({
   reconnect?: boolean;
   onRevealed?: (reveal: WebhookReveal) => void;
 }) {
+  const { t } = useLocale();
   const router = useRouter();
   const { isBusiness } = useApp();
   const nameId = useId();
@@ -611,12 +620,12 @@ export function EditConnectionDialog({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    const settings = toPayload(configFields, config, "config", { keepEmpty: true });
-    const creds = replaceCredentials ? toPayload(credentialFields, credentials, "credentials") : { payload: {}, errors: {} };
+    const settings = toPayload(t, configFields, config, "config", { keepEmpty: true });
+    const creds = replaceCredentials ? toPayload(t, credentialFields, credentials, "credentials") : { payload: {}, errors: {} };
     const errors = { ...settings.errors, ...creds.errors };
     setFieldErrors(errors);
     if (Object.keys(errors).length) return;
-    const original = toPayload(configFields, valuesFromConfig(configFields, connection.config), "config", { keepEmpty: true }).payload;
+    const original = toPayload(t, configFields, valuesFromConfig(configFields, connection.config), "config", { keepEmpty: true }).payload;
     const configChanged = JSON.stringify(original) !== JSON.stringify(settings.payload);
     setSaving(true);
     try {
@@ -633,13 +642,13 @@ export function EditConnectionDialog({
           ...(replaceCredentials ? { credentials: Object.fromEntries(Object.entries(creds.payload).filter(([, v]) => typeof v === "string" && v)) } : {}),
         },
       });
-      toast.success(reconnect ? "Reconnected" : "Connection updated");
+      toast.success(reconnect ? t("integrations.connectionForm.reconnected") : t("integrations.connectionForm.connectionUpdated"));
       invalidateApiCache("/integrations");
       if (data.webhook) onRevealed?.(data.webhook);
       onOpenChange(false);
       router.refresh();
     } catch (err) {
-      const parsed = issuesByField(err);
+      const parsed = issuesByField(t, err);
       setFieldErrors(parsed.fields);
       setError(parsed.message);
     } finally {
@@ -652,32 +661,32 @@ export function EditConnectionDialog({
       <DialogPopup className="w-full max-w-lg">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{reconnect ? `Reconnect ${connection.name}` : `Edit ${connection.name}`}</DialogTitle>
+            <DialogTitle>{reconnect ? t("integrations.connectionForm.reconnectName", { name: connection.name }) : t("integrations.connectionForm.editName", { name: connection.name })}</DialogTitle>
             <DialogDescription>
-              {reconnect ? "Enter the credentials again. History and settings are kept." : `${connection.displayName} · changes apply from the next sync.`}
+              {reconnect ? t("integrations.connectionForm.enterTheCredentialsAgainHistoryAnd") : t("integrations.connectionForm.settingsApplyNextSync", { name: connection.displayName })}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel className="space-y-3">
             <div className="space-y-1">
-              <Label htmlFor={nameId}>Name</Label>
+              <Label htmlFor={nameId}>{t("integrations.connectionForm.name")}</Label>
               <Input id={nameId} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
             </div>
             {(credentialFields.length > 0 || reconnect) && (
               <>
-                <SectionTitle icon={KeyRound} hint="Saved credentials are never shown. Replacing them tests the connection again.">
-                  Credentials
+                <SectionTitle icon={KeyRound} hint={t("integrations.connectionForm.savedCredentialsAreNeverShownReplacing")}>
+                  {t("integrations.connectionForm.credentials")}
                 </SectionTitle>
                 {!reconnect && (
                   <Label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 font-normal">
                     <span>
-                      Replace credentials
+                      {t("integrations.connectionForm.replaceCredentials")}
                       <span className="block text-[11px] text-muted-foreground">
                         {connection.credentials.filter((c) => c.set).length
-                          ? `Saved: ${connection.credentials
+                          ? t("integrations.connectionForm.savedCredentials", { fields: connection.credentials
                               .filter((c) => c.set)
                               .map((c) => `${c.label} ${c.masked ?? ""}`)
-                              .join(", ")}`
-                          : "No credentials saved"}
+                              .join(", ") })
+                          : t("integrations.connectionForm.noCredentialsSaved")}
                       </span>
                     </span>
                     <Switch checked={replaceCredentials} onCheckedChange={setReplaceCredentials} />
@@ -695,13 +704,13 @@ export function EditConnectionDialog({
                     />
                   ))}
                 {replaceCredentials && credentialFields.length === 0 && (
-                  <p className="text-xs text-muted-foreground">{connection.displayName} needs no credentials: saving reconnects it.</p>
+                  <p className="text-xs text-muted-foreground">{connection.displayName}{" "}{t("integrations.connectionForm.needsNoCredentialsSavingReconnectsIt")}</p>
                 )}
               </>
             )}
             {configFields.length > 0 && (
               <>
-                <SectionTitle>Settings</SectionTitle>
+                <SectionTitle>{t("integrations.connectionForm.settings")}</SectionTitle>
                 {configFields.map((field) => (
                   <FieldInput
                     key={field.key}
@@ -714,7 +723,7 @@ export function EditConnectionDialog({
                 ))}
               </>
             )}
-            <SectionTitle>Where records go</SectionTitle>
+            <SectionTitle>{t("integrations.connectionForm.whereRecordsGo")}</SectionTitle>
             <AccountSelect
               value={accountId}
               onChange={setAccountId}
@@ -724,7 +733,7 @@ export function EditConnectionDialog({
             {isBusiness && <ProjectSelect value={projectId} onChange={setProjectId} projects={projects} />}
             {connection.capabilities.sync && <FrequencySelect value={frequency} onChange={setFrequency} />}
             <div className="space-y-1">
-              <Label>How new records arrive</Label>
+              <Label>{t("integrations.connectionForm.howNewRecordsArrive")}</Label>
               <TrustChoice value={trust} onChange={setTrust} />
             </div>
             {entry?.website && (
@@ -734,17 +743,17 @@ export function EditConnectionDialog({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
               >
-                {entry.displayName} website <ExternalLink className="size-3" />
+                {entry.displayName}{" "}{t("integrations.connectionForm.website")}{" "}<ExternalLink className="size-3" />
               </a>
             )}
             {error && <ErrorNote>{error}</ErrorNote>}
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("integrations.connectionForm.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {reconnect ? "Reconnect" : "Save"}
+              {reconnect ? t("integrations.connectionForm.reconnect") : t("integrations.connectionForm.save")}
             </Button>
           </DialogFooter>
         </form>

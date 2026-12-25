@@ -1,9 +1,13 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import type { StorageConfigView } from "@financeos/core";
 import { AdminPage } from "@/components/admin/admin-page";
 import { StorageSettings } from "@/components/admin/storage-settings";
 import { api } from "@/lib/api/server";
 
-export const metadata = { title: "Storage · Admin" };
+export async function generateMetadata() {
+  return { title: translate(await getRequestLocale(), "routes.adminStorage") };
+}
 
 export default async function Page() {
   const view = await api<StorageConfigView>("/admin/storage");

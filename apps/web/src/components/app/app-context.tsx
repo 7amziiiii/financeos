@@ -1,6 +1,7 @@
 "use client";
 
 import { formatMoney, type MoneyFormatOptions } from "@financeos/core";
+import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
 import type { CurrentWorkspace, Me } from "@/lib/api/types";
 import { useLocale } from "@/lib/locale-context";
@@ -19,10 +20,15 @@ type AppContextValue = {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ me, workspace, children }: { me: Me; workspace: CurrentWorkspace; children: ReactNode }) {
-  const { setLocale } = useLocale();
+  const { locale: activeLocale, setLocale } = useLocale();
+  const router = useRouter();
   useEffect(() => {
-    if (me.preferences.locale) setLocale(me.preferences.locale);
-  }, [me.preferences.locale, setLocale]);
+    const preferredLocale = me.preferences.locale;
+    if (preferredLocale && preferredLocale !== activeLocale) {
+      setLocale(preferredLocale);
+      router.refresh();
+    }
+  }, [me.preferences.locale, router, setLocale]);
   const value = useMemo<AppContextValue>(() => {
     const locale = me.preferences.numberLocale ?? "en-IN";
     return {

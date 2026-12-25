@@ -1,3 +1,5 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import { isDay } from "@financeos/core";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -7,7 +9,9 @@ import { apiOrNull } from "@/lib/api/server";
 import { fromSearchParams } from "@/lib/api/shared";
 import type { BudgetDetail } from "@/lib/api/types/planning";
 
-export const metadata: Metadata = { title: "Budget" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translate(await getRequestLocale(), "routes.budget") };
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

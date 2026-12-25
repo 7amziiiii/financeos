@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDay, parseMoneyInput, SELECTABLE_CURRENCIES, TYPE_LABELS } from "@financeos/core";
+import { formatDay, parseMoneyInput, SELECTABLE_CURRENCIES } from "@financeos/core";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import type { Account, Category, Project } from "@/lib/api/types";
 import type { LinkedTx } from "@/lib/api/types/wealth";
+import { useLocale } from "@/lib/locale-context";
 import { cn } from "@/lib/cn";
 import { invalidateApiCache, useApi } from "@/lib/use-api";
 
@@ -203,9 +204,9 @@ export function MoneyInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder ?? "0"}
         required={required}
-        className="pr-12 tabular-nums"
+        className="pe-12 tabular-nums"
       />
-      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">{currency}</span>
+      <span className="pointer-events-none absolute top-1/2 end-3 -translate-y-1/2 text-xs text-muted-foreground">{currency}</span>
     </div>
   );
 }
@@ -255,6 +256,45 @@ export function KindSelect<K extends string>({
   );
 }
 
+export function useWealthKindLabels() {
+  const { t } = useLocale();
+  return {
+    assets: {
+      equipment: t("wealth.assetKinds.equipment"),
+      electronics: t("wealth.assetKinds.electronics"),
+      vehicle: t("wealth.assetKinds.vehicle"),
+      property: t("wealth.assetKinds.property"),
+      land: t("wealth.assetKinds.land"),
+      jewelry: t("wealth.assetKinds.jewelry"),
+      business_asset: t("wealth.assetKinds.business_asset"),
+      other: t("wealth.assetKinds.other"),
+    } as Record<string, string>,
+    investments: {
+      stock: t("wealth.investmentKinds.stock"),
+      mutual_fund: t("wealth.investmentKinds.mutual_fund"),
+      fixed_deposit: t("wealth.investmentKinds.fixed_deposit"),
+      savings_certificate: t("wealth.investmentKinds.savings_certificate"),
+      bond: t("wealth.investmentKinds.bond"),
+      dps: t("wealth.investmentKinds.dps"),
+      gold: t("wealth.investmentKinds.gold"),
+      crypto: t("wealth.investmentKinds.crypto"),
+      real_estate: t("wealth.investmentKinds.real_estate"),
+      business_equity: t("wealth.investmentKinds.business_equity"),
+      retirement: t("wealth.investmentKinds.retirement"),
+      other: t("wealth.investmentKinds.other"),
+    } as Record<string, string>,
+    liabilities: {
+      loan: t("wealth.liabilityKinds.loan"),
+      mortgage: t("wealth.liabilityKinds.mortgage"),
+      credit: t("wealth.liabilityKinds.credit"),
+      personal_debt: t("wealth.liabilityKinds.personal_debt"),
+      business_debt: t("wealth.liabilityKinds.business_debt"),
+      payable: t("wealth.liabilityKinds.payable"),
+      other: t("wealth.liabilityKinds.other"),
+    } as Record<string, string>,
+  };
+}
+
 export function AccountSelect({
   id,
   value,
@@ -268,13 +308,14 @@ export function AccountSelect({
   noneLabel?: string;
   enabled?: boolean;
 }) {
+  const { t } = useLocale();
   const accounts = useApi<Account[]>(enabled ? "/accounts" : null);
   const list = (accounts.data ?? []).filter((a) => a.status === "active");
   const current = list.find((a) => a.id === value);
   return (
     <Select value={value ?? NONE} onValueChange={(v) => typeof v === "string" && onChange(v === NONE ? null : v)}>
       <SelectTrigger id={id}>
-        <SelectValue>{current ? `${current.name} · ${current.currency}` : value ? "Account" : (noneLabel ?? "Choose an account")}</SelectValue>
+        <SelectValue>{current ? `${current.name} · ${current.currency}` : value ? t("wealth.shared.account") : (noneLabel ?? t("wealth.shared.chooseAccount"))}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         {noneLabel && <SelectItem value={NONE}>{noneLabel}</SelectItem>}
@@ -299,16 +340,17 @@ export function ProjectSelect({
   onChange: (value: string | null) => void;
   enabled?: boolean;
 }) {
+  const { t } = useLocale();
   const projects = useApi<Project[]>(enabled ? "/projects" : null);
   const list = projects.data ?? [];
   const current = list.find((p) => p.id === value);
   return (
     <Select value={value ?? NONE} onValueChange={(v) => typeof v === "string" && onChange(v === NONE ? null : v)}>
       <SelectTrigger id={id}>
-        <SelectValue>{current?.name ?? (value ? "Project" : "No project")}</SelectValue>
+        <SelectValue>{current?.name ?? (value ? t("wealth.shared.project") : t("wealth.shared.noProject"))}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={NONE}>No project</SelectItem>
+        <SelectItem value={NONE}>{t("wealth.shared.noProject")}</SelectItem>
         {list.map((p) => (
           <SelectItem key={p.id} value={p.id}>
             {p.name}
@@ -437,6 +479,7 @@ export function ConfirmDialog({
   destructive?: boolean;
   children?: ReactNode;
 }) {
+  const { t } = useLocale();
   const [busy, setBusy] = useState(false);
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -447,7 +490,7 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         {children && <div className="px-6 pb-2">{children}</div>}
         <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="outline" size="sm" />}>Cancel</AlertDialogClose>
+          <AlertDialogClose render={<Button variant="outline" size="sm" />}>{t("wealth.shared.cancel")}</AlertDialogClose>
           <Button
             variant={destructive ? "destructive" : "default"}
             size="sm"
@@ -470,17 +513,18 @@ export function ConfirmDialog({
   );
 }
 
-const txLabel = (tx: LinkedTx) => {
-  if (tx.metadata?.interest === true) return "Interest";
-  if (tx.type === "investment") return tx.direction === "out" ? "Contribution" : "Withdrawal";
-  if (tx.type === "loan") return tx.direction === "in" ? "Borrowed" : "Lent";
-  if (tx.type === "debt_payment") return tx.direction === "out" ? "Payment" : "Repayment received";
-  if (tx.type === "adjustment" && tx.metadata?.assetSale === true) return "Sale proceeds";
-  return TYPE_LABELS[tx.type];
+const txLabel = (tx: LinkedTx, t: ReturnType<typeof useLocale>["t"]) => {
+  if (tx.metadata?.interest === true) return t("wealth.shared.interest");
+  if (tx.type === "investment") return tx.direction === "out" ? t("wealth.shared.contribution") : t("wealth.shared.withdrawal");
+  if (tx.type === "loan") return tx.direction === "in" ? t("wealth.shared.borrowed") : t("wealth.shared.lent");
+  if (tx.type === "debt_payment") return tx.direction === "out" ? t("wealth.shared.payment") : t("wealth.shared.repaymentReceived");
+  if (tx.type === "adjustment" && tx.metadata?.assetSale === true) return t("wealth.shared.saleProceeds");
+  return t(`money.transactions.typeLabels.${tx.type}`);
 };
 
 /** The money that moved through a holding, debt or receivable. */
 export function LinkedTransactions({ items, empty }: { items: LinkedTx[]; empty: ReactNode }) {
+  const { t, locale } = useLocale();
   const { money } = useApp();
   if (!items.length) return <p className="py-4 text-center text-xs text-muted-foreground">{empty}</p>;
   return (
@@ -488,32 +532,32 @@ export function LinkedTransactions({ items, empty }: { items: LinkedTx[]; empty:
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs text-muted-foreground">
-            <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-              <th className="w-28">Date</th>
-              <th>What</th>
-              <th className="hidden md:table-cell">Account</th>
-              <th className="text-right!">Amount</th>
+            <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
+              <th className="w-28">{t("wealth.shared.date")}</th>
+              <th>{t("wealth.shared.what")}</th>
+              <th className="hidden md:table-cell">{t("wealth.shared.account")}</th>
+              <th className="text-end!">{t("wealth.shared.amount")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {items.map((tx) => (
               <tr key={tx.id} className="[&>td]:px-3 [&>td]:py-2">
-                <td className="text-xs text-muted-foreground tabular-nums">{formatDay(tx.date)}</td>
+                <td className="text-xs text-muted-foreground tabular-nums">{formatDay(tx.date, undefined, locale === "en" ? "en-GB" : locale)}</td>
                 <td className="min-w-0">
                   <Link
                     href={`/transactions?period=all_time&ids=${tx.id}&status=${tx.status}`}
                     className="flex items-center gap-2 hover:underline underline-offset-4"
                   >
-                    <span className="truncate">{tx.description ?? txLabel(tx)}</span>
+                    <span className="truncate">{tx.description ?? txLabel(tx, t)}</span>
                     {tx.status !== "posted" && <StatusBadge status={tx.status} />}
                   </Link>
                   <span className="block text-xs text-muted-foreground">
-                    {txLabel(tx)}
-                    {tx.costBasis !== null && tx.costBasis !== undefined ? ` · cost basis ${money(tx.costBasis, tx.currency)}` : ""}
+                    {txLabel(tx, t)}
+                    {tx.costBasis !== null && tx.costBasis !== undefined ? t("wealth.shared.costBasis", { amount: money(tx.costBasis, tx.currency) }) : ""}
                   </span>
                 </td>
                 <td className="hidden text-xs text-muted-foreground md:table-cell">{tx.accountName ?? "—"}</td>
-                <td className={cn("text-right tabular-nums", tx.direction === "in" && "text-money-in")}>
+                <td className={cn("text-end tabular-nums", tx.direction === "in" && "text-money-in")}>
                   {money(tx.direction === "in" ? tx.amount : -tx.amount, tx.currency, { signed: tx.direction === "in" })}
                 </td>
               </tr>
@@ -525,7 +569,7 @@ export function LinkedTransactions({ items, empty }: { items: LinkedTx[]; empty:
         href={`/transactions?period=all_time&ids=${items.map((t) => t.id).join(",")}`}
         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
       >
-        Open these in Transactions <ArrowUpRight className="size-3" />
+        {t("wealth.shared.openTransactions")} <ArrowUpRight className="size-3" />
       </Link>
     </div>
   );

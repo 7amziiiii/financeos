@@ -1,3 +1,5 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/app/page-shell";
@@ -5,7 +7,9 @@ import { SubscriptionDetailView } from "@/components/planning/subscription-detai
 import { apiOrNull } from "@/lib/api/server";
 import type { SubscriptionDetail } from "@/lib/api/types/planning";
 
-export const metadata: Metadata = { title: "Subscription" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translate(await getRequestLocale(), "routes.subscription") };
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -8,10 +8,11 @@ import { SettingsCard } from "@/components/settings/settings-page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AiUsageReportView } from "@/lib/api/types/ai";
-import { formatDateTime } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
-import { FEATURE_LABELS } from "./insights-view";
-import { usd } from "./shared";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
+import { featureLabel } from "./insights-view";
+import { captureDateTime, usd } from "./shared";
 
 function shiftMonth(month: string, by: number): string {
   const [year, m] = month.split("-").map(Number) as [number, number];
@@ -26,42 +27,65 @@ const STATUS_VARIANT: Record<string, "success" | "error" | "warning" | "secondar
   budget: "secondary",
   disabled: "secondary",
 };
-const tokens = (value: number) => new Intl.NumberFormat("en", { notation: value >= 100_000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(value);
+const STATUS_LABELS: Partial<Record<string, MessageKey>> = {
+  ok: "ai.usageReport.statusOk",
+  error: "ai.usageReport.statusError",
+  refusal: "ai.usageReport.statusRefusal",
+  budget: "ai.usageReport.statusBudget",
+  disabled: "ai.usageReport.statusDisabled",
+};
 
 /** Every model call this month: cost against the budget, by day, feature and model, and the latest calls. */
 export function AiUsageReport({ usage, currentMonth }: { usage: AiUsageReportView; currentMonth: string }) {
-  const t = usage.totals;
+  const { t, locale } = useLocale();
+  const totals = usage.totals;
+  const tokens = (value: number) =>
+    new Intl.NumberFormat(locale, { notation: value >= 100_000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(value);
   const budget = usage.budget;
   const isCurrent = usage.month === currentMonth;
   const daily = usage.daily.map((d) => ({ label: d.date, cost: d.costUsd, calls: d.calls }));
 
   return (
     <>
-      <SettingsCard title="Usage" description="Every model call is recorded, including the ones skipped because AI was off or the budget was used up.">
+      <SettingsCard title={t("ai.usageReport.usage")} description={t("ai.usageReport.everyModelCallIsRecordedIncludingThe")}>
         <div className="flex items-center justify-between gap-2">
           <Button size="xs" variant="ghost" render={<Link href={`/settings/ai?month=${shiftMonth(usage.month, -1)}`} scroll={false} />}>
-            <ChevronLeft className="size-3.5" /> {formatMonth(shiftMonth(usage.month, -1), "en-GB", true)}
+            <ChevronLeft className="size-3.5 rtl:rotate-180" /> {formatMonth(shiftMonth(usage.month, -1), locale, true)}
           </Button>
-          <span className="text-sm font-medium">{formatMonth(usage.month)}</span>
+          <span className="text-sm font-medium">{formatMonth(usage.month, locale)}</span>
           <Button
             size="xs"
             variant="ghost"
             disabled={isCurrent}
             render={isCurrent ? undefined : <Link href={`/settings/ai?month=${shiftMonth(usage.month, 1)}`} scroll={false} />}
           >
-            {formatMonth(shiftMonth(usage.month, 1), "en-GB", true)} <ChevronRight className="size-3.5" />
+            {formatMonth(shiftMonth(usage.month, 1), locale, true)} <ChevronRight className="size-3.5 rtl:rotate-180" />
           </Button>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Metric label="Spent" value={usd(t.costUsd, 2)} hint={budget.limitUsd === null ? "no limit" : `of ${usd(budget.limitUsd, 2)}`} />
-          <Metric label="Model calls" value={String(t.providerCalls)} hint={t.blocked ? `${t.blocked} skipped` : `${t.errors + t.refusals} failed`} />
           <Metric
-            label="Tokens in / out"
-            value={`${tokens(t.inputTokens)} / ${tokens(t.outputTokens)}`}
-            hint={t.cacheReadTokens ? `${tokens(t.cacheReadTokens)} from cache` : "no cache hits"}
+            label={t("ai.usageReport.spent")}
+            value={usd(totals.costUsd, 2)}
+            hint={budget.limitUsd === null ? t("ai.usageReport.noLimit") : t("ai.usageReport.ofAmount", { amount: usd(budget.limitUsd, 2) })}
           />
-          <Metric label="Avg. time" value={t.avgLatencyMs === null ? "—" : `${(t.avgLatencyMs / 1000).toFixed(1)} s`} hint="per call" />
+          <Metric
+            label={t("ai.usageReport.modelCalls")}
+            value={String(totals.providerCalls)}
+            hint={
+              totals.blocked ? t("ai.usageReport.skipped", { count: totals.blocked }) : t("ai.usageReport.failed", { count: totals.errors + totals.refusals })
+            }
+          />
+          <Metric
+            label={t("ai.usageReport.tokensInOut")}
+            value={`${tokens(totals.inputTokens)} / ${tokens(totals.outputTokens)}`}
+            hint={totals.cacheReadTokens ? t("ai.usageReport.countFromCache", { count: tokens(totals.cacheReadTokens) }) : t("ai.usageReport.noCacheHits")}
+          />
+          <Metric
+            label={t("ai.usageReport.avgTime")}
+            value={totals.avgLatencyMs === null ? "—" : t("ai.usageReport.secondsS", { seconds: (totals.avgLatencyMs / 1000).toFixed(1) })}
+            hint={t("ai.usageReport.perCall")}
+          />
         </div>
 
         {isCurrent && budget.limitUsd !== null && (
@@ -70,16 +94,14 @@ export function AiUsageReport({ usage, currentMonth }: { usage: AiUsageReportVie
               value={budget.percentUsed ?? 0}
               tone={(budget.percentUsed ?? 0) >= 90 ? "danger" : (budget.percentUsed ?? 0) >= 70 ? "warn" : "default"}
             />
-            <p className="text-xs text-muted-foreground">
-              {usd(budget.remainingUsd ?? 0, 2)} left this month. When it runs out, captures fall back to the built-in parser and manual entry until next month.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("ai.usageReport.remaining", { amount: usd(budget.remainingUsd ?? 0, 2) })}</p>
           </div>
         )}
 
-        {t.calls > 0 ? (
+        {totals.calls > 0 ? (
           <BarsChart
             data={daily}
-            series={[{ key: "cost", label: "Cost (USD)", color: SERIES.primary }]}
+            series={[{ key: "cost", label: t("ai.usageReport.costUsd"), color: SERIES.primary }]}
             format={(value) => usd(value)}
             axisFormat={(value) => usd(value, 2)}
             tickFormat={(label) => String(Number(label.slice(8)))}
@@ -87,22 +109,20 @@ export function AiUsageReport({ usage, currentMonth }: { usage: AiUsageReportVie
             height={160}
           />
         ) : (
-          <p className="py-6 text-center text-xs text-muted-foreground">No AI calls in {formatMonth(usage.month)}.</p>
+          <p className="py-6 text-center text-xs text-muted-foreground">{t("ai.usageReport.noCalls", { month: formatMonth(usage.month, locale) })}</p>
         )}
       </SettingsCard>
 
-      {t.calls > 0 && (
+      {totals.calls > 0 && (
         <div className="grid gap-4 md:grid-cols-2">
-          <SettingsCard title="By feature">
-            <Breakdown
-              rows={usage.byFeature.map((r) => ({ key: r.feature, label: FEATURE_LABELS[r.feature] ?? r.feature, calls: r.calls, cost: r.costUsd }))}
-            />
+          <SettingsCard title={t("ai.usageReport.byFeature")}>
+            <Breakdown rows={usage.byFeature.map((r) => ({ key: r.feature, label: featureLabel(r.feature, t), calls: r.calls, cost: r.costUsd }))} />
           </SettingsCard>
-          <SettingsCard title="By model">
+          <SettingsCard title={t("ai.usageReport.byModel")}>
             <Breakdown
               rows={usage.byModel.map((r) => ({
                 key: `${r.provider}:${r.model}`,
-                label: r.model === "none" ? "No model (skipped)" : r.model,
+                label: r.model === "none" ? t("ai.usageReport.noModelSkipped") : r.model,
                 calls: r.calls,
                 cost: r.costUsd,
               }))}
@@ -112,41 +132,46 @@ export function AiUsageReport({ usage, currentMonth }: { usage: AiUsageReportVie
       )}
 
       {usage.recent.length > 0 && (
-        <SettingsCard title="Latest calls">
+        <SettingsCard title={t("ai.usageReport.latestCalls")}>
           <div className="-mx-1 overflow-x-auto">
             <table className="w-full min-w-[34rem] text-xs">
               <thead className="text-muted-foreground">
                 <tr className="[&>th]:px-1 [&>th]:pb-1.5 [&>th]:text-left [&>th]:font-medium">
-                  <th>When</th>
-                  <th>Feature</th>
-                  <th>Status</th>
-                  <th className="text-right!">Tokens</th>
-                  <th className="text-right!">Time</th>
-                  <th className="text-right!">Cost</th>
+                  <th>{t("ai.usageReport.when")}</th>
+                  <th>{t("ai.usageReport.feature")}</th>
+                  <th>{t("ai.usageReport.status")}</th>
+                  <th className="text-right!">{t("ai.usageReport.tokens")}</th>
+                  <th className="text-right!">{t("ai.usageReport.time")}</th>
+                  <th className="text-right!">{t("ai.usageReport.cost")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {usage.recent.map((call) => (
-                  <tr key={call.id} className="[&>td]:px-1 [&>td]:py-1.5 align-top">
-                    <td className="whitespace-nowrap text-muted-foreground">{formatDateTime(call.createdAt)}</td>
-                    <td>
-                      {FEATURE_LABELS[call.feature] ?? call.feature}
-                      {call.error && (
-                        <span className="block max-w-56 truncate text-muted-foreground" title={call.error}>
-                          {call.error}
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      <Badge variant={STATUS_VARIANT[call.status] ?? "secondary"}>{call.status}</Badge>
-                    </td>
-                    <td className="text-right tabular-nums">
-                      {tokens(call.inputTokens)} / {tokens(call.outputTokens)}
-                    </td>
-                    <td className="text-right tabular-nums">{call.latencyMs === null ? "—" : `${(call.latencyMs / 1000).toFixed(1)} s`}</td>
-                    <td className="text-right tabular-nums">{usd(call.costUsd)}</td>
-                  </tr>
-                ))}
+                {usage.recent.map((call) => {
+                  const statusLabel = STATUS_LABELS[call.status];
+                  return (
+                    <tr key={call.id} className="[&>td]:px-1 [&>td]:py-1.5 align-top">
+                      <td className="whitespace-nowrap text-muted-foreground">{captureDateTime(call.createdAt, locale)}</td>
+                      <td>
+                        {featureLabel(call.feature, t)}
+                        {call.error && (
+                          <span className="block max-w-56 truncate text-muted-foreground" title={call.error}>
+                            {call.error}
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        <Badge variant={STATUS_VARIANT[call.status] ?? "secondary"}>{statusLabel ? t(statusLabel) : call.status}</Badge>
+                      </td>
+                      <td className="text-right tabular-nums">
+                        {tokens(call.inputTokens)} / {tokens(call.outputTokens)}
+                      </td>
+                      <td className="text-right tabular-nums">
+                        {call.latencyMs === null ? "—" : t("ai.usageReport.secondsS", { seconds: (call.latencyMs / 1000).toFixed(1) })}
+                      </td>
+                      <td className="text-right tabular-nums">{usd(call.costUsd)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

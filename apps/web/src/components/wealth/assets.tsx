@@ -17,10 +17,11 @@ import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Asset, AssetDetail, AssetKind, AssetList, SellResult } from "@/lib/api/types/wealth";
 import { cn } from "@/lib/cn";
 import { percentText } from "@/lib/format";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import {
   AccountSelect,
-  ASSET_KIND_LABELS,
+  useWealthKindLabels,
   ConfirmDialog,
   CurrencySelect,
   Field,
@@ -40,6 +41,9 @@ import { ValuationDialog, ValuationHistory } from "./valuations";
 // ------------------------------------------------------------------- list
 
 export function AssetsView({ list, status }: { list: AssetList; status: string }) {
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? "en-GB" : locale;
+  const assetKinds = useWealthKindLabels().assets;
   const { money, canWrite, isBusiness } = useApp();
   const [creating, setCreating] = useState(false);
   const [valuing, setValuing] = useState<Asset | null>(null);
@@ -70,13 +74,13 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
   const tabs = (
     <ParamTabs
       param="status"
-      label="Status"
+      label={t("wealth.assets.status")}
       value={status}
       options={[
-        { value: "owned", label: "Owned" },
-        { value: "sold", label: "Sold" },
-        { value: "disposed", label: "Disposed" },
-        { value: "all", label: "All" },
+        { value: "owned", label: t("wealth.assets.owned") },
+        { value: "sold", label: t("wealth.assets.sold") },
+        { value: "disposed", label: t("wealth.assets.disposed") },
+        { value: "all", label: t("wealth.assets.all") },
       ]}
     />
   );
@@ -87,12 +91,12 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
         {tabs}
         <EmptyState
           icon={Car}
-          title="Track what you own"
-          description="A car, a laptop, land, gold or business equipment. Record what you paid and what it is worth now; net worth follows every valuation."
+          title={t("wealth.assets.emptyTitle")}
+          description={t("wealth.assets.emptyDescription")}
           action={
             canWrite ? (
               <Button size="sm" onClick={openCreate}>
-                <Plus className="size-3.5" /> Add asset
+                <Plus className="size-3.5" /> {t("wealth.assets.add")}
               </Button>
             ) : undefined
           }
@@ -105,20 +109,20 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon={Gem} label="Current value" value={money(totals.currentValue)} hint={`${totals.count} owned`} tone="good" href="/wealth/net-worth" />
-        <StatCard icon={Tag} label="Paid for them" value={money(totals.purchasePrice)} hint="Where the purchase price is known" />
+        <StatCard icon={Gem} label={t("wealth.assets.currentValue")} value={money(totals.currentValue)} hint={t("wealth.assets.ownedCount", { count: totals.count })} tone="good" href="/wealth/net-worth" />
+        <StatCard icon={Tag} label={t("wealth.assets.paid")} value={money(totals.purchasePrice)} hint={t("wealth.assets.knownPrice")} />
         <StatCard
           icon={TrendingUp}
-          label="Gain vs purchase"
+          label={t("wealth.assets.gainPurchase")}
           value={money(totals.gain, undefined, { signed: true })}
-          hint="Unrealised, owned assets"
+          hint={t("wealth.assets.unrealised")}
           tone={totals.gain < 0 ? "warn" : "default"}
         />
         <StatCard
           icon={HandCoins}
-          label="Realised on sales"
+          label={t("wealth.assets.realisedSales")}
           value={money(totals.realizedGain, undefined, { signed: true })}
-          hint={status === "owned" ? "See the Sold tab" : "Sold or disposed in this list"}
+          hint={status === "owned" ? t("wealth.assets.seeSold") : t("wealth.assets.soldList")}
         />
       </div>
 
@@ -126,7 +130,7 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
         {tabs}
         {totals.byKind.map((k) => (
           <span key={k.kind} className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
-            {ASSET_KIND_LABELS[k.kind]} · {k.count} · <span className="tabular-nums">{money(k.currentValue, undefined, { compact: true })}</span>
+            {assetKinds[k.kind]} · {k.count} · <span className="tabular-nums">{money(k.currentValue, undefined, { compact: true })}</span>
           </span>
         ))}
       </div>
@@ -137,19 +141,18 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
           className="flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
         >
           <CircleAlert className="size-3.5 shrink-0" />
-          {list.unconvertible.map((u) => `${u.name} (${u.currency})`).join(", ")} {list.unconvertible.length === 1 ? "has" : "have"} no exchange rate and{" "}
-          {list.unconvertible.length === 1 ? "is" : "are"} left out of the totals. Add a rate.
+          {t(list.unconvertible.length === 1 ? "wealth.assets.missingRatesOne" : "wealth.assets.missingRatesMany", { names: list.unconvertible.map((u) => `${u.name} (${u.currency})`).join(locale === "ar-PS" ? "، " : ", ") })}
         </Link>
       )}
 
       {list.items.length === 0 ? (
         <EmptyState
           icon={Car}
-          title={status === "sold" ? "No sold assets" : status === "disposed" ? "No disposed assets" : "No assets here"}
-          description="Assets you sell or dispose of move to these tabs, with the gain or loss on each."
+          title={status === "sold" ? t("wealth.assets.noSold") : status === "disposed" ? t("wealth.assets.noDisposed") : t("wealth.assets.noAssets")}
+          description={t("wealth.assets.historicalDescription")}
           action={
             <Button size="sm" variant="outline" render={<Link href="/wealth/assets" />}>
-              View owned assets
+              {t("wealth.assets.viewOwned")}
             </Button>
           }
         />
@@ -157,12 +160,12 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
-              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-                <th>Asset</th>
-                <th className="hidden md:table-cell">Bought</th>
-                {isBusiness && <th className="hidden lg:table-cell">Project</th>}
-                <th className="text-right!">Value</th>
-                <th className="hidden text-right! sm:table-cell">Gain</th>
+              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-start [&>th]:font-medium">
+                <th>{t("wealth.assets.asset")}</th>
+                <th className="hidden md:table-cell">{t("wealth.assets.bought")}</th>
+                {isBusiness && <th className="hidden lg:table-cell">{t("wealth.assets.project")}</th>}
+                <th className="text-end!">{t("wealth.assets.value")}</th>
+                <th className="hidden text-end! sm:table-cell">{t("wealth.assets.gain")}</th>
                 {canWrite && <th className="hidden w-40 md:table-cell" />}
               </tr>
             </thead>
@@ -172,30 +175,30 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
                   <td className="min-w-0">
                     <Link href={`/wealth/assets/${asset.id}`} className="block hover:underline underline-offset-4">
                       <span className="flex items-center gap-2">
-                        <span className="truncate font-medium">{asset.name}</span>
-                        {asset.status !== "owned" && <StatusBadge status={asset.status === "sold" ? "paid" : "cancelled"} label={asset.status} />}
+                        <span dir="auto" className="truncate font-medium">{asset.name}</span>
+                        {asset.status !== "owned" && <StatusBadge status={asset.status === "sold" ? "paid" : "cancelled"} label={asset.status === "sold" ? t("wealth.assets.sold") : t("wealth.assets.disposed")} />}
                       </span>
                     </Link>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {[ASSET_KIND_LABELS[asset.kind], asset.owner, asset.currency].filter(Boolean).join(" · ")}
+                      {[assetKinds[asset.kind], asset.owner, asset.currency].filter(Boolean).join(" · ")}
                     </span>
                   </td>
                   <td className="hidden text-xs text-muted-foreground md:table-cell">
                     {asset.purchasePrice !== null ? money(asset.purchasePrice, asset.currency) : "—"}
-                    {asset.purchaseDate && <span className="block">{formatDay(asset.purchaseDate)}</span>}
+                    {asset.purchaseDate && <span className="block">{formatDay(asset.purchaseDate, undefined, dateLocale)}</span>}
                   </td>
                   {isBusiness && <td className="hidden text-xs text-muted-foreground lg:table-cell">{asset.projectName ?? "—"}</td>}
-                  <td className="text-right">
+                  <td className="text-end">
                     <span className="block tabular-nums">{money(asset.status === "owned" ? asset.currentValue : (asset.soldAmount ?? 0), asset.currency)}</span>
                     <span className="block text-xs text-muted-foreground">
                       {asset.status === "owned"
                         ? asset.valuedAt
-                          ? `valued ${formatDay(asset.valuedAt, "short")}`
-                          : "not valued"
-                        : `sold ${asset.soldOn ? formatDay(asset.soldOn, "short") : ""}`}
+                          ? t("wealth.assets.valuedOn", { date: formatDay(asset.valuedAt, "short", dateLocale) })
+                          : t("wealth.assets.notValued")
+                        : t("wealth.assets.soldOn", { date: asset.soldOn ? formatDay(asset.soldOn, "short", dateLocale) : "" })}
                     </span>
                   </td>
-                  <td className="hidden text-right sm:table-cell">
+                  <td className="hidden text-end sm:table-cell">
                     {asset.gain === null ? (
                       <span className="text-xs text-muted-foreground">—</span>
                     ) : (
@@ -208,14 +211,14 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
                     )}
                   </td>
                   {canWrite && (
-                    <td className="hidden text-right md:table-cell">
+                    <td className="hidden text-end md:table-cell">
                       {asset.status === "owned" && (
                         <span className="inline-flex gap-1">
                           <Button size="xs" variant="outline" onClick={() => setValuing(asset)}>
-                            Value
+                            {t("wealth.assets.value")}
                           </Button>
                           <Button size="xs" variant="ghost" onClick={() => setSelling(asset)}>
-                            Sell
+                            {t("wealth.assets.sell")}
                           </Button>
                         </span>
                       )}
@@ -233,13 +236,14 @@ export function AssetsView({ list, status }: { list: AssetList; status: string }
 }
 
 export function AddAssetButton() {
+  const { t } = useLocale();
   const { canWrite } = useApp();
   const [open, setOpen] = useState(false);
   if (!canWrite) return null;
   return (
     <>
       <Button size="xs" onClick={() => setOpen(true)}>
-        <Plus className="size-3.5" /> Add asset
+        <Plus className="size-3.5" /> {t("wealth.assets.add")}
       </Button>
       <AssetFormDialog open={open} onOpenChange={setOpen} />
     </>
@@ -249,6 +253,8 @@ export function AddAssetButton() {
 // ------------------------------------------------------------------- forms
 
 export function AssetFormDialog({ open, onOpenChange, asset }: { open: boolean; onOpenChange: (open: boolean) => void; asset?: Asset | null }) {
+  const { t } = useLocale();
+  const assetKinds = useWealthKindLabels().assets;
   const id = useId();
   const router = useRouter();
   const refresh = useRefresh();
@@ -294,12 +300,12 @@ export function AssetFormDialog({ open, onOpenChange, asset }: { open: boolean; 
     event.preventDefault();
     setError(null);
     const price = purchasePrice ? toMinor(purchasePrice, currency) : null;
-    if (purchasePrice && price === null) return setError("Enter the purchase price as a number");
+    if (purchasePrice && price === null) return setError(t("wealth.assets.priceError"));
     const value = currentValue ? toMinor(currentValue, currency) : price;
-    if (value === null) return setError("Enter what it is worth now (or its purchase price)");
-    if (recordPayment && !accountId) return setError("Choose the account it was paid from");
-    if (recordPayment && !invoice.length) return setError("Attach the purchase invoice. If a file is still uploading, wait for it to finish.");
-    if (recordPayment && !price) return setError("Enter the purchase price to record the payment");
+    if (value === null) return setError(t("wealth.assets.valueError"));
+    if (recordPayment && !accountId) return setError(t("wealth.assets.paidAccountError"));
+    if (recordPayment && !invoice.length) return setError(t("wealth.assets.invoiceError"));
+    if (recordPayment && !price) return setError(t("wealth.assets.paymentPriceError"));
     const common = {
       name: name.trim(),
       kind,
@@ -317,7 +323,7 @@ export function AssetFormDialog({ open, onOpenChange, asset }: { open: boolean; 
           method: "PATCH",
           body: common,
         });
-        toast.success("Asset updated");
+        toast.success(t("wealth.assets.updated"));
         refresh();
       } else {
         const created = await clientApi<AssetDetail>("/assets", {
@@ -329,7 +335,7 @@ export function AssetFormDialog({ open, onOpenChange, asset }: { open: boolean; 
             attachmentFileIds: recordPayment && invoice.length ? invoice.map((file) => file.id) : undefined,
           },
         });
-        toast.success(recordPayment ? "Asset added and its purchase recorded" : "Asset added");
+        toast.success(recordPayment ? t("wealth.assets.addedWithPurchase") : t("wealth.assets.added"));
         refresh();
         router.push(`/wealth/assets/${created.id}`);
         // Linked to the purchase unless the payment was switched off.
@@ -349,46 +355,46 @@ export function AssetFormDialog({ open, onOpenChange, asset }: { open: boolean; 
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>{asset ? `Edit ${asset.name}` : "Add asset"}</DialogTitle>
+            <DialogTitle>{asset ? t("wealth.assets.editName", { name: asset.name }) : t("wealth.assets.add")}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
-            <Field label="Name" htmlFor={`${id}-name`}>
+            <Field label={t("wealth.assets.name")} htmlFor={`${id}-name`}>
               <Input
                 id={`${id}-name`}
                 required
                 maxLength={120}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Toyota Axio, MacBook Pro, Plot in Purbachal…"
+                placeholder={t("wealth.assets.namePlaceholder")}
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Type" htmlFor={`${id}-kind`}>
-                <KindSelect id={`${id}-kind`} value={kind} onChange={setKind} labels={ASSET_KIND_LABELS} />
+              <Field label={t("wealth.assets.type")} htmlFor={`${id}-kind`}>
+                <KindSelect id={`${id}-kind`} value={kind} onChange={setKind} labels={assetKinds} />
               </Field>
-              <Field label="Currency" htmlFor={`${id}-currency`}>
+              <Field label={t("wealth.assets.currency")} htmlFor={`${id}-currency`}>
                 <CurrencySelect id={`${id}-currency`} value={currency} onChange={setCurrency} />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Purchase price" htmlFor={`${id}-price`}>
-                <MoneyInput id={`${id}-price`} value={purchasePrice} onChange={setPurchasePrice} currency={currency} placeholder="Optional" />
+              <Field label={t("wealth.assets.purchasePrice")} htmlFor={`${id}-price`}>
+                <MoneyInput id={`${id}-price`} value={purchasePrice} onChange={setPurchasePrice} currency={currency} placeholder={t("wealth.assets.optional")} />
               </Field>
-              <Field label="Bought on" htmlFor={`${id}-bought`}>
+              <Field label={t("wealth.assets.boughtOn")} htmlFor={`${id}-bought`}>
                 <Input id={`${id}-bought`} type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
               </Field>
             </div>
             {!asset && (
-              <Field label="Worth now" htmlFor={`${id}-value`} hint="Leave empty to use the purchase price. Later changes go through Update value.">
+              <Field label={t("wealth.assets.worthNow")} htmlFor={`${id}-value`} hint={t("wealth.assets.valueHint")}>
                 <MoneyInput id={`${id}-value`} value={currentValue} onChange={setCurrentValue} currency={currency} />
               </Field>
             )}
             <div className={cn("grid gap-3", isBusiness && "grid-cols-2")}>
-              <Field label="Owner" htmlFor={`${id}-owner`}>
-                <Input id={`${id}-owner`} value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Me, Spouse, Company" />
+              <Field label={t("wealth.assets.owner")} htmlFor={`${id}-owner`}>
+                <Input id={`${id}-owner`} value={owner} onChange={(e) => setOwner(e.target.value)} placeholder={t("wealth.assets.ownerPlaceholder")} />
               </Field>
               {isBusiness && (
-                <Field label="Project" htmlFor={`${id}-project`}>
+                <Field label={t("wealth.assets.project")} htmlFor={`${id}-project`}>
                   <ProjectSelect id={`${id}-project`} value={projectId} onChange={setProjectId} enabled={open} />
                 </Field>
               )}
@@ -397,37 +403,37 @@ export function AssetFormDialog({ open, onOpenChange, asset }: { open: boolean; 
               <div className="space-y-2 rounded-lg border border-border px-3 py-2">
                 <SwitchRow
                   id={`${id}-record`}
-                  title="Record the payment"
-                  hint="Money leaves the account as an asset purchase — not an expense."
+                  title={t("wealth.assets.recordPayment")}
+                  hint={t("wealth.assets.paymentHint")}
                   checked={recordPayment}
                   onCheckedChange={setRecordPayment}
                 />
                 {recordPayment && (
                   <>
-                    <Field label="Paid from" htmlFor={`${id}-account`}>
+                    <Field label={t("wealth.assets.paidFrom")} htmlFor={`${id}-account`}>
                       <AccountSelect id={`${id}-account`} value={accountId} onChange={setAccountId} enabled={open} />
                     </Field>
                     <AttachmentField
                       value={invoice}
                       onChange={setInvoice}
-                      label="Purchase invoice (required)"
-                      hint="Kept with the purchase transaction — handy for warranty claims."
+                      label={t("wealth.assets.purchaseInvoice")}
+                      hint={t("wealth.assets.invoiceHint")}
                     />
                   </>
                 )}
               </div>
             )}
-            <Field label="Notes" htmlFor={`${id}-notes`}>
+            <Field label={t("wealth.assets.notes")} htmlFor={`${id}-notes`}>
               <Textarea id={`${id}-notes`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
             <FormError error={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => close(false)}>
-              Cancel
+              {t("wealth.assets.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {asset ? "Save" : "Add asset"}
+              {asset ? t("wealth.assets.save") : t("wealth.assets.add")}
             </Button>
           </DialogFooter>
         </form>
@@ -437,6 +443,7 @@ export function AssetFormDialog({ open, onOpenChange, asset }: { open: boolean; 
 }
 
 export function SellDialog({ open, onOpenChange, asset }: { open: boolean; onOpenChange: (open: boolean) => void; asset: Asset }) {
+  const { t } = useLocale();
   const id = useId();
   const refresh = useRefresh();
   const { workspace, money } = useApp();
@@ -465,10 +472,10 @@ export function SellDialog({ open, onOpenChange, asset }: { open: boolean; onOpe
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (minor === null) return setError("Enter the amount as a number");
-    if (mode === "sold" && !minor) return setError("Enter what it sold for");
+    if (minor === null) return setError(t("wealth.assets.amountError"));
+    if (mode === "sold" && !minor) return setError(t("wealth.assets.salePriceError"));
     const withProceeds = intoAccount && minor > 0;
-    if (withProceeds && !accountId) return setError("Choose the account the money went into");
+    if (withProceeds && !accountId) return setError(t("wealth.assets.proceedsAccountError"));
     setSaving(true);
     setError(null);
     try {
@@ -482,9 +489,9 @@ export function SellDialog({ open, onOpenChange, asset }: { open: boolean; onOpe
           note: note.trim() || null,
         },
       });
-      toast.success(mode === "sold" ? "Sale recorded" : "Marked as disposed", {
+      toast.success(mode === "sold" ? t("wealth.assets.saleRecorded") : t("wealth.assets.markedDisposed"), {
         description:
-          result.realizedGain !== null ? `${result.realizedGain >= 0 ? "Gain" : "Loss"}: ${money(Math.abs(result.realizedGain), asset.currency)}` : undefined,
+          result.realizedGain !== null ? t("wealth.assets.gainAmount", { label: result.realizedGain >= 0 ? t("wealth.assets.gain") : t("wealth.assets.loss"), amount: money(Math.abs(result.realizedGain), asset.currency) }) : undefined,
       });
       refresh();
       onOpenChange(false);
@@ -500,21 +507,21 @@ export function SellDialog({ open, onOpenChange, asset }: { open: boolean; onOpe
       <DialogPopup className="w-full max-w-md">
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
-            <DialogTitle>Sell or dispose · {asset.name}</DialogTitle>
+            <DialogTitle>{t("wealth.assets.sellName", { name: asset.name })}</DialogTitle>
           </DialogHeader>
           <DialogPanel className="space-y-3">
             <div className="flex gap-1.5">
               {(["sold", "disposed"] as const).map((m) => (
                 <Button key={m} type="button" size="xs" variant={mode === m ? "default" : "outline"} onClick={() => setMode(m)}>
-                  {m === "sold" ? "Sold it" : "Disposed of it"}
+                  {m === "sold" ? t("wealth.assets.soldIt") : t("wealth.assets.disposedOfIt")}
                 </Button>
               ))}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label={mode === "sold" ? "Sold for" : "Received (if any)"} htmlFor={`${id}-amount`}>
+              <Field label={mode === "sold" ? t("wealth.assets.soldFor") : t("wealth.assets.received")} htmlFor={`${id}-amount`}>
                 <MoneyInput id={`${id}-amount`} value={amount} onChange={setAmount} currency={asset.currency} />
               </Field>
-              <Field label="On" htmlFor={`${id}-date`}>
+              <Field label={t("wealth.assets.on")} htmlFor={`${id}-date`}>
                 <Input id={`${id}-date`} type="date" value={date} max={today(workspace.timezone)} onChange={(e) => setDate(e.target.value)} required />
               </Field>
             </div>
@@ -525,34 +532,34 @@ export function SellDialog({ open, onOpenChange, asset }: { open: boolean; onOpe
                   gain >= 0 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
                 )}
               >
-                {gain >= 0 ? "Gain" : "Loss"} of {money(Math.abs(gain), asset.currency)} against the {money(asset.purchasePrice, asset.currency)} it cost.
+                {t("wealth.assets.gainAgainst", { label: gain >= 0 ? t("wealth.assets.gain") : t("wealth.assets.loss"), amount: money(Math.abs(gain), asset.currency), price: money(asset.purchasePrice, asset.currency) })}
               </p>
             )}
             <div className="space-y-2 rounded-lg border border-border px-3 py-2">
               <SwitchRow
                 id={`${id}-proceeds`}
-                title="Money went into an account"
-                hint="Recorded as sale proceeds (an adjustment), not income."
+                title={t("wealth.assets.moneyIntoAccount")}
+                hint={t("wealth.assets.proceedsHint")}
                 checked={intoAccount}
                 onCheckedChange={setIntoAccount}
               />
               {intoAccount && (
-                <Field label="Account" htmlFor={`${id}-account`}>
+                <Field label={t("wealth.assets.account")} htmlFor={`${id}-account`}>
                   <AccountSelect id={`${id}-account`} value={accountId} onChange={setAccountId} enabled={open} />
                 </Field>
               )}
             </div>
-            <Field label="Note" htmlFor={`${id}-note`}>
-              <Input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Buyer, reason…" />
+            <Field label={t("wealth.assets.note")} htmlFor={`${id}-note`}>
+              <Input id={`${id}-note`} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("wealth.assets.notePlaceholder")} />
             </Field>
             <FormError error={error} />
           </DialogPanel>
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("wealth.assets.cancel")}
             </Button>
             <Button type="submit" size="sm" loading={saving}>
-              {mode === "sold" ? "Record sale" : "Mark disposed"}
+              {mode === "sold" ? t("wealth.assets.recordSale") : t("wealth.assets.markDisposed")}
             </Button>
           </DialogFooter>
         </form>
@@ -564,6 +571,9 @@ export function SellDialog({ open, onOpenChange, asset }: { open: boolean; onOpe
 // ------------------------------------------------------------------ detail
 
 export function AssetDetailView({ asset }: { asset: AssetDetail }) {
+  const { t, locale } = useLocale();
+  const dateLocale = locale === "en" ? "en-GB" : locale;
+  const assetKinds = useWealthKindLabels().assets;
   const { money, canWrite } = useApp();
   const router = useRouter();
   const refresh = useRefresh();
@@ -581,7 +591,7 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
         method: "DELETE",
         query: { voidLinked: linked > 0 },
       });
-      toast.success("Asset deleted");
+      toast.success(t("wealth.assets.deleted"));
       refresh();
       router.push("/wealth/assets");
     } catch (error) {
@@ -595,8 +605,8 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
         method: "PATCH",
         body: { status: "owned" },
       });
-      toast.success("Marked as owned again", {
-        description: "Void the sale proceeds transaction too if the sale did not happen.",
+      toast.success(t("wealth.assets.ownedAgain"), {
+        description: t("wealth.assets.voidProceeds"),
       });
       refresh();
     } catch (error) {
@@ -610,8 +620,8 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
         <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4">
           <div>
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              {ASSET_KIND_LABELS[asset.kind]} · {asset.currency}
-              {!owned && <StatusBadge status={asset.status === "sold" ? "paid" : "cancelled"} label={asset.status} />}
+              {assetKinds[asset.kind]} · {asset.currency}
+              {!owned && <StatusBadge status={asset.status === "sold" ? "paid" : "cancelled"} label={asset.status === "sold" ? t("wealth.assets.sold") : t("wealth.assets.disposed")} />}
             </p>
             <p className="mt-1 text-3xl font-semibold tabular-nums">{money(owned ? asset.currentValue : (asset.soldAmount ?? 0), asset.currency)}</p>
             {asset.baseCurrentValue !== null && asset.baseCurrentValue !== asset.currentValue && owned && (
@@ -619,20 +629,20 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
             )}
             {asset.baseCurrentValue === null && (
               <Link href="/settings/currency" className="text-xs text-amber-600 hover:underline dark:text-amber-400">
-                No {asset.currency} exchange rate — left out of net worth. Add one.
+                {t("wealth.assets.missingRateFor", { currency: asset.currency })}
               </Link>
             )}
             {asset.gain !== null && (
               <p className={cn("mt-1 text-sm tabular-nums", asset.gain >= 0 ? "text-money-in" : "text-red-600 dark:text-red-400")}>
-                {money(asset.gain, asset.currency, { signed: true })} ({percentText(asset.gainPercent)}) {owned ? "vs purchase price" : "realised"}
+                {money(asset.gain, asset.currency, { signed: true })} ({percentText(asset.gainPercent)}) {owned ? t("wealth.assets.vsPurchasePrice") : t("wealth.assets.realised")}
               </p>
             )}
             <p className="mt-2 text-xs text-muted-foreground">
               {owned
                 ? asset.valuedAt
-                  ? `Last valued ${formatDay(asset.valuedAt)}${asset.valuationAgeDays && asset.valuationAgeDays > 180 ? " — due for an update" : ""}`
-                  : "Not valued yet"
-                : `Sold ${asset.soldOn ? formatDay(asset.soldOn) : ""}`}
+                  ? t("wealth.assets.lastValued", { date: formatDay(asset.valuedAt, undefined, dateLocale) }) + (asset.valuationAgeDays && asset.valuationAgeDays > 180 ? t("wealth.assets.valuationDue") : "")
+                  : t("wealth.assets.notValuedYet")
+                : t("wealth.assets.soldOn", { date: asset.soldOn ? formatDay(asset.soldOn, undefined, dateLocale) : "" })}
             </p>
           </div>
           {canWrite && (
@@ -640,55 +650,55 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
               {owned ? (
                 <>
                   <Button size="sm" onClick={() => setValuing(true)}>
-                    <TrendingUp className="size-3.5" /> Update value
+                    <TrendingUp className="size-3.5" /> {t("wealth.assets.updateValue")}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => setSelling(true)}>
-                    <HandCoins className="size-3.5" /> Sell
+                    <HandCoins className="size-3.5" /> {t("wealth.assets.sell")}
                   </Button>
                 </>
               ) : (
                 <Button size="sm" variant="outline" onClick={() => setReopening(true)}>
-                  Mark as owned
+                  {t("wealth.assets.markOwned")}
                 </Button>
               )}
               <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                <Pencil className="size-3.5" /> Edit
+                <Pencil className="size-3.5" /> {t("wealth.assets.edit")}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setDeleting(true)}>
-                <Trash2 className="size-3.5" /> Delete
+                <Trash2 className="size-3.5" /> {t("wealth.assets.delete")}
               </Button>
             </div>
           )}
         </div>
-        <Section title="Value over time" hint="Every valuation, oldest to newest">
+        <Section title={t("wealth.assets.valueOverTime")} hint={t("wealth.assets.everyValuation")}>
           <ValuationHistory endpoint={`/assets/${asset.id}`} valuations={asset.valuations} currency={asset.currency} canEdit={canWrite} />
         </Section>
       </div>
 
-      <Section title="Details">
+      <Section title={t("wealth.assets.details")}>
         <Facts
           items={[
             {
-              label: "Purchase price",
+              label: t("wealth.assets.purchasePrice"),
               value: asset.purchasePrice !== null ? money(asset.purchasePrice, asset.currency) : "—",
             },
             {
-              label: "Bought on",
-              value: asset.purchaseDate ? formatDay(asset.purchaseDate) : "—",
+              label: t("wealth.assets.boughtOn"),
+              value: asset.purchaseDate ? formatDay(asset.purchaseDate, undefined, dateLocale) : "—",
             },
-            { label: "Owner", value: asset.owner ?? "—" },
-            asset.projectName ? { label: "Project", value: asset.projectName } : false,
+            { label: t("wealth.assets.owner"), value: asset.owner ?? "—" },
+            asset.projectName ? { label: t("wealth.assets.project"), value: asset.projectName } : false,
             !owned && {
-              label: "Sold for",
+              label: t("wealth.assets.soldFor"),
               value: money(asset.soldAmount ?? 0, asset.currency),
             },
-            asset.notes ? { label: "Notes", value: asset.notes } : false,
+            asset.notes ? { label: t("wealth.assets.notes"), value: asset.notes } : false,
           ]}
         />
       </Section>
 
-      <Section title="Money moved" hint="The purchase and any sale proceeds, linked to this asset">
-        <LinkedTransactions items={asset.transactions} empty="No money recorded for this asset. Add it with “Record the payment” when you buy something." />
+      <Section title={t("wealth.assets.moneyMoved")} hint={t("wealth.assets.linkedProceeds")}>
+        <LinkedTransactions items={asset.transactions} empty={t("wealth.assets.noTransactions")} />
       </Section>
 
       <AssetFormDialog open={editing} onOpenChange={setEditing} asset={asset} />
@@ -704,21 +714,21 @@ export function AssetDetailView({ asset }: { asset: AssetDetail }) {
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={`Delete ${asset.name}?`}
+        title={t("wealth.assets.deleteName", { name: asset.name })}
         description={
           linked
-            ? `Its ${linked} linked transaction${linked === 1 ? " is" : "s are"} voided too, so balances change back. To keep the history, sell or dispose of it instead.`
-            : "It and its valuation history are removed. No money moved through it."
+            ? t(linked === 1 ? "wealth.assets.deleteLinkedOne" : "wealth.assets.deleteLinkedMany", { count: linked })
+            : t("wealth.assets.deleteNoTransactions")
         }
-        confirmLabel={linked ? "Delete and void" : "Delete"}
+        confirmLabel={linked ? t("wealth.assets.deleteAndVoid") : t("wealth.assets.delete")}
         onConfirm={remove}
       />
       <ConfirmDialog
         open={reopening}
         onOpenChange={setReopening}
-        title="Mark as owned again?"
-        description="The sale date and amount are cleared. Any sale proceeds transaction stays until you void it."
-        confirmLabel="Mark as owned"
+        title={t("wealth.assets.reopenTitle")}
+        description={t("wealth.assets.reopenDescription")}
+        confirmLabel={t("wealth.assets.markOwned")}
         destructive={false}
         onConfirm={reopen}
       />

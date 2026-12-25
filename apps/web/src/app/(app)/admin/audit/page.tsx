@@ -1,9 +1,13 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import { AdminPage } from "@/components/admin/admin-page";
 import { AdminAuditView } from "@/components/admin/admin-views";
 import { type PlatformAuditRow, PlatformAuditSection } from "@/components/admin/platform-audit";
 import { api } from "@/lib/api/server";
 
-export const metadata = { title: "Audit · Admin" };
+export async function generateMetadata() {
+  return { title: translate(await getRequestLocale(), "routes.adminAudit") };
+}
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ page?: string; action?: string }> }) {
   const { page, action } = await searchParams;

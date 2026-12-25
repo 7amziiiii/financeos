@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale } from "@/lib/locale-context";
+import type { MessageKey } from "@/lib/i18n";
+
 import { Bot, KeyRound, Plus, ShieldCheck, Trash2, Webhook } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -40,16 +43,17 @@ export function ApiView({ keys, customWebhooks }: { keys: ApiKey[] | null; custo
 
 // -------------------------------------------------------------- API keys
 
-const EXPIRY: Array<{ value: string; label: string }> = [
-  { value: "never", label: "Never expires" },
-  { value: "30", label: "30 days" },
-  { value: "90", label: "90 days" },
-  { value: "365", label: "1 year" },
+const EXPIRY: Array<{ value: string; label: MessageKey }> = [
+  { value: "never", label: "integrations.apiView.neverExpires" },
+  { value: "30", label: "integrations.apiView.days30" },
+  { value: "90", label: "integrations.apiView.days90" },
+  { value: "365", label: "integrations.apiView.year1" },
 ];
 
-const SCOPE_LABEL: Record<ApiKeyScope, string> = { read: "read", write: "write", all_workspaces: "all workspaces" };
+const SCOPE_LABEL: Record<ApiKeyScope, MessageKey> = { read: "integrations.apiView.read", write: "integrations.apiView.write", all_workspaces: "integrations.apiView.allWorkspaces" };
 
 function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
+  const { t } = useLocale();
   const { canManage } = useApp();
   const router = useRouter();
   const [creating, setCreating] = useState(false);
@@ -61,7 +65,7 @@ function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
     setBusy(true);
     try {
       await clientApi(`/api-keys/${revoking.id}`, { method: "DELETE" });
-      toast.success(`${revoking.name} revoked`);
+      toast.success(t("integrations.apiView.revokedKey", { name: revoking.name }));
       setRevoking(null);
       router.refresh();
     } catch (error) {
@@ -73,38 +77,38 @@ function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
 
   return (
     <Section
-      title="API keys"
-      hint="Keys let your own apps, scripts and AI agents read and write this workspace — or all your workspaces — through the public API and MCP."
+      title={t("integrations.apiView.apiKeys")}
+      hint={t("integrations.apiView.keysLetYourOwnAppsScripts")}
       actions={
         canManage ? (
           <Button size="xs" onClick={() => setCreating(true)}>
-            <Plus className="size-3.5" /> New key
+            <Plus className="size-3.5" />{" "}{t("integrations.apiView.newKey")}
           </Button>
         ) : undefined
       }
     >
       {!canManage || keys === null ? (
-        <EmptyNote>Only workspace owners and admins can see and create API keys.</EmptyNote>
+        <EmptyNote>{t("integrations.apiView.onlyWorkspaceOwnersAndAdminsCan")}</EmptyNote>
       ) : keys.length === 0 ? (
         <EmptyNote
           action={
             <Button size="xs" variant="outline" onClick={() => setCreating(true)}>
-              <KeyRound className="size-3.5" /> Create your first key
+              <KeyRound className="size-3.5" />{" "}{t("integrations.apiView.createYourFirstKey")}
             </Button>
           }
         >
-          No keys yet. Create one per app, with only the scopes it needs.
+          {t("integrations.apiView.noKeysYetCreateOnePer")}
         </EmptyNote>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
               <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-                <th>Name</th>
-                <th className="hidden sm:table-cell">Key</th>
-                <th>Scopes</th>
-                <th className="hidden md:table-cell">Last used</th>
-                <th className="hidden lg:table-cell">Expires</th>
+                <th>{t("integrations.apiView.name")}</th>
+                <th className="hidden sm:table-cell">{t("integrations.apiView.key")}</th>
+                <th>{t("integrations.apiView.scopes")}</th>
+                <th className="hidden md:table-cell">{t("integrations.apiView.lastUsed")}</th>
+                <th className="hidden lg:table-cell">{t("integrations.apiView.expires")}</th>
                 <th className="w-10" />
               </tr>
             </thead>
@@ -114,8 +118,8 @@ function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
                   <td className="max-w-0">
                     <span className="block truncate font-medium">{key.name}</span>
                     <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      {key.status !== "active" && <StatusBadge status={key.status === "revoked" ? "cancelled" : "expired"} label={key.status} />}
-                      Created {timeAgo(key.createdAt)}
+                      {key.status !== "active" && <StatusBadge status={key.status === "revoked" ? "cancelled" : "expired"} label={key.status === "revoked" ? t("integrations.apiView.revoked") : t("integrations.apiView.expired")} />}
+                      {t("integrations.apiView.created")}{" "}{timeAgo(key.createdAt)}
                     </span>
                   </td>
                   <td className="hidden font-mono text-xs text-muted-foreground sm:table-cell">{key.prefix}…</td>
@@ -123,16 +127,16 @@ function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
                     <span className="flex flex-wrap gap-1">
                       {key.scopes.map((scope) => (
                         <Badge key={scope} variant={scope === "write" ? "warning" : scope === "all_workspaces" ? "info" : "outline"} size="sm">
-                          {SCOPE_LABEL[scope]}
+                          {t(SCOPE_LABEL[scope])}
                         </Badge>
                       ))}
                     </span>
                   </td>
-                  <td className="hidden text-xs text-muted-foreground md:table-cell">{key.lastUsedAt ? timeAgo(key.lastUsedAt) : "Never"}</td>
-                  <td className="hidden text-xs text-muted-foreground lg:table-cell">{key.expiresAt ? formatDateTime(key.expiresAt) : "Never"}</td>
+                  <td className="hidden text-xs text-muted-foreground md:table-cell">{key.lastUsedAt ? timeAgo(key.lastUsedAt) : t("integrations.apiView.never")}</td>
+                  <td className="hidden text-xs text-muted-foreground lg:table-cell">{key.expiresAt ? formatDateTime(key.expiresAt) : t("integrations.apiView.never")}</td>
                   <td className="text-right">
                     {key.status === "active" && (
-                      <Button size="icon-xs" variant="ghost" aria-label={`Revoke ${key.name}`} onClick={() => setRevoking(key)}>
+                      <Button size="icon-xs" variant="ghost" aria-label={t("integrations.apiView.revokeKeyNamed", { name: key.name })} onClick={() => setRevoking(key)}>
                         <Trash2 className="size-3.5" />
                       </Button>
                     )}
@@ -147,9 +151,9 @@ function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(open) => !open && setRevoking(null)}
-        title={`Revoke ${revoking?.name ?? "this key"}?`}
-        description="Every request with this key is refused from now on. Apps using it stop working until they get a new key."
-        confirmLabel="Revoke key"
+        title={t("integrations.apiView.revokeKeyQuestion", { name: revoking?.name ?? t("integrations.apiView.thisKey") })}
+        description={t("integrations.apiView.everyRequestWithThisKeyIs")}
+        confirmLabel={t("integrations.apiView.revokeKey")}
         busy={busy}
         onConfirm={() => void revoke()}
       />
@@ -158,6 +162,8 @@ function ApiKeysSection({ keys }: { keys: ApiKey[] | null }) {
 }
 
 function CreateKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { t } = useLocale();
+  const expiryLabel = (label?: MessageKey) => label ? t(label) : undefined;
   const router = useRouter();
   const id = useId();
   const [name, setName] = useState("");
@@ -208,81 +214,80 @@ function CreateKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <ShieldCheck className="size-5 text-emerald-600 dark:text-emerald-400" />
-                {created.apiKey.name} is ready
+                {created.apiKey.name}{" "}{t("integrations.apiView.isReady")}
               </DialogTitle>
-              <DialogDescription>Store it in your app&apos;s secrets now. This is the only time the full key is shown.</DialogDescription>
+              <DialogDescription>{t("integrations.apiView.storeItInYourAppS")}</DialogDescription>
             </DialogHeader>
             <DialogPanel className="space-y-3">
               <CopyField
-                label="API key"
+                label={t("integrations.apiView.apiKey")}
                 value={created.key}
                 secret
-                hint={`Scopes: ${created.apiKey.scopes.map((scope) => SCOPE_LABEL[scope]).join(", ")} · recognise it later by ${created.apiKey.prefix}…`}
+                hint={t("integrations.apiView.keyScopeHint", { scopes: created.apiKey.scopes.map((scope) => t(SCOPE_LABEL[scope])).join(", "), prefix: created.apiKey.prefix })}
               />
             </DialogPanel>
             <DialogFooter>
               <Button size="sm" onClick={() => onOpenChange(false)}>
-                I&apos;ve stored it
+                {t("integrations.apiView.iVeStoredIt")}
               </Button>
             </DialogFooter>
           </>
         ) : (
           <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
             <DialogHeader>
-              <DialogTitle>New API key</DialogTitle>
-              <DialogDescription>One key per app makes it easy to revoke just that app later.</DialogDescription>
+              <DialogTitle>{t("integrations.apiView.newApiKey")}</DialogTitle>
+              <DialogDescription>{t("integrations.apiView.oneKeyPerAppMakesIt")}</DialogDescription>
             </DialogHeader>
             <DialogPanel className="space-y-3">
               <div className="space-y-1">
-                <Label htmlFor={`${id}-name`}>Name</Label>
+                <Label htmlFor={`${id}-name`}>{t("integrations.apiView.name")}</Label>
                 <Input
                   id={`${id}-name`}
                   required
                   maxLength={80}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Shop backend, Zapier, monthly script…"
+                  placeholder={t("integrations.apiView.shopBackendZapierMonthlyScript")}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Scopes</Label>
+                <Label>{t("integrations.apiView.scopes")}</Label>
                 <Label className="flex items-start gap-2 rounded-lg border border-border px-3 py-2 font-normal">
                   <Checkbox checked disabled className="mt-0.5" />
                   <span>
-                    Read
-                    <span className="block text-[11px] text-muted-foreground">Accounts, transactions and the monthly summary.</span>
+                    {t("integrations.apiView.read")}
+                    <span className="block text-[11px] text-muted-foreground">{t("integrations.apiView.accountsTransactionsAndTheMonthlySummary")}</span>
                   </span>
                 </Label>
                 <Label className="flex items-start gap-2 rounded-lg border border-border px-3 py-2 font-normal">
                   <Checkbox checked={write} onCheckedChange={(checked) => setWrite(checked === true)} className="mt-0.5" />
                   <span>
-                    Write
+                    {t("integrations.apiView.write")}
                     <span className="block text-[11px] text-muted-foreground">
-                      Create transactions, revenue and expenses. They arrive as drafts unless the request asks to post.
+                      {t("integrations.apiView.createTransactionsRevenueAndExpensesThey")}
                     </span>
                   </span>
                 </Label>
                 <Label className="flex items-start gap-2 rounded-lg border border-border px-3 py-2 font-normal">
                   <Checkbox checked={everywhere} onCheckedChange={(checked) => setEverywhere(checked === true)} className="mt-0.5" />
                   <span>
-                    All my workspaces
+                    {t("integrations.apiView.allMyWorkspaces")}
                     <span className="block text-[11px] text-muted-foreground">
-                      One key for Personal and every business you belong to. Requests pick one with the X-Workspace-Id header (an id or name); agents use
-                      list_workspaces. Where you&apos;re a viewer it stays read-only.
+                      {t("integrations.apiView.oneKeyForPersonalAndEvery")}
                     </span>
                   </span>
                 </Label>
               </div>
               <div className="space-y-1">
-                <Label htmlFor={`${id}-expiry`}>Expiry</Label>
+                <Label htmlFor={`${id}-expiry`}>{t("integrations.apiView.expiry")}</Label>
                 <Select value={expiry} onValueChange={(v) => typeof v === "string" && setExpiry(v)}>
                   <SelectTrigger id={`${id}-expiry`}>
-                    <SelectValue>{EXPIRY.find((e) => e.value === expiry)?.label}</SelectValue>
+                    <SelectValue>{expiryLabel(EXPIRY.find((e) => e.value === expiry)?.label)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {EXPIRY.map((option) => (
                       <SelectItem key={option.value} value={option.value}>
-                        {option.label}
+                        {expiryLabel(option.label)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -296,10 +301,10 @@ function CreateKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
             </DialogPanel>
             <DialogFooter>
               <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-                Cancel
+                {t("integrations.apiView.cancel")}
               </Button>
               <Button type="submit" size="sm" loading={saving} disabled={!name.trim()}>
-                Create key
+                {t("integrations.apiView.createKey")}
               </Button>
             </DialogFooter>
           </form>
@@ -311,28 +316,28 @@ function CreateKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
 
 // ------------------------------------------------------------------ docs
 
-const ENDPOINTS: Array<{ method: "GET" | "POST"; path: string; scope: "read" | "write"; description: string }> = [
-  { method: "GET", path: "/v1/workspaces", scope: "read", description: "The workspaces this key reaches (more than one with All my workspaces)" },
-  { method: "GET", path: "/v1/accounts", scope: "read", description: "Accounts with balances (account and base currency)" },
+const ENDPOINTS: Array<{ method: "GET" | "POST"; path: string; scope: "read" | "write"; description: MessageKey }>  = [
+  { method: "GET", path: "/v1/workspaces", scope: "read", description: "integrations.apiView.theWorkspacesThisKeyReachesMore" },
+  { method: "GET", path: "/v1/accounts", scope: "read", description: "integrations.apiView.accountsWithBalancesAccountAndBase" },
   {
     method: "GET",
     path: "/v1/transactions",
     scope: "read",
-    description: "Transactions: page, pageSize ≤ 100, from, to, type, status, accountId, categoryId, projectId, q",
+    description: "integrations.apiView.transactionsPagePagesize100FromTo",
   },
-  { method: "GET", path: "/v1/summary", scope: "read", description: "This month's income, expense and net in the base currency" },
-  { method: "POST", path: "/v1/revenue", scope: "write", description: "Record revenue (income). Idempotent by external_id" },
-  { method: "POST", path: "/v1/expenses", scope: "write", description: "Record an expense. Idempotent by external_id" },
-  { method: "POST", path: "/v1/transactions", scope: "write", description: "Any ledger transaction. Idempotent when externalId is sent" },
+  { method: "GET", path: "/v1/summary", scope: "read", description: "integrations.apiView.thisMonthSIncomeExpenseAnd" },
+  { method: "POST", path: "/v1/revenue", scope: "write", description: "integrations.apiView.recordRevenueIncomeIdempotentByExternal" },
+  { method: "POST", path: "/v1/expenses", scope: "write", description: "integrations.apiView.recordAnExpenseIdempotentByExternal" },
+  { method: "POST", path: "/v1/transactions", scope: "write", description: "integrations.apiView.anyLedgerTransactionIdempotentWhenExternalid" },
 ];
 
-const ERRORS: Array<[string, string]> = [
-  ["400 validation_failed", "The body is invalid; `issues` lists each field."],
-  ["401 missing_api_key / invalid_api_key", "No key, or a key that is wrong, revoked or expired."],
-  ["403 insufficient_scope", "A read-only key tried to write."],
-  ["403 workspace_not_allowed", "X-Workspace-Id names a workspace this key can't reach."],
-  ["422 missing_account", '`status: "posted"` needs `account_id`.'],
-  ["429 rate_limited", "More than 120 requests a minute with one key."],
+const ERRORS: Array<[string, MessageKey]> = [
+  ["400 validation_failed", "integrations.apiView.theBodyIsInvalidIssuesLists"],
+  ["401 missing_api_key / invalid_api_key", "integrations.apiView.noKeyOrAKeyThat"],
+  ["403 insufficient_scope", "integrations.apiView.aReadOnlyKeyTriedTo"],
+  ["403 workspace_not_allowed", "integrations.apiView.xWorkspaceIdNamesAWorkspace"],
+  ["422 missing_account", "integrations.apiView.requiresAccount"],
+  ["429 rate_limited", "integrations.apiView.moreThan120RequestsAMinute"],
 ];
 
 // ------------------------------------------------------------------- MCP
@@ -380,6 +385,7 @@ const MCP_WRITE_TOOLS = [
  * same API keys: read keys can ask, write keys can also record and create.
  */
 function McpDocs({ origin }: { origin: string }) {
+  const { t } = useLocale();
   const url = `${origin}/api/mcp`;
   const claudeCode = `claude mcp add --transport http financeos ${url} \\
   --header "Authorization: Bearer ew_live_…"`;
@@ -404,41 +410,40 @@ function McpDocs({ origin }: { origin: string }) {
     <Section
       title={
         <span className="inline-flex items-center gap-2">
-          <Bot className="size-4 text-violet-600 dark:text-violet-400" aria-hidden /> AI agents (MCP)
+          <Bot className="size-4 text-violet-600 dark:text-violet-400" aria-hidden />{" "}{t("integrations.apiView.aiAgentsMcp")}
         </span>
       }
-      hint="Let Claude, Cursor or any MCP client read your books and, with a write key, record expenses and set things up — using the same checks and audit trail as the app."
+      hint={t("integrations.apiView.letClaudeCursorOrAnyMcp")}
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-3">
-          <CopyField label="MCP endpoint (Streamable HTTP)" value={url} />
+          <CopyField label={t("integrations.apiView.mcpEndpointStreamableHttp")} value={url} />
           <div className="space-y-1.5 text-xs text-muted-foreground">
             <p>
-              <span className="font-medium text-foreground">Authentication.</span> Create an API key above and send it as{" "}
-              <code className="font-mono">Authorization: Bearer ew_live_…</code>. The key decides the workspace.
+              <span className="font-medium text-foreground">{t("integrations.apiView.authentication")}</span>{" "}{t("integrations.apiView.createAnApiKeyAboveAnd")}{" "}
+              <code dir="ltr" className="font-mono">Authorization: Bearer ew_live_…</code>{t("integrations.apiView.theKeyDecidesTheWorkspace")}
             </p>
             <p>
-              <span className="font-medium text-foreground">Personal and business together.</span> A key made with{" "}
-              <span className="font-medium text-foreground">All my workspaces</span> reaches all of them: the agent calls{" "}
-              <code className="font-mono">list_workspaces</code> and passes <code className="font-mono">workspace</code> (e.g.{" "}
-              <code className="font-mono">&quot;personal&quot;</code>) to any tool. To pin a connection to one workspace instead, add{" "}
-              <code className="font-mono">?workspace=personal</code> to the URL.
+              <span className="font-medium text-foreground">{t("integrations.apiView.personalAndBusinessTogether")}</span>{" "}{t("integrations.apiView.aKeyMadeWith")}{" "}
+              <span className="font-medium text-foreground">{t("integrations.apiView.allMyWorkspaces")}</span>{" "}{t("integrations.apiView.reachesAllOfThemTheAgent")}{" "}
+              <code className="font-mono">list_workspaces</code>{" "}{t("integrations.apiView.andPasses")}{" "}<code className="font-mono">workspace</code>{" "}{t("integrations.apiView.eG")}{" "}
+              <code className="font-mono">&quot;personal&quot;</code>{t("integrations.apiView.toAnyToolToPinA")}{" "}
+              <code className="font-mono">?workspace=personal</code>{" "}{t("integrations.apiView.toTheUrl")}
             </p>
             <p>
-              <span className="font-medium text-foreground">Read keys</span> get the questions: balances, spending, budgets, bills, net worth, search.{" "}
-              <span className="font-medium text-foreground">Write keys</span> also record transactions and create categories, accounts, subscriptions, budgets,
-              goals and rules. Writes happen at once (your agent asks you first); large amounts wait for review if you set a review threshold.
+              <span className="font-medium text-foreground">{t("integrations.apiView.readKeys")}</span>{" "}{t("integrations.apiView.getTheQuestionsBalancesSpendingBudgets")}{" "}
+              <span className="font-medium text-foreground">{t("integrations.apiView.writeKeys")}</span>{" "}{t("integrations.apiView.alsoRecordTransactionsAndCreateCategories")}
             </p>
             <p>
-              <span className="font-medium text-foreground">In the app,</span> the{" "}
+              <span className="font-medium text-foreground">{t("integrations.apiView.inTheApp")}</span>{" "}
               <Link href="/ai/copilot" className="underline underline-offset-2 hover:text-foreground">
-                Copilot
+                {t("integrations.apiView.copilot")}
               </Link>{" "}
-              does the same from chat, with a confirm card for every change.
+              {t("integrations.apiView.doesTheSameFromChatWith")}
             </p>
           </div>
           <div className="space-y-1.5">
-            <p className="text-xs font-medium">Tools</p>
+            <p className="text-xs font-medium">{t("integrations.apiView.tools")}</p>
             <div className="flex flex-wrap gap-1">
               {MCP_READ_TOOLS.map((tool) => (
                 <Badge key={tool} variant="outline" className="font-mono text-[10px]">
@@ -446,12 +451,12 @@ function McpDocs({ origin }: { origin: string }) {
                 </Badge>
               ))}
               {MCP_WRITE_TOOLS.map((tool) => (
-                <Badge key={tool} variant="secondary" className="font-mono text-[10px]" title="Needs a key with the write scope">
+                <Badge key={tool} variant="secondary" className="font-mono text-[10px]" title={t("integrations.apiView.needsAKeyWithTheWrite")}>
                   {tool}
                 </Badge>
               ))}
             </div>
-            <p className="text-[11px] text-muted-foreground">Shaded tools need the write scope.</p>
+            <p className="text-[11px] text-muted-foreground">{t("integrations.apiView.shadedToolsNeedTheWriteScope")}</p>
           </div>
         </div>
         <div className="min-w-0 space-y-3">
@@ -460,7 +465,7 @@ function McpDocs({ origin }: { origin: string }) {
             <CodeBlock code={claudeCode} language="bash" />
           </div>
           <div className="space-y-1">
-            <p className="text-xs font-medium">Cursor, Windsurf and clients that take a URL (mcp.json)</p>
+            <p className="text-xs font-medium">{t("integrations.apiView.cursorWindsurfAndClientsThatTake")}</p>
             <CodeBlock code={cursor} language="json" />
           </div>
           <div className="space-y-1">
@@ -474,6 +479,7 @@ function McpDocs({ origin }: { origin: string }) {
 }
 
 function ApiDocs({ origin }: { origin: string }) {
+  const { t } = useLocale();
   const base = `${origin}/api/v1`;
   const revenue = `curl -X POST ${base}/revenue \\
   -H "Authorization: Bearer $FINANCEOS_API_KEY" \\
@@ -520,32 +526,30 @@ curl ${base}/summary -H "Authorization: Bearer $FINANCEOS_API_KEY" -H "X-Workspa
 }`;
 
   return (
-    <Section title="Public API v1" hint="REST over HTTPS with JSON. Everything a key writes is audited as the API.">
+    <Section title={t("integrations.apiView.publicApiV1")} hint={t("integrations.apiView.restOverHttpsWithJsonEverything")}>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-3">
-          <CopyField label="Base URL" value={base} />
+          <CopyField label={t("integrations.apiView.baseUrl")} value={base} />
           <div className="space-y-1.5 text-xs text-muted-foreground">
             <p>
-              <span className="font-medium text-foreground">Authentication.</span> Send the key as{" "}
-              <code className="font-mono">Authorization: Bearer ew_live_…</code>. Read scope for GET, write scope for anything else.
+              <span className="font-medium text-foreground">{t("integrations.apiView.authentication")}</span>{" "}{t("integrations.apiView.sendTheKeyAs")}{" "}
+              <code className="font-mono">Authorization: Bearer ew_live_…</code>{t("integrations.apiView.readScopeForGetWriteScope")}
             </p>
             <p>
-              <span className="font-medium text-foreground">Money.</span> Amounts are integers in minor units (poisha, cents): 149950 is ৳1,499.50. On revenue
-              and expenses you can send <code className="font-mono">&quot;amount_unit&quot;: &quot;major&quot;</code> and 1499.50 instead. Dates are{" "}
+              <span className="font-medium text-foreground">{t("integrations.apiView.money")}</span>{" "}{t("integrations.apiView.amountsAreIntegersInMinorUnits")}{" "}<code className="font-mono">&quot;amount_unit&quot;: &quot;major&quot;</code>{" "}{t("integrations.apiView.and149950InsteadDatesAre")}{" "}
               <code className="font-mono">YYYY-MM-DD</code>.
             </p>
             <p>
-              <span className="font-medium text-foreground">Idempotency.</span> Sending the same <code className="font-mono">external_id</code> (or{" "}
-              <code className="font-mono">externalId</code>) again never creates a second record: you get the original back with{" "}
-              <code className="font-mono">duplicate: true</code> and HTTP 200 instead of 201. Retries are always safe.
+              <span className="font-medium text-foreground">{t("integrations.apiView.idempotency")}</span>{" "}{t("integrations.apiView.sendingTheSame")}{" "}<code className="font-mono">external_id</code>{" "}{t("integrations.apiView.or")}{" "}
+              <code className="font-mono">externalId</code>{t("integrations.apiView.againNeverCreatesASecondRecord")}{" "}
+              <code className="font-mono">duplicate: true</code>{" "}{t("integrations.apiView.andHttp200InsteadOf201")}
             </p>
             <p>
-              <span className="font-medium text-foreground">Review.</span> New records are drafts for review unless you send{" "}
-              <code className="font-mono">&quot;status&quot;: &quot;posted&quot;</code> (with an account). Category and project are matched by name; unknown
-              names come back as <code className="font-mono">warnings</code>.
+              <span className="font-medium text-foreground">{t("integrations.apiView.review")}</span>{" "}{t("integrations.apiView.newRecordsAreDraftsForReview")}{" "}
+              <code className="font-mono">&quot;status&quot;: &quot;posted&quot;</code>{" "}{t("integrations.apiView.withAnAccountCategoryAndProject")}{" "}<code className="font-mono">warnings</code>.
             </p>
             <p>
-              <span className="font-medium text-foreground">Rate limit.</span> 120 requests a minute per key.
+              <span className="font-medium text-foreground">{t("integrations.apiView.rateLimit")}</span>{" "}{t("integrations.apiView.120RequestsAMinutePerKey")}
             </p>
           </div>
         </div>
@@ -553,9 +557,9 @@ curl ${base}/summary -H "Authorization: Bearer $FINANCEOS_API_KEY" -H "X-Workspa
           <table className="w-full text-xs">
             <thead className="bg-muted/40 text-muted-foreground">
               <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-                <th>Endpoint</th>
-                <th className="hidden sm:table-cell">Scope</th>
-                <th>What it does</th>
+                <th>{t("integrations.apiView.endpoint")}</th>
+                <th className="hidden sm:table-cell">{t("integrations.apiView.scope")}</th>
+                <th>{t("integrations.apiView.whatItDoes")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -572,7 +576,7 @@ curl ${base}/summary -H "Authorization: Bearer $FINANCEOS_API_KEY" -H "X-Workspa
                       {endpoint.scope}
                     </Badge>
                   </td>
-                  <td className="text-muted-foreground">{endpoint.description}</td>
+                  <td className="text-muted-foreground">{t(endpoint.description)}</td>
                 </tr>
               ))}
             </tbody>
@@ -581,34 +585,34 @@ curl ${base}/summary -H "Authorization: Bearer $FINANCEOS_API_KEY" -H "X-Workspa
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="space-y-1.5">
-          <p className="text-xs font-medium">Record revenue</p>
+          <p className="text-xs font-medium">{t("integrations.apiView.recordRevenue")}</p>
           <CodeBlock code={revenue} language="curl" />
         </div>
         <div className="space-y-1.5">
-          <p className="text-xs font-medium">Record an expense (a draft to review)</p>
+          <p className="text-xs font-medium">{t("integrations.apiView.recordAnExpenseADraftTo")}</p>
           <CodeBlock code={expense} language="curl" />
         </div>
         <div className="space-y-1.5">
-          <p className="text-xs font-medium">Read</p>
+          <p className="text-xs font-medium">{t("integrations.apiView.read")}</p>
           <CodeBlock code={read} language="curl" />
         </div>
         <div className="space-y-1.5">
-          <p className="text-xs font-medium">Response (201 created, or 200 with duplicate: true)</p>
+          <p className="text-xs font-medium">{t("integrations.apiView.response201CreatedOr200With")}</p>
           <CodeBlock code={response} language="json" />
         </div>
       </div>
       <div className="space-y-1.5">
-        <p className="text-xs font-medium">Errors</p>
+        <p className="text-xs font-medium">{t("integrations.apiView.errors")}</p>
         <ul className="divide-y divide-border rounded-lg border border-border text-xs">
           {ERRORS.map(([code, meaning]) => (
             <li key={code} className="flex flex-col gap-0.5 px-3 py-2 sm:flex-row sm:gap-3">
               <code className="shrink-0 font-mono sm:w-64">{code}</code>
-              <span className="text-muted-foreground">{meaning}</span>
+              <span className="text-muted-foreground">{t(meaning)}</span>
             </li>
           ))}
         </ul>
         <p className="text-[11px] text-muted-foreground">
-          Errors are JSON: <code className="font-mono">{"{ statusCode, error, message, issues? }"}</code>.
+          {t("integrations.apiView.errorsAreJson")}{" "}<code className="font-mono">{"{ statusCode, error, message, issues? }"}</code>.
         </p>
       </div>
     </Section>
@@ -616,6 +620,7 @@ curl ${base}/summary -H "Authorization: Bearer $FINANCEOS_API_KEY" -H "X-Workspa
 }
 
 function WebhookDocs({ customWebhooks }: { customWebhooks: Connection[] }) {
+  const { t } = useLocale();
   const { canManage } = useApp();
   const node = `import { createHmac } from "node:crypto";
 
@@ -673,33 +678,29 @@ curl -X POST "$FINANCEOS_WEBHOOK_URL" \\
   }
 }`;
   return (
-    <Section title="Custom webhooks" hint="Push events from your own app the moment they happen.">
+    <Section title={t("integrations.apiView.customWebhooks")} hint={t("integrations.apiView.pushEventsFromYourOwnApp")}>
       <div id="webhooks" className="grid scroll-mt-16 gap-4 lg:grid-cols-2">
         <div className="space-y-3 text-xs text-muted-foreground">
           <p>
-            Create a <span className="font-medium text-foreground">Custom webhook</span> connection to get a private URL and a signing secret. Your app POSTs
-            one JSON event per request; each is verified, stored once per <code className="font-mono">id</code>, and imported through the same rules and
-            duplicate checks as a sync.
+            {t("integrations.apiView.createA")}{" "}<span className="font-medium text-foreground">{t("integrations.apiView.customWebhook")}</span>{" "}{t("integrations.apiView.connectionToGetAPrivateUrl")}{" "}<code className="font-mono">id</code>{t("integrations.apiView.andImportedThroughTheSameRules")}
           </p>
           <div className="space-y-1">
-            <p className="font-medium text-foreground">Signature</p>
+            <p className="font-medium text-foreground">{t("integrations.apiView.signature")}</p>
             <p>
-              <code className="font-mono">X-FinanceOS-Timestamp</code>: the current Unix time in seconds.
+              <code className="font-mono">X-FinanceOS-Timestamp</code>{t("integrations.apiView.theCurrentUnixTimeInSeconds")}
             </p>
             <p>
-              <code className="font-mono">X-FinanceOS-Signature</code>: <code className="font-mono">sha256=</code> followed by the hex HMAC-SHA256 of{" "}
-              <code className="font-mono">{"<timestamp>.<raw body>"}</code> (the timestamp, a dot, then the exact bytes you send), keyed with the
-              connection&apos;s secret.
+              <code className="font-mono">X-FinanceOS-Signature</code>: <code className="font-mono">sha256=</code>{" "}{t("integrations.apiView.followedByTheHexHmacSha256")}{" "}
+              <code className="font-mono">{"<timestamp>.<raw body>"}</code>{" "}{t("integrations.apiView.theTimestampADotThenThe")}
             </p>
-            <p>Signing the timestamp stops replays: requests more than five minutes old or new are refused, as is any change to the body after signing.</p>
+            <p>{t("integrations.apiView.signingTheTimestampStopsReplaysRequests")}</p>
           </div>
           <div className="space-y-1">
-            <p className="font-medium text-foreground">Responses</p>
+            <p className="font-medium text-foreground">{t("integrations.apiView.responses")}</p>
             <p>
-              <code className="font-mono">200 {'{ status: "received" }'}</code> accepted and queued ·{" "}
-              <code className="font-mono">200 {'{ status: "duplicate" }'}</code> this id was already received · <code className="font-mono">401</code> bad or
-              stale signature (recorded on the connection) · <code className="font-mono">400 invalid_event</code> the body does not match the shape ·{" "}
-              <code className="font-mono">429</code> slow down.
+              <code className="font-mono">200 {'{ status: "received" }'}</code>{" "}{t("integrations.apiView.acceptedAndQueued")}{" "}
+              <code className="font-mono">200 {'{ status: "duplicate" }'}</code>{" "}{t("integrations.apiView.thisIdWasAlreadyReceived")}{" "}<code className="font-mono">401</code>{" "}{t("integrations.apiView.badOrStaleSignatureRecordedOn")}{" "}<code className="font-mono">400 invalid_event</code>{" "}{t("integrations.apiView.theBodyDoesNotMatchThe")}{" "}
+              <code className="font-mono">429</code>{" "}{t("integrations.apiView.slowDown")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -710,13 +711,13 @@ curl -X POST "$FINANCEOS_WEBHOOK_URL" \\
             ))}
             {canManage && (
               <Button size="xs" render={<Link href="/integrations?connect=generic_webhook" />}>
-                <Plus className="size-3.5" /> New custom webhook
+                <Plus className="size-3.5" />{" "}{t("integrations.apiView.newCustomWebhook")}
               </Button>
             )}
           </div>
         </div>
         <div className="space-y-1.5">
-          <p className="text-xs font-medium">Event body</p>
+          <p className="text-xs font-medium">{t("integrations.apiView.eventBody")}</p>
           <CodeBlock code={payload} language="json" />
         </div>
       </div>
@@ -726,7 +727,7 @@ curl -X POST "$FINANCEOS_WEBHOOK_URL" \\
           <CodeBlock code={node} language="js" />
         </div>
         <div className="space-y-1.5">
-          <p className="text-xs font-medium">Shell (curl + openssl)</p>
+          <p className="text-xs font-medium">{t("integrations.apiView.shellCurlOpenssl")}</p>
           <CodeBlock code={shell} language="sh" />
         </div>
       </div>

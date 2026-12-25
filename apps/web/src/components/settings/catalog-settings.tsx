@@ -15,6 +15,9 @@ import { Switch } from "@/components/ui/switch";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { Account, Category, Project, Rule } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
+import { isolateText } from "@/lib/i18n";
+import type { en } from "@/lib/i18n/messages/en";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { invalidateApiCache } from "@/lib/use-api";
 import { SettingsCard } from "./settings-page";
@@ -44,11 +47,12 @@ const ICONS = [
   "landmark",
   "package",
   "circle-dashed",
-];
+] as const;
 
 // ------------------------------------------------------------------ categories
 
 export function CategorySettings({ categories }: { categories: Category[] }) {
+  const { t } = useLocale();
   const { canWrite } = useApp();
   const router = useRouter();
   const [editing, setEditing] = useState<Category | "new-expense" | "new-income" | null>(null);
@@ -56,7 +60,11 @@ export function CategorySettings({ categories }: { categories: Category[] }) {
   const archive = async (category: Category) => {
     try {
       const result = await clientApi<{ archived?: boolean }>(`/categories/${category.id}`, { method: "DELETE" });
-      toast.success(result.archived ? `${category.name} archived; its transactions keep it` : `${category.name} deleted`);
+      toast.success(
+        result.archived
+          ? t("settingsDetail.categoryArchived", { name: isolateText(category.name) })
+          : t("settingsDetail.categoryDeleted", { name: isolateText(category.name) }),
+      );
       invalidateApiCache("/categories");
       router.refresh();
     } catch (error) {
@@ -69,11 +77,11 @@ export function CategorySettings({ categories }: { categories: Category[] }) {
     const parents = list.filter((c) => !c.parentId);
     return (
       <SettingsCard
-        title={kind === "expense" ? "Spending categories" : "Income categories"}
+        title={kind === "expense" ? t("settingsDetail.spendingCategories") : t("settingsDetail.incomeCategories")}
         footer={
           canWrite ? (
             <Button size="sm" variant="outline" onClick={() => setEditing(kind === "expense" ? "new-expense" : "new-income")}>
-              <Plus className="size-3.5" /> Add category
+              <Plus className="size-3.5" /> {t("settingsDetail.addCategory")}
             </Button>
           ) : undefined
         }
@@ -112,17 +120,18 @@ export function CategorySettings({ categories }: { categories: Category[] }) {
 }
 
 function CategoryRow({ category, onEdit, onArchive, canWrite }: { category: Category; onEdit: () => void; onArchive: () => void; canWrite: boolean }) {
+  const { t } = useLocale();
   return (
     <div className={cn("group flex items-center gap-3 py-1", category.archived && "opacity-50")}>
       <CategoryTile icon={category.icon} color={category.color} size="sm" />
       <span className="min-w-0 flex-1 truncate text-sm">{category.name}</span>
-      {category.archived && <Badge variant="outline">Archived</Badge>}
+      {category.archived && <Badge variant="outline">{t("settingsDetail.archived")}</Badge>}
       {canWrite && !category.archived && (
         <span className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 touch:opacity-100">
-          <Button size="icon-xs" variant="ghost" aria-label={`Edit ${category.name}`} onClick={onEdit}>
+          <Button size="icon-xs" variant="ghost" aria-label={t("settingsDetail.editCategory", { name: isolateText(category.name) })} onClick={onEdit}>
             <Pencil />
           </Button>
-          <Button size="icon-xs" variant="ghost" aria-label={`Archive ${category.name}`} onClick={onArchive}>
+          <Button size="icon-xs" variant="ghost" aria-label={t("settingsDetail.archiveCategory", { name: isolateText(category.name) })} onClick={onArchive}>
             <Archive />
           </Button>
         </span>
@@ -144,6 +153,7 @@ function CategoryDialog({
   onOpenChange: (open: boolean) => void;
   parents: Category[];
 }) {
+  const { t } = useLocale();
   const router = useRouter();
   const id = useId();
   const [name, setName] = useState("");
@@ -168,7 +178,7 @@ function CategoryDialog({
     try {
       if (category) await clientApi(`/categories/${category.id}`, { method: "PATCH", body });
       else await clientApi("/categories", { method: "POST", body });
-      toast.success(category ? "Category updated" : "Category added");
+      toast.success(category ? t("settingsDetail.categoryUpdated") : t("settingsDetail.categoryAdded"));
       invalidateApiCache("/categories");
       onOpenChange(false);
       router.refresh();
@@ -183,21 +193,27 @@ function CategoryDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{category ? `Edit ${category.name}` : `New ${kind} category`}</DialogTitle>
+          <DialogTitle>
+            {category
+              ? t("settingsDetail.editCategory", { name: isolateText(category.name) })
+              : kind === "expense"
+                ? t("settingsDetail.newExpenseCategory")
+                : t("settingsDetail.newIncomeCategory")}
+          </DialogTitle>
         </DialogHeader>
         <DialogPanel className="space-y-3">
           <div className="space-y-1">
-            <Label htmlFor={`${id}-name`}>Name</Label>
+            <Label htmlFor={`${id}-name`}>{t("settingsDetail.name")}</Label>
             <Input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
           </div>
           <div className="space-y-1">
-            <Label>Inside</Label>
+            <Label>{t("settingsDetail.inside")}</Label>
             <Select value={parentId} onValueChange={(v) => typeof v === "string" && setParentId(v)}>
               <SelectTrigger>
-                <SelectValue>{parents.find((p) => p.id === parentId)?.name ?? "Top level"}</SelectValue>
+                <SelectValue>{parents.find((p) => p.id === parentId)?.name ?? t("settingsDetail.topLevel")}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NONE}>Top level</SelectItem>
+                <SelectItem value={NONE}>{t("settingsDetail.topLevel")}</SelectItem>
                 {parents
                   .filter((p) => p.kind === kind && p.id !== category?.id)
                   .map((p) => (
@@ -209,7 +225,7 @@ function CategoryDialog({
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Icon</Label>
+            <Label>{t("settingsDetail.icon")}</Label>
             <div className="flex flex-wrap gap-1.5">
               {ICONS.map((name) => (
                 <button
@@ -217,7 +233,7 @@ function CategoryDialog({
                   type="button"
                   onClick={() => setIcon(name)}
                   className={cn("rounded-md p-0.5 ring-offset-1", icon === name && "ring-2 ring-ring")}
-                  aria-label={name}
+                  aria-label={t(`settingsDetail.icons.${name}`)}
                 >
                   <CategoryTile icon={name} color={color} size="sm" />
                 </button>
@@ -225,14 +241,14 @@ function CategoryDialog({
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Colour</Label>
+            <Label>{t("settingsDetail.colour")}</Label>
             <div className="flex flex-wrap gap-1.5">
-              {Object.keys(CATEGORY_TILE).map((name) => (
+              {(Object.keys(CATEGORY_TILE) as Array<keyof typeof en.settingsDetail.colours>).map((name) => (
                 <button
                   key={name}
                   type="button"
                   onClick={() => setColor(name)}
-                  aria-label={name}
+                  aria-label={t(`settingsDetail.colours.${name}`)}
                   className={cn("size-6 rounded-md ring-offset-1", CATEGORY_TILE[name], color === name && "ring-2 ring-ring")}
                 />
               ))}
@@ -241,10 +257,10 @@ function CategoryDialog({
         </DialogPanel>
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("settingsDetail.cancel")}
           </Button>
           <Button size="sm" loading={busy} disabled={!name.trim()} onClick={() => void save()}>
-            Save
+            {t("settingsDetail.save")}
           </Button>
         </DialogFooter>
       </DialogPopup>
@@ -255,30 +271,31 @@ function CategoryDialog({
 // ----------------------------------------------------------------------- rules
 
 const FIELDS = [
-  { value: "merchant", label: "Merchant" },
-  { value: "description", label: "Description" },
-  { value: "amount", label: "Amount" },
-  { value: "currency", label: "Currency" },
-  { value: "account", label: "Account" },
-  { value: "source", label: "Source" },
-  { value: "reference", label: "Reference" },
+  { value: "merchant", label: "settingsDetail.merchant" as const },
+  { value: "description", label: "settingsDetail.description" as const },
+  { value: "amount", label: "settingsDetail.amount" as const },
+  { value: "currency", label: "settingsDetail.currency" as const },
+  { value: "account", label: "settingsDetail.account" as const },
+  { value: "source", label: "settingsDetail.source" as const },
+  { value: "reference", label: "settingsDetail.reference" as const },
 ];
 const TEXT_OPERATORS = [
-  { value: "contains", label: "contains" },
-  { value: "equals", label: "is" },
-  { value: "starts_with", label: "starts with" },
-  { value: "not_contains", label: "does not contain" },
+  { value: "contains", label: "settingsDetail.contains" as const },
+  { value: "equals", label: "settingsDetail.is" as const },
+  { value: "starts_with", label: "settingsDetail.startsWith" as const },
+  { value: "not_contains", label: "settingsDetail.notContains" as const },
 ];
 const NUMBER_OPERATORS = [
-  { value: "gt", label: "is more than" },
-  { value: "gte", label: "is at least" },
-  { value: "lt", label: "is less than" },
-  { value: "equals", label: "equals" },
+  { value: "gt", label: "settingsDetail.moreThan" as const },
+  { value: "gte", label: "settingsDetail.atLeast" as const },
+  { value: "lt", label: "settingsDetail.lessThan" as const },
+  { value: "equals", label: "settingsDetail.equals" as const },
 ];
 
 type Condition = { field: string; operator: string; value: string };
 
 export function RuleSettings({ rules, categories, projects, accounts }: { rules: Rule[]; categories: Category[]; projects: Project[]; accounts: Account[] }) {
+  const { t } = useLocale();
   const { canWrite, money } = useApp();
   const router = useRouter();
   const [editing, setEditing] = useState<Rule | "new" | null>(null);
@@ -287,19 +304,27 @@ export function RuleSettings({ rules, categories, projects, accounts }: { rules:
   const describe = (rule: Rule) => {
     const conditions = rule.conditions
       .map((c) => {
-        const field = FIELDS.find((f) => f.value === c.field)?.label ?? c.field;
-        const operator = [...TEXT_OPERATORS, ...NUMBER_OPERATORS].find((o) => o.value === c.operator)?.label ?? c.operator;
+        const fieldLabel = FIELDS.find((f) => f.value === c.field)?.label;
+        const field = fieldLabel ? t(fieldLabel) : c.field;
+        const operatorLabel = [...TEXT_OPERATORS, ...NUMBER_OPERATORS].find((o) => o.value === c.operator)?.label;
+        const operator = operatorLabel ? t(operatorLabel) : c.operator;
         const value =
           c.field === "amount" ? money(Number(c.value)) : c.field === "account" ? (accounts.find((a) => a.id === c.value)?.name ?? c.value) : `“${c.value}”`;
-        return `${field} ${operator} ${value}`;
+        return `${field} ${operator} ${isolateText(value)}`;
       })
-      .join(rule.match === "all" ? " and " : " or ");
+      .join(rule.match === "all" ? ` ${t("settingsDetail.and")} ` : ` ${t("settingsDetail.or")} `);
     const actions = [
-      rule.actions.categoryId && `category → ${categories.find((c) => c.id === rule.actions.categoryId)?.name ?? "?"}`,
-      rule.actions.projectId && `project → ${projects.find((p) => p.id === rule.actions.projectId)?.name ?? "?"}`,
-      rule.actions.type && `type → ${rule.actions.type}`,
-      rule.actions.requireReview && "ask me to confirm",
-      rule.actions.ignore && "skip when importing",
+      rule.actions.categoryId && t("settingsDetail.ruleCategory", { name: isolateText(categories.find((c) => c.id === rule.actions.categoryId)?.name ?? "?") }),
+      rule.actions.projectId && t("settingsDetail.ruleProject", { name: isolateText(projects.find((p) => p.id === rule.actions.projectId)?.name ?? "?") }),
+      rule.actions.type &&
+        t("settingsDetail.ruleType", {
+          type:
+            rule.actions.type === "expense" || rule.actions.type === "income" || rule.actions.type === "transfer"
+              ? t(`settingsDetail.transactionKinds.${rule.actions.type}`)
+              : isolateText(rule.actions.type),
+        }),
+      rule.actions.requireReview && t("settingsDetail.ruleConfirm"),
+      rule.actions.ignore && t("settingsDetail.ruleSkip"),
     ]
       .filter(Boolean)
       .join(", ");
@@ -309,7 +334,7 @@ export function RuleSettings({ rules, categories, projects, accounts }: { rules:
   const remove = async (rule: Rule) => {
     try {
       await clientApi(`/rules/${rule.id}`, { method: "DELETE" });
-      toast.success("Rule deleted");
+      toast.success(t("settingsDetail.ruleDeleted"));
       router.refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -328,25 +353,23 @@ export function RuleSettings({ rules, categories, projects, accounts }: { rules:
   return (
     <>
       <SettingsCard
-        title="Rules"
-        description="Run before any AI: a rule that decides the category means no model call is made. Lower numbers run first."
+        title={t("settingsDetail.rules")}
+        description={t("settingsDetail.rulesDescription")}
         footer={
           canWrite ? (
             <>
               <Button size="sm" variant="outline" onClick={() => setTesting(true)}>
-                <FlaskConical className="size-3.5" /> Test
+                <FlaskConical className="size-3.5" /> {t("settingsDetail.test")}
               </Button>
               <Button size="sm" onClick={() => setEditing("new")}>
-                <Plus className="size-3.5" /> New rule
+                <Plus className="size-3.5" /> {t("settingsDetail.newRule")}
               </Button>
             </>
           ) : undefined
         }
       >
         {rules.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">
-            No rules yet. Example: if the merchant contains “OpenAI”, set the category to AI &amp; APIs.
-          </p>
+          <p className="py-4 text-center text-sm text-muted-foreground">{t("settingsDetail.rulesEmpty")}</p>
         ) : (
           <ul className="divide-y divide-border">
             {rules.map((rule) => {
@@ -357,24 +380,22 @@ export function RuleSettings({ rules, categories, projects, accounts }: { rules:
                     checked={rule.enabled}
                     onCheckedChange={(value) => void toggle(rule, value)}
                     disabled={!canWrite}
-                    aria-label={`Enable ${rule.name}`}
+                    aria-label={t("settingsDetail.enableRule", { name: isolateText(rule.name) })}
                   />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">
                       <span className="me-1.5 rounded bg-muted px-1 text-[11px] tabular-nums text-muted-foreground">{rule.priority}</span>
                       {rule.name}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      If {text.conditions} → {text.actions}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground/80">Applied {rule.timesApplied} times</p>
+                    <p className="text-xs text-muted-foreground">{t("settingsDetail.ruleSummary", { conditions: text.conditions, actions: text.actions })}</p>
+                    <p className="text-[11px] text-muted-foreground/80">{t("settingsDetail.ruleApplied", { count: rule.timesApplied })}</p>
                   </div>
                   {canWrite && (
                     <div className="flex gap-1">
-                      <Button size="icon-xs" variant="ghost" aria-label="Edit rule" onClick={() => setEditing(rule)}>
+                      <Button size="icon-xs" variant="ghost" aria-label={t("settingsDetail.editRule")} onClick={() => setEditing(rule)}>
                         <Pencil />
                       </Button>
-                      <Button size="icon-xs" variant="ghost" aria-label="Delete rule" onClick={() => void remove(rule)}>
+                      <Button size="icon-xs" variant="ghost" aria-label={t("settingsDetail.deleteRule")} onClick={() => void remove(rule)}>
                         <Trash2 />
                       </Button>
                     </div>
@@ -413,6 +434,7 @@ function RuleDialog({
   projects: Project[];
   accounts: Account[];
 }) {
+  const { t } = useLocale();
   const router = useRouter();
   const { isBusiness, workspace } = useApp();
   const [name, setName] = useState("");
@@ -465,7 +487,7 @@ function RuleDialog({
         operator: c.operator,
         value: c.field === "amount" ? Math.round(Number(c.value.replace(/,/g, "")) * 100) : c.value.trim(),
       }));
-    if (!payloadConditions.length) return toast.error("Add at least one condition");
+    if (!payloadConditions.length) return toast.error(t("settingsDetail.conditionRequired"));
     const actions = {
       ...(categoryId !== NONE ? { categoryId } : {}),
       ...(projectId !== NONE ? { projectId } : {}),
@@ -485,7 +507,7 @@ function RuleDialog({
       };
       if (rule) await clientApi(`/rules/${rule.id}`, { method: "PUT", body });
       else await clientApi("/rules", { method: "POST", body });
-      toast.success(rule ? "Rule updated" : "Rule created");
+      toast.success(rule ? t("settingsDetail.ruleUpdated") : t("settingsDetail.ruleCreated"));
       onOpenChange(false);
       router.refresh();
     } catch (error) {
@@ -499,56 +521,58 @@ function RuleDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{rule ? "Edit rule" : "New rule"}</DialogTitle>
+          <DialogTitle>{rule ? t("settingsDetail.editRule") : t("settingsDetail.newRule")}</DialogTitle>
         </DialogHeader>
         <DialogPanel className="space-y-4">
           <div className="grid grid-cols-[1fr_6rem] gap-3">
             <div className="space-y-1">
-              <Label htmlFor="rule-name">Name</Label>
-              <Input id="rule-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="OpenAI is AI & APIs" />
+              <Label htmlFor="rule-name">{t("settingsDetail.name")}</Label>
+              <Input id="rule-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("settingsDetail.ruleNameExample")} />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="rule-priority">Priority</Label>
+              <Label htmlFor="rule-priority">{t("settingsDetail.priority")}</Label>
               <Input id="rule-priority" inputMode="numeric" value={priority} onChange={(e) => setPriority(e.target.value)} />
             </div>
           </div>
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-sm">
-              If
+              {t("settingsDetail.ruleConditions")}
               <Select value={match} onValueChange={(v) => typeof v === "string" && setMatch(v as "all" | "any")}>
-                <SelectTrigger size="sm" className="w-24">
-                  <SelectValue>{match}</SelectValue>
+                <SelectTrigger size="sm" className="w-auto">
+                  <SelectValue>{match === "all" ? t("settingsDetail.matchAll") : t("settingsDetail.matchAny")}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">all</SelectItem>
-                  <SelectItem value="any">any</SelectItem>
+                  <SelectItem value="all">{t("settingsDetail.matchAll")}</SelectItem>
+                  <SelectItem value="any">{t("settingsDetail.matchAny")}</SelectItem>
                 </SelectContent>
               </Select>
-              of these match
+              {t("settingsDetail.ruleConditionsSuffix")}
             </div>
             {conditions.map((condition, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: condition rows have no identity; every field is controlled from state
               <div key={index} className="grid grid-cols-[7rem_9rem_1fr_auto] items-center gap-2">
                 <Select value={condition.field} onValueChange={(v) => typeof v === "string" && setCondition(index, { field: v, value: "" })}>
                   <SelectTrigger size="sm">
-                    <SelectValue>{FIELDS.find((f) => f.value === condition.field)?.label}</SelectValue>
+                    <SelectValue>{t(FIELDS.find((f) => f.value === condition.field)?.label ?? "settingsDetail.merchant")}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {FIELDS.map((f) => (
                       <SelectItem key={f.value} value={f.value}>
-                        {f.label}
+                        {t(f.label)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <Select value={condition.operator} onValueChange={(v) => typeof v === "string" && setCondition(index, { operator: v })}>
                   <SelectTrigger size="sm">
-                    <SelectValue>{[...TEXT_OPERATORS, ...NUMBER_OPERATORS].find((o) => o.value === condition.operator)?.label}</SelectValue>
+                    <SelectValue>
+                      {t([...TEXT_OPERATORS, ...NUMBER_OPERATORS].find((o) => o.value === condition.operator)?.label ?? "settingsDetail.contains")}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {(condition.field === "amount" ? NUMBER_OPERATORS : TEXT_OPERATORS).map((o) => (
                       <SelectItem key={o.value} value={o.value}>
-                        {o.label}
+                        {t(o.label)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -556,7 +580,7 @@ function RuleDialog({
                 {condition.field === "account" ? (
                   <Select value={condition.value || null} onValueChange={(v) => typeof v === "string" && setCondition(index, { value: v })}>
                     <SelectTrigger size="sm">
-                      <SelectValue>{accounts.find((a) => a.id === condition.value)?.name ?? "Choose"}</SelectValue>
+                      <SelectValue>{accounts.find((a) => a.id === condition.value)?.name ?? t("settingsDetail.choose")}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {accounts.map((a) => (
@@ -571,14 +595,18 @@ function RuleDialog({
                     size="sm"
                     value={condition.value}
                     inputMode={condition.field === "amount" ? "decimal" : undefined}
-                    placeholder={condition.field === "amount" ? `in ${workspace.baseCurrency}` : "text"}
+                    placeholder={
+                      condition.field === "amount"
+                        ? t("settingsDetail.amountCurrency", { currency: isolateText(workspace.baseCurrency) })
+                        : t("settingsDetail.text")
+                    }
                     onChange={(e) => setCondition(index, { value: e.target.value })}
                   />
                 )}
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label="Remove condition"
+                  aria-label={t("settingsDetail.removeCondition")}
                   disabled={conditions.length === 1}
                   onClick={() => setConditions((list) => list.filter((_, i) => i !== index))}
                 >
@@ -587,18 +615,18 @@ function RuleDialog({
               </div>
             ))}
             <Button size="xs" variant="outline" onClick={() => setConditions((list) => [...list, { field: "description", operator: "contains", value: "" }])}>
-              <Plus className="size-3" /> Condition
+              <Plus className="size-3" /> {t("settingsDetail.condition")}
             </Button>
           </div>
           <div className="space-y-2">
-            <p className="text-sm">Then</p>
+            <p className="text-sm">{t("settingsDetail.ruleThen")}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <Select value={categoryId} onValueChange={(v) => typeof v === "string" && setCategoryId(v)}>
                 <SelectTrigger size="sm">
-                  <SelectValue>{categories.find((c) => c.id === categoryId)?.name ?? "Keep category"}</SelectValue>
+                  <SelectValue>{categories.find((c) => c.id === categoryId)?.name ?? t("settingsDetail.keepCategory")}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>Keep category</SelectItem>
+                  <SelectItem value={NONE}>{t("settingsDetail.keepCategory")}</SelectItem>
                   {categories
                     .filter((c) => !c.archived)
                     .map((c) => (
@@ -612,10 +640,10 @@ function RuleDialog({
               {isBusiness && (
                 <Select value={projectId} onValueChange={(v) => typeof v === "string" && setProjectId(v)}>
                   <SelectTrigger size="sm">
-                    <SelectValue>{projects.find((p) => p.id === projectId)?.name ?? "Keep project"}</SelectValue>
+                    <SelectValue>{projects.find((p) => p.id === projectId)?.name ?? t("settingsDetail.keepProject")}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NONE}>Keep project</SelectItem>
+                    <SelectItem value={NONE}>{t("settingsDetail.keepProject")}</SelectItem>
                     {projects.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
                         {p.name}
@@ -626,22 +654,22 @@ function RuleDialog({
               )}
             </div>
             <label className="flex items-center gap-2 text-sm">
-              <Switch checked={requireReview} onCheckedChange={setRequireReview} /> Ask me to confirm before posting
+              <Switch checked={requireReview} onCheckedChange={setRequireReview} /> {t("settingsDetail.confirmPosting")}
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <Switch checked={ignore} onCheckedChange={setIgnore} /> Skip these when importing
+              <Switch checked={ignore} onCheckedChange={setIgnore} /> {t("settingsDetail.skipImport")}
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <Switch checked={stop} onCheckedChange={setStop} /> Stop checking other rules after this one
+              <Switch checked={stop} onCheckedChange={setStop} /> {t("settingsDetail.stopRules")}
             </label>
           </div>
         </DialogPanel>
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("settingsDetail.cancel")}
           </Button>
           <Button size="sm" loading={busy} onClick={() => void save()}>
-            Save rule
+            {t("settingsDetail.saveRule")}
           </Button>
         </DialogFooter>
       </DialogPopup>
@@ -660,6 +688,7 @@ function RuleTestDialog({
   rules: Rule[];
   describe: (rule: Rule) => { conditions: string; actions: string };
 }) {
+  const { t } = useLocale();
   const [merchant, setMerchant] = useState("");
   const [amount, setAmount] = useState("");
   const [result, setResult] = useState<{ matchedRuleIds: string[] } | null>(null);
@@ -685,15 +714,15 @@ function RuleTestDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Test your rules</DialogTitle>
+          <DialogTitle>{t("settingsDetail.testRules")}</DialogTitle>
         </DialogHeader>
         <DialogPanel className="space-y-3">
           <div className="grid grid-cols-[1fr_8rem] gap-2">
-            <Input placeholder="Merchant, e.g. OPENAI *CHATGPT" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
-            <Input placeholder="Amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input placeholder={t("settingsDetail.merchantExample")} value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+            <Input placeholder={t("settingsDetail.amount")} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
           <Button size="sm" onClick={() => void run()}>
-            Run
+            {t("settingsDetail.run")}
           </Button>
           {result &&
             (result.matchedRuleIds.length ? (
@@ -709,7 +738,7 @@ function RuleTestDialog({
                 })}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">No rule matches. Merchant memory, then AI, would decide.</p>
+              <p className="text-sm text-muted-foreground">{t("settingsDetail.noRuleMatches")}</p>
             ))}
         </DialogPanel>
       </DialogPopup>

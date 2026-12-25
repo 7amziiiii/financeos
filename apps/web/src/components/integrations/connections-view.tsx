@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/lib/locale-context";
+
 import { Activity, CircleAlert, History, Landmark, Plug, PlugZap, RefreshCw, Sparkles, Upload } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -29,6 +31,7 @@ export function ConnectionsView({
   accounts: Account[];
   projects: Project[];
 }) {
+  const { t } = useLocale();
   const { canManage, locale } = useApp();
   const router = useRouter();
   const pathname = usePathname();
@@ -59,11 +62,10 @@ export function ConnectionsView({
       {connections.length === 0 ? (
         <EmptyState
           icon={Plug}
-          title="Connect the apps your money flows through"
+          title={t("integrations.connectionsView.connectTheAppsYourMoneyFlows")}
           description={
             <>
-              Capture is what you type, scan or upload. Connect brings transactions in on their own: banks and wallets, Stripe, and your own apps through the
-              API or a webhook. Try a sandbox first: it imports three months of realistic data you can review, and nothing leaves the server.
+              {t("integrations.connectionsView.captureIsWhatYouTypeScan")}
             </>
           }
           action={
@@ -71,15 +73,15 @@ export function ConnectionsView({
               <div className="flex flex-wrap justify-center gap-2">
                 {demos.map((entry) => (
                   <Button key={entry.provider} size="sm" variant={entry.provider === "demo_bank" ? "default" : "outline"} onClick={() => setConnecting(entry)}>
-                    <Sparkles className="size-3.5" /> Try {entry.displayName}
+                    <Sparkles className="size-3.5" />{" "}{t("integrations.connectionsView.try")}{" "}{entry.displayName}
                   </Button>
                 ))}
                 <Button size="sm" variant="outline" render={<Link href="/integrations/import" />}>
-                  <Upload className="size-3.5" /> Import a statement
+                  <Upload className="size-3.5" />{" "}{t("integrations.connectionsView.importAStatement")}
                 </Button>
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">Ask a workspace owner or admin to connect apps.</p>
+              <p className="text-xs text-muted-foreground">{t("integrations.connectionsView.askAWorkspaceOwnerOrAdmin")}</p>
             )
           }
         />
@@ -88,30 +90,30 @@ export function ConnectionsView({
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <StatCard
               icon={PlugZap}
-              label="Connected"
+              label={t("integrations.connectionsView.connected")}
               value={active.length.toLocaleString(locale)}
-              hint={`${connections.length - active.length} disconnected`}
+              hint={t("integrations.connectionsView.disconnectedCount", { count: connections.length - active.length })}
               tone="good"
             />
             <StatCard
               icon={CircleAlert}
-              label="Need attention"
+              label={t("integrations.connectionsView.needAttention")}
               value={attention.length.toLocaleString(locale)}
-              hint={attention.length ? attention.map((c) => c.name).join(", ") : "All healthy"}
+              hint={attention.length ? attention.map((c) => c.name).join(", ") : t("integrations.connectionsView.allHealthy")}
               tone={attention.some((c) => c.health === "failing") ? "danger" : attention.length ? "warn" : "default"}
               href={attention.length ? "/integrations/sync-history?status=failed,partial" : undefined}
             />
             <StatCard
               icon={Landmark}
-              label="Records imported"
+              label={t("integrations.connectionsView.recordsImported")}
               value={records.toLocaleString(locale)}
-              hint="Across every connection"
+              hint={t("integrations.connectionsView.acrossEveryConnection")}
               href="/transactions?source=integration&period=all_time"
             />
-            <StatCard icon={History} label="Last sync" value={lastSync ? timeAgo(lastSync) : "—"} hint="See every run" href="/integrations/sync-history" />
+            <StatCard icon={History} label={t("integrations.connectionsView.lastSync")} value={lastSync ? timeAgo(lastSync) : "—"} hint={t("integrations.connectionsView.seeEveryRun")} href="/integrations/sync-history" />
           </div>
           <section className="space-y-2">
-            <h2 className="px-1 text-xs font-medium text-muted-foreground">Your connections</h2>
+            <h2 className="px-1 text-xs font-medium text-muted-foreground">{t("integrations.connectionsView.yourConnections")}</h2>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {connections.map((connection) => (
                 <ConnectionCard key={connection.id} connection={connection} />
@@ -134,6 +136,7 @@ export function ConnectionsView({
 }
 
 function ConnectionCard({ connection }: { connection: Connection }) {
+  const { t } = useLocale();
   const { canManage, locale } = useApp();
   const router = useRouter();
   const [syncing, setSyncing] = useState(false);
@@ -143,8 +146,8 @@ function ConnectionCard({ connection }: { connection: Connection }) {
     setSyncing(true);
     try {
       const result = await clientApi<SyncStart>(`/integrations/${connection.id}/sync`, { method: "POST" });
-      toast.success(result.status === "queued" ? "Sync started" : "A sync is already running", {
-        action: result.runId ? { label: "Follow", onClick: () => router.push(`/integrations/${connection.id}?tab=runs&run=${result.runId}`) } : undefined,
+      toast.success(result.status === "queued" ? t("integrations.connectionsView.syncStarted") : t("integrations.connectionsView.aSyncIsAlreadyRunning"), {
+        action: result.runId ? { label: t("integrations.connectionsView.follow"), onClick: () => router.push(`/integrations/${connection.id}?tab=runs&run=${result.runId}`) } : undefined,
       });
       invalidateApiCache("/integrations");
       router.refresh();
@@ -156,12 +159,12 @@ function ConnectionCard({ connection }: { connection: Connection }) {
   };
 
   const lastLine = connection.lastSyncedAt
-    ? `Synced ${timeAgo(connection.lastSyncedAt)}`
+    ? t("integrations.connectionsView.syncedTime", { time: timeAgo(connection.lastSyncedAt) })
     : connection.capabilities.sync
-      ? "Not synced yet"
+      ? t("integrations.connectionsView.notSyncedYet")
       : connection.capabilities.webhook
-        ? "Waiting for the first event"
-        : "Never used";
+        ? t("integrations.connectionsView.waitingForTheFirstEvent")
+        : t("integrations.connectionsView.neverUsed");
 
   return (
     <div className={cn("flex flex-col gap-3 rounded-xl border border-border bg-card p-4", connection.status === "disconnected" && "opacity-75")}>
@@ -174,17 +177,17 @@ function ConnectionCard({ connection }: { connection: Connection }) {
           </div>
         </Link>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <StatusBadge status={connection.status} label={connection.status === "needs_attention" ? "Needs attention" : undefined} />
+          <StatusBadge status={connection.status} label={connection.status === "needs_attention" ? t("integrations.connectionsView.needsAttention") : undefined} />
           {connection.status !== "disconnected" && <HealthBadge health={connection.health} />}
         </div>
       </div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-        <dt className="text-muted-foreground">Records</dt>
+        <dt className="text-muted-foreground">{t("integrations.connectionsView.records")}</dt>
         <dd className="text-right tabular-nums">{connection.recordsTotal.toLocaleString(locale)}</dd>
-        <dt className="text-muted-foreground">Account</dt>
-        <dd className="truncate text-right">{connection.accountName ?? "Chosen per record"}</dd>
-        <dt className="text-muted-foreground">Mode</dt>
-        <dd className="text-right">{connection.trustLevel === "trusted" ? "Posts automatically" : "Review first"}</dd>
+        <dt className="text-muted-foreground">{t("integrations.connectionsView.account")}</dt>
+        <dd className="truncate text-right">{connection.accountName ?? t("integrations.connectionsView.chosenPerRecord")}</dd>
+        <dt className="text-muted-foreground">{t("integrations.connectionsView.mode")}</dt>
+        <dd className="text-right">{connection.trustLevel === "trusted" ? t("integrations.connectionsView.postsAutomatically") : t("integrations.connectionsView.reviewFirst")}</dd>
       </dl>
       {connection.errorMessage && connection.status !== "disconnected" && (
         <p className="line-clamp-2 rounded-lg bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">{connection.errorMessage}</p>
@@ -197,11 +200,11 @@ function ConnectionCard({ connection }: { connection: Connection }) {
         <div className="flex shrink-0 gap-1.5">
           {canSync && (
             <Button size="xs" variant="outline" loading={syncing} onClick={() => void syncNow()}>
-              <RefreshCw className="size-3.5" /> Sync now
+              <RefreshCw className="size-3.5" />{" "}{t("integrations.connectionsView.syncNow")}
             </Button>
           )}
           <Button size="xs" variant="ghost" render={<Link href={`/integrations/${connection.id}`} />}>
-            Open
+            {t("integrations.connectionsView.open")}
           </Button>
         </div>
       </div>
@@ -210,6 +213,7 @@ function ConnectionCard({ connection }: { connection: Connection }) {
 }
 
 function Catalog({ catalog, onConnect }: { catalog: CatalogEntry[]; onConnect: (entry: CatalogEntry) => void }) {
+  const { t } = useLocale();
   const { canManage } = useApp();
   const byCategory = (a: CatalogEntry, b: CatalogEntry) =>
     CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) || a.displayName.localeCompare(b.displayName);
@@ -220,11 +224,11 @@ function Catalog({ catalog, onConnect }: { catalog: CatalogEntry[]; onConnect: (
   return (
     <section className="space-y-4">
       <div>
-        <h2 className="text-sm font-semibold">Add a connection</h2>
+        <h2 className="text-sm font-semibold">{t("integrations.connectionsView.addAConnection")}</h2>
         <p className="text-xs text-muted-foreground">
           {canManage
-            ? "Everything imported is checked for duplicates and runs through your rules first."
-            : "Only workspace owners and admins can connect apps."}
+            ? t("integrations.connectionsView.everythingImportedIsCheckedForDuplicates")
+            : t("integrations.connectionsView.onlyWorkspaceOwnersAndAdminsCan")}
         </p>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -234,7 +238,7 @@ function Catalog({ catalog, onConnect }: { catalog: CatalogEntry[]; onConnect: (
       </div>
       {soon.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="me-1 text-xs text-muted-foreground">Coming soon</span>
+          <span className="me-1 text-xs text-muted-foreground">{t("integrations.connectionsView.comingSoon")}</span>
           {soon.map((entry) => {
             const Icon = providerIcon(entry.icon);
             return (
@@ -255,23 +259,24 @@ function Catalog({ catalog, onConnect }: { catalog: CatalogEntry[]; onConnect: (
 }
 
 function CatalogCard({ entry, canManage, onConnect }: { entry: CatalogEntry; canManage: boolean; onConnect: () => void }) {
+  const { t } = useLocale();
   let action: React.ReactNode;
   if (!entry.available) {
     action = (
       <Badge variant="secondary" size="sm">
-        Coming soon
+        {t("integrations.connectionsView.comingSoon")}
       </Badge>
     );
   } else if (entry.href) {
     action = (
       <Button size="xs" variant="outline" render={<Link href={entry.href} />}>
-        <Upload className="size-3.5" /> Import a file
+        <Upload className="size-3.5" />{" "}{t("integrations.connectionsView.importAFile")}
       </Button>
     );
   } else if (entry.connectable && canManage) {
     action = (
       <Button size="xs" variant="outline" onClick={onConnect}>
-        <Plug className="size-3.5" /> Connect
+        <Plug className="size-3.5" />{" "}{t("integrations.connectionsView.connect")}
       </Button>
     );
   }

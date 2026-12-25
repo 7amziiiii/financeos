@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale } from "@/lib/locale-context";
+import type { MessageKey } from "@/lib/i18n";
+
 import {
   Banknote,
   BookOpen,
@@ -70,14 +73,14 @@ const CATEGORY_TONE: Record<ConnectorCategory, string> = {
   custom: "bg-zinc-500/15 text-zinc-600 dark:text-zinc-300",
 };
 
-export const CATEGORY_LABEL: Record<ConnectorCategory, string> = {
-  payments: "Payments",
-  banking: "Banks & wallets",
-  accounting: "Accounting",
-  crm: "CRM",
-  projects: "Projects",
-  ecommerce: "E-commerce",
-  custom: "Your own apps",
+export const CATEGORY_LABEL: Record<ConnectorCategory, MessageKey> = {
+  payments: "integrations.shared.payments",
+  banking: "integrations.shared.banksWallets",
+  accounting: "integrations.shared.accounting",
+  crm: "integrations.shared.crm",
+  projects: "integrations.shared.projects",
+  ecommerce: "integrations.shared.eCommerce",
+  custom: "integrations.shared.yourOwnApps",
 };
 
 export const CATEGORY_ORDER: ConnectorCategory[] = ["banking", "payments", "ecommerce", "accounting", "crm", "projects", "custom"];
@@ -98,14 +101,14 @@ export function ProviderTile({ icon, category, size = "md" }: { icon: string; ca
   );
 }
 
-const HEALTH: Record<ConnectionHealth, { label: string; tone: Tone; hint: string }> = {
-  healthy: { label: "Healthy", tone: "good", hint: "The last sync succeeded" },
-  syncing: { label: "Syncing", tone: "info", hint: "A sync is running now" },
-  pending: { label: "First sync pending", tone: "info", hint: "Waiting for its first sync" },
-  stale: { label: "Stale", tone: "warn", hint: "No successful sync for a while" },
-  degraded: { label: "Degraded", tone: "warn", hint: "Some records or syncs failed" },
-  failing: { label: "Failing", tone: "danger", hint: "Syncs keep failing: check the credentials" },
-  disconnected: { label: "Disconnected", tone: "default", hint: "Credentials removed; history kept" },
+const HEALTH: Record<ConnectionHealth, { label: MessageKey; tone: Tone; hint: MessageKey }> = {
+  healthy: { label: "integrations.shared.healthy", tone: "good", hint: "integrations.shared.theLastSyncSucceeded" },
+  syncing: { label: "integrations.shared.syncing", tone: "info", hint: "integrations.shared.aSyncIsRunningNow" },
+  pending: { label: "integrations.shared.firstSyncPending", tone: "info", hint: "integrations.shared.waitingForItsFirstSync" },
+  stale: { label: "integrations.shared.stale", tone: "warn", hint: "integrations.shared.noSuccessfulSyncForAWhile" },
+  degraded: { label: "integrations.shared.degraded", tone: "warn", hint: "integrations.shared.someRecordsOrSyncsFailed" },
+  failing: { label: "integrations.shared.failing", tone: "danger", hint: "integrations.shared.syncsKeepFailingCheckTheCredentials" },
+  disconnected: { label: "integrations.shared.disconnected", tone: "default", hint: "integrations.shared.credentialsRemovedHistoryKept" },
 };
 
 export function healthTone(health: ConnectionHealth): Tone {
@@ -113,25 +116,26 @@ export function healthTone(health: ConnectionHealth): Tone {
 }
 
 export function HealthBadge({ health, className }: { health: ConnectionHealth; className?: string }) {
+  const { t } = useLocale();
   const meta = HEALTH[health] ?? HEALTH.healthy;
   return (
-    <span title={meta.hint} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", TONE[meta.tone], className)}>
+    <span title={t(meta.hint)} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", TONE[meta.tone], className)}>
       <span className="size-1.5 rounded-full bg-current" />
-      {meta.label}
+      {t(meta.label)}
     </span>
   );
 }
 
-export const TRIGGER_LABEL: Record<SyncTrigger, string> = {
-  initial: "Initial",
-  incremental: "Continued",
-  manual: "Manual",
-  scheduled: "Scheduled",
-  webhook: "Webhook",
-  retry: "Retry",
+export const TRIGGER_LABEL: Record<SyncTrigger, MessageKey> = {
+  initial: "integrations.shared.initial",
+  incremental: "integrations.shared.continued",
+  manual: "integrations.shared.manual",
+  scheduled: "integrations.shared.scheduled",
+  webhook: "integrations.shared.webhook",
+  retry: "integrations.shared.retry",
 };
 
-export const FREQUENCY_LABEL: Record<string, string> = { manual: "Only when I sync", hourly: "Every hour", daily: "Once a day" };
+export const FREQUENCY_LABEL: Record<string, MessageKey | undefined> = { manual: "integrations.shared.onlyWhenISync", hourly: "integrations.shared.everyHour", daily: "integrations.shared.onceADay" };
 
 export function formatDuration(ms: number | null | undefined): string {
   if (ms === null || ms === undefined) return "—";
@@ -142,27 +146,28 @@ export function formatDuration(ms: number | null | undefined): string {
   return `${minutes}m ${Math.round(seconds % 60)}s`;
 }
 
-export async function copyText(text: string, label = "Copied") {
+async function copyText(text: string, t: ReturnType<typeof useLocale>["t"]) {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success(label);
+    toast.success(t("integrations.shared.copied"));
   } catch {
-    toast.error("Copy failed: select the text and copy it by hand");
+    toast.error(t("integrations.shared.copyFailedSelectTheTextAnd"));
   }
 }
 
-export function CopyButton({ value, label = "Copy", className }: { value: string; label?: string; className?: string }) {
+export function CopyButton({ value, label, className }: { value: string; label?: string; className?: string }) {
+  const { t } = useLocale();
   const [copied, setCopied] = useState(false);
   return (
     <Button
       type="button"
       size="icon-xs"
       variant="ghost"
-      aria-label={label}
-      title={label}
+      aria-label={label ?? t("integrations.shared.copy")}
+      title={label ?? t("integrations.shared.copy")}
       className={className}
       onClick={() => {
-        void copyText(value);
+        void copyText(value, t);
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }}
@@ -174,6 +179,7 @@ export function CopyButton({ value, label = "Copy", className }: { value: string
 
 /** A monospace value with a copy button: URLs, secrets, keys. */
 export function CopyField({ label, value, secret, hint }: { label: string; value: string; secret?: boolean; hint?: ReactNode }) {
+  const { t } = useLocale();
   return (
     <div className="space-y-1">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
@@ -181,7 +187,7 @@ export function CopyField({ label, value, secret, hint }: { label: string; value
         className={cn("flex items-center gap-1 rounded-lg border border-border bg-muted/40 py-1 ps-2.5 pe-1", secret && "border-amber-500/40 bg-amber-500/5")}
       >
         <code className="min-w-0 flex-1 break-all font-mono text-xs">{value}</code>
-        <CopyButton value={value} label={`Copy ${label.toLowerCase()}`} />
+        <CopyButton value={value} label={t("integrations.shared.copyField", { label })} />
       </div>
       {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
     </div>
@@ -190,11 +196,12 @@ export function CopyField({ label, value, secret, hint }: { label: string; value
 
 /** A code sample with a copy button. */
 export function CodeBlock({ code, language, className }: { code: string; language?: string; className?: string }) {
+  const { t } = useLocale();
   return (
     <div className={cn("relative overflow-hidden rounded-lg border border-border bg-muted/40", className)}>
       {language && <span className="absolute top-1.5 left-2.5 text-[10px] uppercase tracking-wide text-muted-foreground">{language}</span>}
-      <CopyButton value={code} label="Copy code" className="absolute top-1 right-1" />
-      <pre className={cn("overflow-x-auto p-3 pe-9 font-mono text-xs leading-relaxed", language && "pt-6")}>
+      <CopyButton value={code} label={t("integrations.shared.copyCode")} className="absolute top-1 right-1" />
+      <pre dir="ltr" className={cn("overflow-x-auto p-3 pe-9 font-mono text-xs leading-relaxed", language && "pt-6")}>
         <code>{code}</code>
       </pre>
     </div>
@@ -223,6 +230,7 @@ export function ConfirmDialog({
   destructive?: boolean;
   children?: ReactNode;
 }) {
+  const { t } = useLocale();
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogPopup>
@@ -232,7 +240,7 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         {children && <div className="space-y-3 px-6 pb-4">{children}</div>}
         <AlertDialogFooter>
-          <AlertDialogClose render={<Button variant="outline" size="sm" />}>Cancel</AlertDialogClose>
+          <AlertDialogClose render={<Button variant="outline" size="sm" />}>{t("integrations.shared.cancel")}</AlertDialogClose>
           <Button variant={destructive ? "destructive" : "default"} size="sm" loading={busy} onClick={onConfirm}>
             {confirmLabel}
           </Button>
@@ -244,7 +252,8 @@ export function ConfirmDialog({
 
 /** Small capability chips on catalog cards. */
 export function CapabilityChips({ capabilities }: { capabilities: { sync: boolean; webhook: boolean; import: boolean } }) {
-  const chips = [capabilities.sync && "Sync", capabilities.webhook && "Webhooks", capabilities.import && "File import"].filter(Boolean) as string[];
+  const { t } = useLocale();
+  const chips = [capabilities.sync && t("integrations.shared.sync"), capabilities.webhook && t("integrations.shared.webhooks"), capabilities.import && t("integrations.shared.fileImport")].filter(Boolean) as string[];
   return (
     <span className="flex flex-wrap gap-1">
       {chips.map((chip) => (

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/lib/locale-context";
+
 import { ArrowRight, CircleAlert, ExternalLink, RotateCw, Scale } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,6 +21,7 @@ import { formatDuration, TRIGGER_LABEL, transactionsHref } from "./shared";
 
 /** Runs as a dense table; the row opens the run. */
 export function RunsTable({ runs, onOpen, showConnection = true }: { runs: RunSummary[]; onOpen: (id: string) => void; showConnection?: boolean }) {
+  const { t } = useLocale();
   const { locale } = useApp();
   const n = (value: number) => value.toLocaleString(locale);
   return (
@@ -26,15 +29,15 @@ export function RunsTable({ runs, onOpen, showConnection = true }: { runs: RunSu
       <table className="w-full text-sm">
         <thead className="bg-muted/40 text-xs text-muted-foreground">
           <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-            <th>Started</th>
-            {showConnection && <th className="hidden md:table-cell">Connection</th>}
-            <th className="hidden sm:table-cell">Trigger</th>
-            <th>Status</th>
-            <th className="hidden text-right! lg:table-cell">Found</th>
-            <th className="text-right!">Created</th>
-            <th className="hidden text-right! md:table-cell">Duplicates</th>
-            <th className="hidden text-right! md:table-cell">Errors</th>
-            <th className="hidden text-right! lg:table-cell">Duration</th>
+            <th>{t("integrations.runs.started")}</th>
+            {showConnection && <th className="hidden md:table-cell">{t("integrations.runs.connection")}</th>}
+            <th className="hidden sm:table-cell">{t("integrations.runs.trigger")}</th>
+            <th>{t("integrations.runs.status")}</th>
+            <th className="hidden text-right! lg:table-cell">{t("integrations.runs.found")}</th>
+            <th className="text-right!">{t("integrations.runs.created")}</th>
+            <th className="hidden text-right! md:table-cell">{t("integrations.runs.duplicates")}</th>
+            <th className="hidden text-right! md:table-cell">{t("integrations.runs.errors")}</th>
+            <th className="hidden text-right! lg:table-cell">{t("integrations.runs.duration")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -47,13 +50,13 @@ export function RunsTable({ runs, onOpen, showConnection = true }: { runs: RunSu
                 {showConnection && <span className="block max-w-40 truncate text-[11px] text-muted-foreground md:hidden">{run.connectionName}</span>}
               </td>
               {showConnection && <td className="hidden max-w-48 truncate text-xs md:table-cell">{run.connectionName ?? "—"}</td>}
-              <td className="hidden text-xs text-muted-foreground sm:table-cell">{TRIGGER_LABEL[run.trigger] ?? run.trigger}</td>
+              <td className="hidden text-xs text-muted-foreground sm:table-cell">{t(TRIGGER_LABEL[run.trigger])}</td>
               <td>
                 <div className="flex items-center gap-1.5">
-                  <StatusBadge status={run.status} label={run.status === "running" ? "Running" : undefined} />
+                  <StatusBadge status={run.status} label={run.status === "running" ? t("integrations.runs.running") : undefined} />
                   {run.needsReview > 0 && (
                     <span className="hidden rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] text-amber-700 sm:inline dark:text-amber-300">
-                      {run.needsReview} to review
+                      {run.needsReview}{" "}{t("integrations.runs.toReview")}
                     </span>
                   )}
                 </div>
@@ -99,6 +102,7 @@ function Count({ label, value, tone }: { label: string; value: number; tone?: "d
 
 /** Reported balance against the books on the same day. */
 export function BalanceComparison({ balances, accountName }: { balances: RunBalance[]; accountName?: (id: string | null) => string | null }) {
+  const { t } = useLocale();
   const { money } = useApp();
   if (!balances.length) return null;
   return (
@@ -106,11 +110,11 @@ export function BalanceComparison({ balances, accountName }: { balances: RunBala
       <table className="w-full text-sm">
         <thead className="bg-muted/40 text-xs text-muted-foreground">
           <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-            <th>Account</th>
-            <th className="hidden sm:table-cell">As of</th>
-            <th className="text-right!">Source says</th>
-            <th className="text-right!">Books say</th>
-            <th className="text-right!">Difference</th>
+            <th>{t("integrations.runs.account")}</th>
+            <th className="hidden sm:table-cell">{t("integrations.runs.asOf")}</th>
+            <th className="text-right!">{t("integrations.runs.sourceSays")}</th>
+            <th className="text-right!">{t("integrations.runs.booksSay")}</th>
+            <th className="text-right!">{t("integrations.runs.difference")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -122,10 +126,10 @@ export function BalanceComparison({ balances, accountName }: { balances: RunBala
                 <td className="max-w-40 truncate text-xs">
                   {balance.accountId ? (
                     <Link href={`/accounts/${balance.accountId}`} className="hover:underline">
-                      {accountName?.(balance.accountId) ?? "Account"}
+                      {accountName?.(balance.accountId) ?? t("integrations.runs.account")}
                     </Link>
                   ) : (
-                    <span className="text-muted-foreground">Not mapped</span>
+                    <span className="text-muted-foreground">{t("integrations.runs.notMapped")}</span>
                   )}
                 </td>
                 <td className="hidden text-xs tabular-nums text-muted-foreground sm:table-cell">{balance.asOf ?? "—"}</td>
@@ -137,7 +141,7 @@ export function BalanceComparison({ balances, accountName }: { balances: RunBala
                     off ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400",
                   )}
                 >
-                  {balance.difference === null ? "—" : balance.difference === 0 ? "Matches" : money(balance.difference, currency, { signed: true })}
+                  {balance.difference === null ? "—" : balance.difference === 0 ? t("integrations.runs.matches") : money(balance.difference, currency, { signed: true })}
                 </td>
               </tr>
             );
@@ -147,7 +151,7 @@ export function BalanceComparison({ balances, accountName }: { balances: RunBala
       {balances.some((b) => b.difference) && (
         <p className="flex items-center gap-1.5 border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
           <Scale className="size-3.5" />
-          Differences usually mean drafts still waiting for review, or history before the connection started. Reconcile from the account page.
+          {t("integrations.runs.differencesUsuallyMeanDraftsStillWaiting")}
         </p>
       )}
     </div>
@@ -163,6 +167,7 @@ function DetailList({
   items: Array<{ key: string; label: string | null; message: string; href?: string | null }>;
   tone: "danger" | "muted" | "warn";
 }) {
+  const { t } = useLocale();
   if (!items.length) return null;
   return (
     <div className="space-y-1.5">
@@ -184,7 +189,7 @@ function DetailList({
             </span>
             {item.href && (
               <Link href={item.href} className="inline-flex shrink-0 items-center gap-0.5 text-muted-foreground hover:text-foreground">
-                Open <ArrowRight className="size-3" />
+                {t("integrations.runs.open")}{" "}<ArrowRight className="size-3" />
               </Link>
             )}
           </li>
@@ -210,6 +215,7 @@ export function RunDetailDialog({
   onChanged?: (runId: string) => void;
   accountName?: (id: string | null) => string | null;
 }) {
+  const { t } = useLocale();
   const { canManage } = useApp();
   const router = useRouter();
   const [run, setRun] = useState<RunDetail | null>(null);
@@ -257,7 +263,7 @@ export function RunDetailDialog({
     setRetrying(true);
     try {
       const result = await clientApi<SyncStart>(`/sync-runs/${run.id}/retry`, { method: "POST" });
-      toast.success(result.status === "queued" ? "Retrying from where it stopped" : "A sync is already running");
+      toast.success(result.status === "queued" ? t("integrations.runs.retryingFromWhereItStopped") : t("integrations.runs.aSyncIsAlreadyRunning"));
       invalidateApiCache("/integrations");
       if (result.runId) onChanged?.(result.runId);
     } catch (err) {
@@ -273,15 +279,15 @@ export function RunDetailDialog({
     <Dialog open={runId !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogPopup className="w-full max-w-lg">
         <DialogHeader>
-          <DialogTitle>{run ? `${TRIGGER_LABEL[run.trigger] ?? run.trigger} sync` : "Sync run"}</DialogTitle>
+          <DialogTitle>{run ? t("integrations.runs.syncWithTrigger", { trigger: t(TRIGGER_LABEL[run.trigger]) }) : t("integrations.runs.syncRun")}</DialogTitle>
           <DialogDescription>
             {run ? (
               <>
-                {run.connectionName} · started {formatDateTime(run.startedAt)}
-                {run.finishedAt ? ` · took ${formatDuration(run.durationMs)}` : ""}
+                {run.connectionName}{" "}{t("integrations.runs.startedDetail")}{" "}{formatDateTime(run.startedAt)}
+                {run.finishedAt ? t("integrations.runs.tookDuration", { duration: formatDuration(run.durationMs) }) : ""}
               </>
             ) : (
-              "Loading…"
+              t("integrations.runs.loading")
             )}
           </DialogDescription>
         </DialogHeader>
@@ -302,32 +308,32 @@ export function RunDetailDialog({
           {run && (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge status={run.status} label={run.status === "running" ? "Running" : undefined} />
-                {run.status === "running" && <span className="text-xs text-muted-foreground">Updating every few seconds…</span>}
+                <StatusBadge status={run.status} label={run.status === "running" ? t("integrations.runs.running") : undefined} />
+                {run.status === "running" && <span className="text-xs text-muted-foreground">{t("integrations.runs.updatingEveryFewSeconds")}</span>}
                 {run.message && run.status !== "running" && <span className="text-xs text-muted-foreground">{run.message}</span>}
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <Count label="Found" value={run.recordsFound} />
-                <Count label="Created" value={run.created} tone="good" />
-                <Count label="Updated" value={run.updated} />
-                <Count label="Skipped" value={run.skipped} />
-                <Count label="Already imported" value={run.duplicates} />
-                <Count label="Errors" value={run.errors} tone="danger" />
+                <Count label={t("integrations.runs.found")} value={run.recordsFound} />
+                <Count label={t("integrations.runs.created")} value={run.created} tone="good" />
+                <Count label={t("integrations.runs.updated")} value={run.updated} />
+                <Count label={t("integrations.runs.skipped")} value={run.skipped} />
+                <Count label={t("integrations.runs.alreadyImported")} value={run.duplicates} />
+                <Count label={t("integrations.runs.errors")} value={run.errors} tone="danger" />
               </div>
               {run.reviewDetails.length > 0 && (
                 <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-                  <span>{run.reviewDetails.length} records look like transactions already in your books and were saved as drafts.</span>
+                  <span>{run.reviewDetails.length}{" "}{t("integrations.runs.recordsLookLikeTransactionsAlreadyIn")}</span>
                   <Link
                     href={transactionsHref(run.reviewDetails.map((d) => d.transactionId).filter((id): id is string => Boolean(id)))}
                     className="inline-flex shrink-0 items-center gap-0.5 font-medium underline-offset-4 hover:underline"
                   >
-                    Review <ArrowRight className="size-3" />
+                    {t("integrations.runs.review")}{" "}<ArrowRight className="size-3" />
                   </Link>
                 </div>
               )}
-              <DetailList title="Errors" tone="danger" items={run.errorDetails.map((d, i) => ({ key: `e${i}`, label: d.externalId, message: d.message }))} />
+              <DetailList title={t("integrations.runs.errors")} tone="danger" items={run.errorDetails.map((d, i) => ({ key: `e${i}`, label: d.externalId, message: d.message }))} />
               <DetailList
-                title="Possible duplicates"
+                title={t("integrations.runs.possibleDuplicates")}
                 tone="warn"
                 items={run.reviewDetails.map((d, i) => ({
                   key: `r${i}`,
@@ -336,20 +342,20 @@ export function RunDetailDialog({
                   href: d.transactionId ? transactionsHref([d.transactionId]) : null,
                 }))}
               />
-              <DetailList title="Skipped" tone="muted" items={run.skippedDetails.map((d, i) => ({ key: `s${i}`, label: d.externalId, message: d.message }))} />
+              <DetailList title={t("integrations.runs.skipped")} tone="muted" items={run.skippedDetails.map((d, i) => ({ key: `s${i}`, label: d.externalId, message: d.message }))} />
               {run.balances.length > 0 && (
                 <div className="space-y-1.5">
-                  <h3 className="text-xs font-semibold">Balance check</h3>
+                  <h3 className="text-xs font-semibold">{t("integrations.runs.balanceCheck")}</h3>
                   <BalanceComparison balances={run.balances} accountName={accountName} />
                 </div>
               )}
               {run.status !== "running" && !run.errorDetails.length && !run.skippedDetails.length && !run.reviewDetails.length && (
                 <p className="text-xs text-muted-foreground">
                   {run.created
-                    ? "Everything it found was imported."
+                    ? t("integrations.runs.everythingItFoundWasImported")
                     : run.recordsFound
-                      ? "Everything it found was already in your books."
-                      : "Nothing new since the last sync."}
+                      ? t("integrations.runs.everythingItFoundWasAlreadyIn")
+                      : t("integrations.runs.nothingNewSinceTheLastSync")}
                 </p>
               )}
             </>
@@ -358,16 +364,16 @@ export function RunDetailDialog({
         <DialogFooter>
           {run && (
             <Button variant="ghost" size="sm" render={<Link href={`/integrations/${run.connectionId}`} />}>
-              <ExternalLink className="size-3.5" /> Connection
+              <ExternalLink className="size-3.5" />{" "}{t("integrations.runs.connection")}
             </Button>
           )}
           {retryable && (
             <Button size="sm" variant="outline" loading={retrying} onClick={() => void retry()}>
-              <RotateCw className="size-3.5" /> Retry
+              <RotateCw className="size-3.5" />{" "}{t("integrations.runs.retry")}
             </Button>
           )}
           <Button size="sm" onClick={onClose}>
-            Close
+            {t("integrations.runs.close")}
           </Button>
         </DialogFooter>
       </DialogPopup>

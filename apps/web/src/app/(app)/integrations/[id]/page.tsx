@@ -1,3 +1,5 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ConnectionDetailView, type DetailTab } from "@/components/integrations/connection-detail";
@@ -6,7 +8,9 @@ import { fromSearchParams } from "@/lib/api/shared";
 import type { Account, CurrentWorkspace, Project } from "@/lib/api/types";
 import type { CatalogEntry, ConnectionDetail } from "@/lib/api/types/integrations";
 
-export const metadata: Metadata = { title: "Connection" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translate(await getRequestLocale(), "routes.connection") };
+}
 
 const TABS: DetailTab[] = ["overview", "records", "runs", "events"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

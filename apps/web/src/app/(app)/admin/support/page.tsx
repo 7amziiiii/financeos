@@ -1,9 +1,13 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import type { SupportStatus } from "@financeos/core";
 import { AdminPage } from "@/components/admin/admin-page";
 import { type SupportList, SupportRequests } from "@/components/admin/support-requests";
 import { api } from "@/lib/api/server";
 
-export const metadata = { title: "Support · Admin" };
+export async function generateMetadata() {
+  return { title: translate(await getRequestLocale(), "routes.adminSupport") };
+}
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ status?: string; focus?: string }> }) {
   const { status: raw, focus } = await searchParams;

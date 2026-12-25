@@ -6,26 +6,30 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { PageShell } from "@/components/app/page-shell";
 import { cn } from "@/lib/cn";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 
-const NAV: Array<{ href: string; label: string; icon: LucideIcon }> = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard },
-  { href: "/admin/users", label: "Users", icon: Users },
-  { href: "/admin/workspaces", label: "Workspaces", icon: Building2 },
-  { href: "/admin/jobs", label: "Jobs & schedules", icon: Activity },
-  { href: "/admin/ai", label: "AI", icon: Bot },
-  { href: "/admin/storage", label: "Storage", icon: HardDrive },
-  { href: "/admin/billing", label: "Billing", icon: CreditCard },
-  { href: "/admin/support", label: "Support", icon: LifeBuoy },
-  { href: "/admin/integrations", label: "Integrations", icon: Plug },
-  { href: "/admin/audit", label: "Audit", icon: History },
+const NAV: Array<{ href: string; label: MessageKey; icon: LucideIcon }> = [
+  { href: "/admin", label: "admin.nav.overview", icon: LayoutDashboard },
+  { href: "/admin/users", label: "admin.nav.users", icon: Users },
+  { href: "/admin/workspaces", label: "admin.nav.workspaces", icon: Building2 },
+  { href: "/admin/jobs", label: "admin.nav.jobs", icon: Activity },
+  { href: "/admin/ai", label: "admin.nav.ai", icon: Bot },
+  { href: "/admin/storage", label: "admin.nav.storage", icon: HardDrive },
+  { href: "/admin/billing", label: "admin.nav.billing", icon: CreditCard },
+  { href: "/admin/support", label: "admin.nav.support", icon: LifeBuoy },
+  { href: "/admin/integrations", label: "admin.nav.integrations", icon: Plug },
+  { href: "/admin/audit", label: "admin.nav.audit", icon: History },
 ];
 
 /** Platform admin frame: the app shell with an admin tab strip. */
 export function AdminPage({ title, description, actions, children }: { title: string; description?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   const pathname = usePathname();
+  const { t } = useLocale();
+  const adminLabel = t("shell.nav.admin");
   return (
-    <PageShell title={title} crumbs={[{ label: "Admin", href: "/admin" }]} width="wide">
-      <nav aria-label="Admin" className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 pb-2 md:mx-0 md:px-0">
+    <PageShell title={title} crumbs={[{ label: adminLabel, href: "/admin" }]} width="wide">
+      <nav aria-label={adminLabel} className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 pb-2 md:mx-0 md:px-0">
         {NAV.map((item) => {
           const active = item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
           return (
@@ -38,7 +42,7 @@ export function AdminPage({ title, description, actions, children }: { title: st
               )}
             >
               <item.icon className="size-3.5" />
-              {item.label}
+              {t(item.label)}
             </Link>
           );
         })}

@@ -11,6 +11,8 @@ import { Label } from "@/components/ui/label";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/shared";
 import { cn } from "@/lib/cn";
+import { formatNumber, isolateText } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { SettingsCard } from "./settings-page";
 
@@ -23,7 +25,7 @@ export type DeletionCheck = {
 };
 
 /** Downloads a file from the API, so a refusal shows as a message instead of a broken download. */
-async function downloadFrom(path: string, fallbackName: string) {
+async function downloadFrom(path: string, fallbackName: string, failureMessage: (status: number) => string) {
   const response = await fetch(`/api${path}`, { credentials: "same-origin" });
   if (response.status === 401) {
     window.location.href = `/sign-in?expired=1&next=${encodeURIComponent(window.location.pathname)}`;
@@ -31,7 +33,7 @@ async function downloadFrom(path: string, fallbackName: string) {
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? `The export failed (${response.status})`);
+    throw new Error(body?.message ?? failureMessage(response.status));
   }
   const disposition = response.headers.get("content-disposition") ?? "";
   const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
@@ -60,11 +62,12 @@ function ExportRow({
   filename: string;
   disabled?: boolean;
 }) {
+  const { t } = useLocale();
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);
     try {
-      await downloadFrom(path, filename);
+      await downloadFrom(path, filename, (status) => t("settingsDetail.exportFailed", { status }));
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -81,7 +84,7 @@ function ExportRow({
         <p className="text-xs text-muted-foreground">{description}</p>
       </div>
       <Button size="sm" variant="outline" loading={busy} disabled={disabled} onClick={() => void run()}>
-        <Download className="size-3.5" /> Download
+        <Download className="size-3.5" /> {t("settingsDetail.download")}
       </Button>
     </li>
   );
@@ -105,6 +108,7 @@ function WorkspaceLine({ name, kind, children }: { name: string; kind: string; c
 }
 
 export function DataAccountSettings({ check }: { check: DeletionCheck }) {
+  const { locale, t } = useLocale();
   const { workspace, canManage } = useApp();
   const router = useRouter();
   const id = useId();
@@ -140,49 +144,33 @@ export function DataAccountSettings({ check }: { check: DeletionCheck }) {
 
   return (
     <>
-      <SettingsCard
-        title="Export your data"
-        description={
-          <>
-            Your records are yours. Workspace exports cover <span className="font-medium text-foreground">{workspace.name}</span>; switch workspace to export
-            another.
-          </>
-        }
-      >
+      <SettingsCard title={t("settingsDetail.exportData")} description={t("settingsDetail.exportDescription", { workspace: isolateText(workspace.name) })}>
         <ul className="divide-y divide-border">
           <ExportRow
             icon={FileJson}
-            title="Everything in this workspace"
-            description={
-              canManage
-                ? "JSON: accounts, categories, transactions and ledger entries, subscriptions, budgets, goals, assets, loans, invoices, file details and the recent audit log."
-                : "Only the workspace owner or an admin can export the whole workspace."
-            }
+            title={t("settingsDetail.exportWorkspace")}
+            description={canManage ? t("settingsDetail.exportWorkspaceDescription") : t("settingsDetail.exportWorkspacePermission")}
             path="/account/export"
             filename="financeos-export.json"
             disabled={!canManage}
           />
           <ExportRow
             icon={FileSpreadsheet}
-            title="Transactions"
-            description={
-              canManage
-                ? "CSV for spreadsheets: every transaction with its original, account and base-currency amounts."
-                : "Only the workspace owner or an admin can export transactions."
-            }
+            title={t("settingsDetail.transactions")}
+            description={canManage ? t("settingsDetail.exportTransactionsDescription") : t("settingsDetail.exportTransactionsPermission")}
             path="/account/export/transactions.csv"
             filename="financeos-transactions.csv"
             disabled={!canManage}
           />
           <ExportRow
             icon={User}
-            title="Your profile"
-            description="JSON: your details, preferences, workspace memberships and signed-in devices."
+            title={t("settingsDetail.yourProfile")}
+            description={t("settingsDetail.exportProfileDescription")}
             path="/account/me/export"
             filename="financeos-profile.json"
           />
         </ul>
-        <p className="text-xs text-muted-foreground">Receipts and other files are not inside the export; open them from their transactions.</p>
+        <p className="text-xs text-muted-foreground">{t("settingsDetail.exportReceiptsNote")}</p>
       </SettingsCard>
 
       <section className="rounded-xl border border-destructive/32 bg-card">
@@ -192,28 +180,25 @@ export function DataAccountSettings({ check }: { check: DeletionCheck }) {
               <TriangleAlert className="size-4" />
             </span>
             <div>
-              <h2 className="text-sm font-semibold">Delete your account</h2>
-              <p className="text-xs text-muted-foreground">
-                Permanent. Your sign-in, your settings and every workspace you own alone are deleted, with all their records and files. Export first if you
-                might need them.
-              </p>
+              <h2 className="text-sm font-semibold">{t("settingsDetail.deleteAccount")}</h2>
+              <p className="text-xs text-muted-foreground">{t("settingsDetail.deleteAccountDescription")}</p>
             </div>
           </div>
 
           {check.blocking.length > 0 && (
             <div className="space-y-2 rounded-lg bg-warning/8 p-3">
-              <p className="text-sm font-medium text-warning-foreground">First hand over or delete the workspaces you share</p>
-              <p className="text-xs text-muted-foreground">
-                Other people use these workspaces. Transfer ownership to one of them, or delete the workspace, in Workspace &amp; members.
-              </p>
+              <p className="text-sm font-medium text-warning-foreground">{t("settingsDetail.handoverWorkspaces")}</p>
+              <p className="text-xs text-muted-foreground">{t("settingsDetail.handoverWorkspacesDescription")}</p>
               <ul className="divide-y divide-border">
                 {check.blocking.map((w) => (
                   <WorkspaceLine key={w.id} name={w.name} kind={w.kind}>
                     <Badge variant="outline">
-                      {w.otherMembers} other {w.otherMembers === 1 ? "member" : "members"}
+                      {w.otherMembers === 1
+                        ? t("settingsDetail.singleOtherMember")
+                        : t("settingsDetail.otherMembers", { count: formatNumber(w.otherMembers, locale) })}
                     </Badge>
                     <Button size="xs" variant="outline" loading={opening === w.id} onClick={() => void openWorkspace(w.id)}>
-                      Manage
+                      {t("settingsDetail.manage")}
                     </Button>
                   </WorkspaceLine>
                 ))}
@@ -223,12 +208,16 @@ export function DataAccountSettings({ check }: { check: DeletionCheck }) {
 
           {check.deletes.length > 0 && (
             <div>
-              <p className="text-xs font-medium text-muted-foreground">Deleted with your account</p>
+              <p className="text-xs font-medium text-muted-foreground">{t("settingsDetail.deletedWithAccount")}</p>
               <ul className="divide-y divide-border">
                 {check.deletes.map((w) => (
                   <WorkspaceLine key={w.id} name={w.name} kind={w.kind}>
                     <span className="text-xs text-muted-foreground tabular-nums">
-                      {w.transactions === 0 ? "No transactions" : `${w.transactions.toLocaleString()} ${w.transactions === 1 ? "transaction" : "transactions"}`}
+                      {w.transactions === 0
+                        ? t("settingsDetail.noTransactions")
+                        : w.transactions === 1
+                          ? t("settingsDetail.singleTransaction")
+                          : t("settingsDetail.transactionCount", { count: formatNumber(w.transactions, locale) })}
                     </span>
                   </WorkspaceLine>
                 ))}
@@ -238,12 +227,15 @@ export function DataAccountSettings({ check }: { check: DeletionCheck }) {
 
           {check.leaves.length > 0 && (
             <div>
-              <p className="text-xs font-medium text-muted-foreground">You will leave (their owners keep them)</p>
+              <p className="text-xs font-medium text-muted-foreground">{t("settingsDetail.leaveWorkspaces")}</p>
               <ul className="divide-y divide-border">
                 {check.leaves.map((w) => (
                   <WorkspaceLine key={w.id} name={w.name} kind={w.kind}>
                     <Badge variant="outline" className="capitalize">
-                      <UserMinus className="size-3" /> {w.role}
+                      <UserMinus className="size-3" />{" "}
+                      {w.role === "owner" || w.role === "admin" || w.role === "member" || w.role === "viewer"
+                        ? t(`settingsDetail.memberRoles.${w.role}`)
+                        : w.role}
                     </Badge>
                   </WorkspaceLine>
                 ))}
@@ -252,9 +244,7 @@ export function DataAccountSettings({ check }: { check: DeletionCheck }) {
           )}
 
           <div className="space-y-1">
-            <Label htmlFor={`${id}-confirm`}>
-              Type <span className="font-mono text-xs">{check.email}</span> to confirm
-            </Label>
+            <Label htmlFor={`${id}-confirm`}>{t("settingsDetail.typeToConfirm", { word: isolateText(check.email) })}</Label>
             <Input
               id={`${id}-confirm`}
               type="email"
@@ -267,7 +257,7 @@ export function DataAccountSettings({ check }: { check: DeletionCheck }) {
         </div>
         <div className="flex justify-end gap-2 border-t border-border px-4 py-3">
           <Button size="sm" variant="destructive" loading={deleting} disabled={!check.canDelete || !matches} onClick={() => void deleteAccount()}>
-            Delete my account
+            {t("settingsDetail.deleteMyAccount")}
           </Button>
         </div>
       </section>

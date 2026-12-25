@@ -6,7 +6,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/cn";
-import { i18n } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 
 const DialogCreateHandle = DialogPrimitive.createHandle;
 
@@ -67,6 +67,7 @@ function DialogPopup({
   showCloseButton?: boolean;
   bottomStickOnMobile?: boolean;
 }) {
+  const { t } = useLocale();
   return (
     <DialogPortal>
       <DialogBackdrop forceRender />
@@ -83,7 +84,7 @@ function DialogPopup({
         >
           {children}
           {showCloseButton && (
-            <DialogPrimitive.Close aria-label={i18n.t("common:actions.close")} className="absolute end-2 top-2" render={<Button size="icon" variant="ghost" />}>
+            <DialogPrimitive.Close aria-label={t("common.actions.close")} className="absolute end-2 top-2" render={<Button size="icon" variant="ghost" />}>
               <XIcon />
             </DialogPrimitive.Close>
           )}

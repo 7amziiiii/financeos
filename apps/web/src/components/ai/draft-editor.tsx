@@ -1,6 +1,6 @@
 "use client";
 
-import { COMMON_CURRENCIES, currencyDecimals, minorToInput, parseMoneyInput, type TransactionType, TYPE_LABELS, TYPE_RULES } from "@financeos/core";
+import { COMMON_CURRENCIES, currencyDecimals, minorToInput, parseMoneyInput, type TransactionType, TYPE_RULES } from "@financeos/core";
 import { AlertTriangle, Briefcase, CheckCircle2, ExternalLink, ListTree, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useId, useMemo } from "react";
@@ -16,15 +16,17 @@ import type { Account, Category, Project } from "@/lib/api/types";
 import type { CaptureDraftView, ConfidenceField, ConfidenceSource } from "@/lib/api/types/ai";
 import { cn } from "@/lib/cn";
 import { formatDay } from "@/lib/format";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { Callout, SourceTag, transactionsHref } from "./shared";
 
 export const NONE = "__none__";
 const TYPES: TransactionType[] = ["expense", "income", "transfer", "refund", "investment", "asset_purchase", "debt_payment", "loan"];
-const DIRECTION_LABELS: Partial<Record<TransactionType, { in: string; out: string }>> = {
-  refund: { in: "Refund received", out: "Refund issued" },
-  investment: { in: "Withdrawal", out: "Contribution" },
-  debt_payment: { in: "Repayment received", out: "Payment made" },
-  loan: { in: "Borrowed", out: "Lent" },
+const DIRECTION_LABELS: Partial<Record<TransactionType, { in: MessageKey; out: MessageKey }>> = {
+  refund: { in: "ai.draftEditor.refundReceived", out: "ai.draftEditor.refundIssued" },
+  investment: { in: "ai.draftEditor.withdrawal", out: "ai.draftEditor.contribution" },
+  debt_payment: { in: "ai.draftEditor.repaymentReceived", out: "ai.draftEditor.paymentMade" },
+  loan: { in: "ai.draftEditor.borrowed", out: "ai.draftEditor.lent" },
 };
 
 /** One transaction on the review screen: a draft from the capture, or a row typed by hand. */
@@ -106,12 +108,12 @@ export function categoryKind(type: TransactionType, direction: "in" | "out"): "e
 }
 
 /** Checks a row the way the ledger will; returns the body item or a message. */
-export function rowToItem(row: DraftRow): { ok: true; item: Record<string, unknown> } | { ok: false; error: string } {
+export function rowToItem(row: DraftRow, t: ReturnType<typeof useLocale>["t"]): { ok: true; item: Record<string, unknown> } | { ok: false; error: string } {
   const amount = parseMoneyInput(row.amount, row.currency);
-  if (!amount) return { ok: false, error: `Enter the amount in ${row.currency}` };
-  if (!row.date) return { ok: false, error: "Enter the date" };
-  if (!row.accountId) return { ok: false, error: "Choose the account the money moved through" };
-  if (row.type === "transfer" && !row.toAccountId) return { ok: false, error: "Choose the account the money went to" };
+  if (!amount) return { ok: false, error: t("ai.draftEditor.enterTheAmountInCurrency", { currency: row.currency }) };
+  if (!row.date) return { ok: false, error: t("ai.draftEditor.enterTheDate") };
+  if (!row.accountId) return { ok: false, error: t("ai.draftEditor.chooseTheAccountTheMoneyMovedThrough") };
+  if (row.type === "transfer" && !row.toAccountId) return { ok: false, error: t("ai.draftEditor.chooseTheAccountTheMoneyWentTo") };
   const directions = TYPE_RULES[row.type].directions;
   return {
     ok: true,
@@ -164,13 +166,14 @@ function FieldFrame({
   children: ReactNode;
   className?: string;
 }) {
+  const { t } = useLocale();
   return (
     <div className={cn("@container min-w-0 space-y-1", className)}>
       <div className="flex min-h-4 flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
         <Label htmlFor={htmlFor} className="text-xs">
           {label}
-          {flag === "missing" && <span className="ms-1 font-normal text-red-600 dark:text-red-400">· needed</span>}
-          {flag === "low" && <span className="ms-1 font-normal text-amber-600 dark:text-amber-400">· check</span>}
+          {flag === "missing" && <span className="ms-1 font-normal text-red-600 dark:text-red-400">{t("ai.draftEditor.needed")}</span>}
+          {flag === "low" && <span className="ms-1 font-normal text-amber-600 dark:text-amber-400">{t("ai.draftEditor.check")}</span>}
         </Label>
         <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           {/* Narrow fields (currency) keep the meter; the source tag needs room. */}
@@ -214,6 +217,7 @@ export function DraftEditor({
   onChange: (next: DraftRow) => void;
   onRemove?: () => void;
 }) {
+  const { t, locale } = useLocale();
   const id = useId();
   const { money, isBusiness } = useApp();
   const draft = row.draft;
@@ -234,13 +238,14 @@ export function DraftEditor({
 
   const amountMinor = parseMoneyInput(row.amount, row.currency);
   const account = accounts.find((a) => a.id === row.accountId);
-  const title = row.merchant || row.description || TYPE_LABELS[row.type];
+  const directionLabels = DIRECTION_LABELS[row.type];
+  const title = row.merchant || row.description || t(`money.transactions.typeLabels.${row.type}`);
   const candidates = draft?.suggestions.accountCandidates ?? [];
 
   const accountSelect = (value: string, onValue: (v: string) => void, fieldId: string, exclude?: string) => (
     <Select value={value || null} onValueChange={(v) => typeof v === "string" && onValue(v)} disabled={disabled}>
       <SelectTrigger id={fieldId}>
-        <SelectValue>{accounts.find((a) => a.id === value)?.name ?? "Choose account"}</SelectValue>
+        <SelectValue>{accounts.find((a) => a.id === value)?.name ?? t("ai.draftEditor.chooseAccount")}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         {accounts
@@ -261,7 +266,7 @@ export function DraftEditor({
           <Checkbox
             checked={row.include}
             onCheckedChange={(checked) => onChange({ ...row, include: Boolean(checked) })}
-            aria-label={row.include ? "Leave this one out" : "Include this one"}
+            aria-label={row.include ? t("ai.draftEditor.leaveThisOneOut") : t("ai.draftEditor.includeThisOne")}
           />
         )}
         <div className="min-w-0 flex-1">
@@ -270,25 +275,28 @@ export function DraftEditor({
             {title}
           </p>
           <p className="truncate text-xs text-muted-foreground">
-            {amountMinor ? money(amountMinor, row.currency) : "Amount needed"} · {row.date ? formatDay(row.date) : "date needed"}
+            {amountMinor ? money(amountMinor, row.currency) : t("ai.draftEditor.amountNeeded")} ·{" "}
+            {row.date ? formatDay(row.date, "medium", locale) : t("ai.draftEditor.dateNeeded")}
             {account && ` · ${account.name}`}
-            {!row.id && " · entered by hand"}
+            {!row.id && t("ai.draftEditor.enteredByHand")}
           </p>
         </div>
         {row.posted ? (
           <Badge variant="success" className="gap-1">
-            <CheckCircle2 className="size-3" /> Posted
+            <CheckCircle2 className="size-3" />
+            {t("ai.draftEditor.posted")}
           </Badge>
         ) : draft?.confidence ? (
           <ConfidenceMeter value={draft.confidence.overall} className="shrink-0" />
         ) : null}
         {row.posted && row.id && (
           <Button size="xs" variant="ghost" render={<Link href={transactionsHref([row.id])} />}>
-            View <ExternalLink className="size-3" />
+            {t("ai.draftEditor.view")}
+            <ExternalLink className="size-3" />
           </Button>
         )}
         {onRemove && !row.posted && !readOnly && (
-          <Button size="icon-xs" variant="ghost" aria-label="Remove this row" onClick={onRemove}>
+          <Button size="icon-xs" variant="ghost" aria-label={t("ai.draftEditor.removeThisRow")} onClick={onRemove}>
             <Trash2 className="size-3.5" />
           </Button>
         )}
@@ -303,16 +311,18 @@ export function DraftEditor({
           {draft && draft.duplicates.length > 0 && <DuplicateMatches draft={draft} />}
 
           {draft?.suggestedWorkspace && (
-            <Callout tone="info" icon={Briefcase} title={`This looks like a ${draft.suggestedWorkspace.kind} transaction`}>
-              It stays in this workspace when you confirm.
-              {draft.suggestedWorkspace.workspaceName
-                ? ` If it belongs to ${draft.suggestedWorkspace.workspaceName}, discard it here and capture it there.`
-                : ""}
+            <Callout
+              tone="info"
+              icon={Briefcase}
+              title={t("ai.draftEditor.thisLooksLikeAKindTransaction", { kind: t(`ai.draftEditor.${draft.suggestedWorkspace.kind}`) })}
+            >
+              {t("ai.draftEditor.itStaysInThisWorkspaceWhenYou")}
+              {draft.suggestedWorkspace.workspaceName ? t("ai.draftEditor.ifItBelongsToNameDiscardIt", { name: draft.suggestedWorkspace.workspaceName }) : ""}
             </Callout>
           )}
 
           <div className="grid grid-cols-2 gap-3">
-            <FieldFrame label="Type" htmlFor={`${id}-type`} flag={flagOf(row, "type")} confidence={fields.type} source={sources.type}>
+            <FieldFrame label={t("ai.draftEditor.type")} htmlFor={`${id}-type`} flag={flagOf(row, "type")} confidence={fields.type} source={sources.type}>
               <Select
                 value={row.type}
                 disabled={disabled}
@@ -324,18 +334,18 @@ export function DraftEditor({
                 }}
               >
                 <SelectTrigger id={`${id}-type`}>
-                  <SelectValue>{TYPE_LABELS[row.type]}</SelectValue>
+                  <SelectValue>{t(`money.transactions.typeLabels.${row.type}`)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {TYPES.map((type) => (
                     <SelectItem key={type} value={type}>
-                      {TYPE_LABELS[type]}
+                      {t(`money.transactions.typeLabels.${type}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </FieldFrame>
-            <FieldFrame label="Date" htmlFor={`${id}-date`} flag={flagOf(row, "date")} confidence={fields.date} source={sources.date}>
+            <FieldFrame label={t("ai.draftEditor.date")} htmlFor={`${id}-date`} flag={flagOf(row, "date")} confidence={fields.date} source={sources.date}>
               <Input id={`${id}-date`} type="date" value={row.date} disabled={disabled} onChange={(e) => set({ date: e.target.value }, ["date"])} />
             </FieldFrame>
           </div>
@@ -351,14 +361,20 @@ export function DraftEditor({
                   variant={row.direction === direction ? "default" : "outline"}
                   onClick={() => set({ direction }, ["type"])}
                 >
-                  {DIRECTION_LABELS[row.type]?.[direction]}
+                  {directionLabels && t(directionLabels[direction])}
                 </Button>
               ))}
             </div>
           )}
 
           <div className="grid grid-cols-[1fr_6.5rem] gap-3">
-            <FieldFrame label="Amount" htmlFor={`${id}-amount`} flag={flagOf(row, "amount")} confidence={fields.amount} source={sources.amount}>
+            <FieldFrame
+              label={t("ai.draftEditor.amount")}
+              htmlFor={`${id}-amount`}
+              flag={flagOf(row, "amount")}
+              confidence={fields.amount}
+              source={sources.amount}
+            >
               <Input
                 id={`${id}-amount`}
                 inputMode="decimal"
@@ -369,7 +385,13 @@ export function DraftEditor({
                 className="text-base font-medium tabular-nums"
               />
             </FieldFrame>
-            <FieldFrame label="Currency" htmlFor={`${id}-currency`} flag={flagOf(row, "currency")} confidence={fields.currency} source={sources.currency}>
+            <FieldFrame
+              label={t("ai.draftEditor.currency")}
+              htmlFor={`${id}-currency`}
+              flag={flagOf(row, "currency")}
+              confidence={fields.currency}
+              source={sources.currency}
+            >
               <Select value={row.currency} disabled={disabled} onValueChange={(v) => typeof v === "string" && set({ currency: v }, ["currency"])}>
                 <SelectTrigger id={`${id}-currency`} className="min-w-0">
                   <SelectValue>{row.currency}</SelectValue>
@@ -387,7 +409,7 @@ export function DraftEditor({
 
           <div className={cn("grid gap-3", row.type === "transfer" ? "grid-cols-2" : "grid-cols-1")}>
             <FieldFrame
-              label={row.type === "transfer" ? "From account" : "Account"}
+              label={row.type === "transfer" ? t("ai.draftEditor.fromAccount") : t("ai.draftEditor.account")}
               htmlFor={`${id}-account`}
               flag={flagOf(row, "account")}
               confidence={fields.account}
@@ -396,14 +418,14 @@ export function DraftEditor({
               {accountSelect(row.accountId, (v) => set({ accountId: v }, ["account"]), `${id}-account`)}
             </FieldFrame>
             {row.type === "transfer" && (
-              <FieldFrame label="To account" htmlFor={`${id}-to`} flag={null}>
+              <FieldFrame label={t("ai.draftEditor.toAccount")} htmlFor={`${id}-to`} flag={null}>
                 {accountSelect(row.toAccountId, (v) => set({ toAccountId: v }, []), `${id}-to`, row.accountId)}
               </FieldFrame>
             )}
           </div>
           {candidates.length > 0 && !row.accountId && (
             <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              Could be:
+              {t("ai.draftEditor.couldBe")}
               {candidates.map((c) => (
                 <button
                   key={c.id}
@@ -419,14 +441,14 @@ export function DraftEditor({
           )}
           {account && account.currency !== row.currency && (
             <p className="text-xs text-muted-foreground">
-              {account.name} is in {account.currency}; the amount is converted at your saved {row.currency}→{account.currency} rate.
+              {t("ai.draftEditor.savedRate", { account: account.name, from: row.currency, to: account.currency })}
             </p>
           )}
 
           <div className={cn("grid gap-3", usesCategory(row.type) && isBusiness ? "grid-cols-2" : "grid-cols-1")}>
             {usesCategory(row.type) && (
               <FieldFrame
-                label="Category"
+                label={t("ai.draftEditor.category")}
                 htmlFor={`${id}-category`}
                 flag={flagOf(row, "category")}
                 confidence={fields.category}
@@ -434,10 +456,10 @@ export function DraftEditor({
               >
                 <Select value={row.categoryId} disabled={disabled} onValueChange={(v) => typeof v === "string" && set({ categoryId: v }, ["category"])}>
                   <SelectTrigger id={`${id}-category`}>
-                    <SelectValue>{categoryOptions.find((c) => c.id === row.categoryId)?.name ?? "Uncategorized"}</SelectValue>
+                    <SelectValue>{categoryOptions.find((c) => c.id === row.categoryId)?.name ?? t("ai.draftEditor.uncategorized")}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NONE}>Uncategorized</SelectItem>
+                    <SelectItem value={NONE}>{t("ai.draftEditor.uncategorized")}</SelectItem>
                     {categoryOptions.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         <span className={cn(c.depth === 1 && "ps-4 text-muted-foreground")}>{c.name}</span>
@@ -449,7 +471,7 @@ export function DraftEditor({
             )}
             {isBusiness && (
               <FieldFrame
-                label="Project"
+                label={t("ai.draftEditor.project")}
                 htmlFor={`${id}-project`}
                 flag={flagOf(row, "project")}
                 confidence={fields.project}
@@ -457,10 +479,10 @@ export function DraftEditor({
               >
                 <Select value={row.projectId} disabled={disabled} onValueChange={(v) => typeof v === "string" && set({ projectId: v }, ["project"])}>
                   <SelectTrigger id={`${id}-project`}>
-                    <SelectValue>{projects.find((p) => p.id === row.projectId)?.name ?? "No project"}</SelectValue>
+                    <SelectValue>{projects.find((p) => p.id === row.projectId)?.name ?? t("ai.draftEditor.noProject")}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NONE}>No project</SelectItem>
+                    <SelectItem value={NONE}>{t("ai.draftEditor.noProject")}</SelectItem>
                     {projects.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
                         {p.name}
@@ -473,15 +495,16 @@ export function DraftEditor({
           </div>
           {(draft?.suggestions.unmatchedCategoryName || draft?.suggestions.unmatchedProjectName) && row.categoryId === NONE && (
             <p className="text-xs text-muted-foreground">
-              The reader suggested “{draft.suggestions.unmatchedCategoryName ?? draft.suggestions.unmatchedProjectName}”, which isn't one of your{" "}
-              {draft.suggestions.unmatchedCategoryName ? "categories" : "projects"}.
+              {draft.suggestions.unmatchedCategoryName
+                ? t("ai.draftEditor.unmatchedCategory", { name: draft.suggestions.unmatchedCategoryName })
+                : t("ai.draftEditor.unmatchedProject", { name: draft.suggestions.unmatchedProjectName ?? "" })}
             </p>
           )}
 
           <div className="grid grid-cols-2 gap-3">
             {row.type !== "transfer" && (
               <FieldFrame
-                label={row.type === "income" ? "From" : "Merchant / payee"}
+                label={row.type === "income" ? t("ai.draftEditor.from") : t("ai.draftEditor.merchantPayee")}
                 htmlFor={`${id}-merchant`}
                 flag={flagOf(row, "merchant")}
                 confidence={fields.merchant}
@@ -492,22 +515,28 @@ export function DraftEditor({
                   value={row.merchant}
                   disabled={disabled}
                   onChange={(e) => set({ merchant: e.target.value }, ["merchant"])}
-                  placeholder="Shwapno, Foodpanda…"
+                  placeholder={t("ai.draftEditor.shwapnoFoodpanda")}
                 />
               </FieldFrame>
             )}
-            <FieldFrame label="Reference" htmlFor={`${id}-reference`} flag={flagOf(row, "reference")} confidence={fields.reference} source={sources.reference}>
+            <FieldFrame
+              label={t("ai.draftEditor.reference")}
+              htmlFor={`${id}-reference`}
+              flag={flagOf(row, "reference")}
+              confidence={fields.reference}
+              source={sources.reference}
+            >
               <Input
                 id={`${id}-reference`}
                 value={row.reference}
                 disabled={disabled}
                 onChange={(e) => set({ reference: e.target.value }, ["reference"])}
-                placeholder="TrxID, invoice no."
+                placeholder={t("ai.draftEditor.trxidInvoiceNo")}
                 className="font-mono text-sm"
               />
             </FieldFrame>
           </div>
-          <FieldFrame label="Description" htmlFor={`${id}-description`} flag={null}>
+          <FieldFrame label={t("ai.draftEditor.description")} htmlFor={`${id}-description`} flag={null}>
             <Input
               id={`${id}-description`}
               value={row.description}
@@ -531,33 +560,35 @@ export function DraftEditor({
 }
 
 function DuplicateMatches({ draft }: { draft: CaptureDraftView }) {
+  const { t, locale } = useLocale();
   const { money } = useApp();
   const exact = draft.duplicates.some((d) => d.exact);
   return (
     <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
       <p className="flex items-center gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-200">
         <AlertTriangle className="size-4" />
-        {exact ? "Already in your books: same transaction ID" : "Might already be in your books"}
+        {exact ? t("ai.draftEditor.alreadyInYourBooksSameTransactionId") : t("ai.draftEditor.mightAlreadyBeInYourBooks")}
       </p>
       <ul className="space-y-1.5">
         {draft.duplicates.map((match) => (
           <li key={match.transactionId} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
             <Link href={transactionsHref([match.transactionId])} className="font-medium underline-offset-4 hover:underline">
-              {formatDay(match.transaction.date)} · {money(match.transaction.amount, match.transaction.currency)} ·{" "}
+              {formatDay(match.transaction.date, "medium", locale)} · {money(match.transaction.amount, match.transaction.currency)} ·{" "}
               {match.transaction.merchant ?? match.transaction.reference ?? "—"}
             </Link>
             <span className="text-muted-foreground">
-              {match.reasons.join(", ")} ({Math.round(match.score * 100)}%) · {match.transaction.status}
+              {match.reasons.join(", ")} ({Math.round(match.score * 100)}%) · {t(`money.transactions.statuses.${match.transaction.status}`)}
             </span>
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">Leave this one out if it's the same payment, or post it anyway if it's a second one.</p>
+      <p className="text-xs text-muted-foreground">{t("ai.draftEditor.leaveThisOneOutIfItsThe")}</p>
     </div>
   );
 }
 
 function Extracted({ draft }: { draft: CaptureDraftView }) {
+  const { t } = useLocale();
   const { money } = useApp();
   const e = draft.extracted;
   const currency = draft.transaction.currency;
@@ -565,11 +596,11 @@ function Extracted({ draft }: { draft: CaptureDraftView }) {
   return (
     <div className="space-y-2 border-t border-border/60 pt-3 text-xs text-muted-foreground">
       <div className="flex flex-wrap gap-x-4 gap-y-1">
-        {e.paymentMethod && <span>Paid with {e.paymentMethod}</span>}
-        {e.fee !== null && e.fee > 0 && <span>Includes a {money(e.fee, currency)} fee</span>}
+        {e.paymentMethod && <span>{t("ai.draftEditor.paymentMethod", { method: e.paymentMethod })}</span>}
+        {e.fee !== null && e.fee > 0 && <span>{t("ai.draftEditor.includesFee", { fee: money(e.fee, currency) })}</span>}
         {e.ruleIds.length > 0 && (
           <Link href="/settings/rules" className="underline-offset-4 hover:underline">
-            {e.ruleIds.length === 1 ? "A rule" : `${e.ruleIds.length} rules`} applied
+            {e.ruleIds.length === 1 ? t("ai.draftEditor.oneRule") : t("ai.draftEditor.rules", { count: e.ruleIds.length })}
           </Link>
         )}
       </div>
@@ -583,7 +614,8 @@ function Extracted({ draft }: { draft: CaptureDraftView }) {
       {e.lineItems.length > 0 && (
         <details className="group">
           <summary className="flex cursor-pointer list-none items-center gap-1 hover:text-foreground">
-            <ListTree className="size-3.5" /> {e.lineItems.length} line item{e.lineItems.length === 1 ? "" : "s"}
+            <ListTree className="size-3.5" />{" "}
+            {e.lineItems.length === 1 ? t("ai.draftEditor.oneLine") : t("ai.draftEditor.lines", { count: e.lineItems.length })}
           </summary>
           <table className="mt-2 w-full">
             <tbody className="divide-y divide-border/60">

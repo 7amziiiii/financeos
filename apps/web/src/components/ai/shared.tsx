@@ -7,6 +7,9 @@ import { useApp } from "@/components/app/app-context";
 import { Badge } from "@/components/ui/badge";
 import type { AiStatusView, CaptureKind, CaptureStage, ConfidenceSource } from "@/lib/api/types/ai";
 import { cn } from "@/lib/cn";
+import { formatDateTime, timeAgo } from "@/lib/format";
+import type { Locale, MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 
 /** A drill-down to exact transactions, whatever their dates. */
 export function transactionsHref(ids: string[]): string {
@@ -20,14 +23,31 @@ export function usd(value: number | null | undefined, digits?: number): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: places }).format(value);
 }
 
-export const STAGE_LABELS: Record<CaptureStage, string> = {
-  received: "Reading",
-  processing: "Reading",
-  suggested: "Needs review",
-  confirmed: "Posted",
-  posted: "Auto-posted",
-  failed: "Couldn't read",
-  discarded: "Discarded",
+export function captureDateTime(value: string, locale: Locale) {
+  if (locale === "en") return formatDateTime(value);
+  return new Date(value).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+export function captureTimeAgo(value: string, locale: Locale) {
+  if (locale === "en") return timeAgo(value);
+  const timestamp = new Date(value).getTime();
+  const seconds = Math.round((timestamp - Date.now()) / 1000);
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  if (Math.abs(seconds) < 60) return relative.format(0, "second");
+  if (Math.abs(seconds) < 3600) return relative.format(Math.round(seconds / 60), "minute");
+  if (Math.abs(seconds) < 86400) return relative.format(Math.round(seconds / 3600), "hour");
+  if (Math.abs(seconds) < 2592000) return relative.format(Math.round(seconds / 86400), "day");
+  return new Date(timestamp).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+}
+
+const STAGE_LABELS: Record<CaptureStage, MessageKey> = {
+  received: "ai.shared.reading",
+  processing: "ai.shared.reading",
+  suggested: "ai.shared.needsReview",
+  confirmed: "ai.shared.posted",
+  posted: "ai.shared.autoPosted",
+  failed: "ai.shared.couldntRead",
+  discarded: "ai.shared.discarded",
 };
 
 const STAGE_VARIANT: Record<CaptureStage, "success" | "warning" | "error" | "info" | "secondary"> = {
@@ -41,28 +61,30 @@ const STAGE_VARIANT: Record<CaptureStage, "success" | "warning" | "error" | "inf
 };
 
 export function StageBadge({ stage }: { stage: CaptureStage }) {
-  return <Badge variant={STAGE_VARIANT[stage]}>{STAGE_LABELS[stage]}</Badge>;
+  const { t } = useLocale();
+  return <Badge variant={STAGE_VARIANT[stage]}>{t(STAGE_LABELS[stage])}</Badge>;
 }
 
-export const CAPTURE_KIND: Record<CaptureKind, { label: string; icon: LucideIcon }> = {
-  screenshot: { label: "Screenshot", icon: Camera },
-  receipt: { label: "Receipt", icon: Receipt },
-  pdf: { label: "PDF", icon: FileText },
-  text: { label: "Text", icon: Type },
-  voice: { label: "Voice", icon: Mic },
-  email: { label: "Email", icon: FileText },
+export const CAPTURE_KIND: Record<CaptureKind, { label: MessageKey; icon: LucideIcon }> = {
+  screenshot: { label: "ai.shared.screenshot", icon: Camera },
+  receipt: { label: "ai.shared.receipt", icon: Receipt },
+  pdf: { label: "ai.shared.pdf", icon: FileText },
+  text: { label: "ai.shared.text", icon: Type },
+  voice: { label: "ai.shared.voice", icon: Mic },
+  email: { label: "ai.shared.email", icon: FileText },
 };
 
-const SOURCE_LABELS: Record<ConfidenceSource, string> = {
-  rule: "from a rule",
-  merchant: "from merchant memory",
-  ai: "AI",
-  parser: "from your words",
-  user: "you",
+const SOURCE_LABELS: Record<ConfidenceSource, MessageKey> = {
+  rule: "ai.shared.fromARule",
+  merchant: "ai.shared.fromMerchantMemory",
+  ai: "ai.shared.ai",
+  parser: "ai.shared.fromYourWords",
+  user: "ai.shared.you",
 };
 
 /** Where a suggested value came from. Rules and memory outrank the model. */
 export function SourceTag({ source, className }: { source: ConfidenceSource | null | undefined; className?: string }) {
+  const { t } = useLocale();
   if (!source) return null;
   return (
     <span
@@ -73,16 +95,16 @@ export function SourceTag({ source, className }: { source: ConfidenceSource | nu
       )}
     >
       {source === "ai" && <Sparkles className="size-2.5" />}
-      {SOURCE_LABELS[source]}
+      {t(SOURCE_LABELS[source])}
     </span>
   );
 }
 
-const REASON_TEXT: Record<NonNullable<AiStatusView["reason"]>, string> = {
-  not_configured: "AI isn't set up on this server.",
-  disabled: "AI is turned off for this workspace.",
-  budget: "This month's AI budget is used up.",
-  credits: "The AI credits are used up.",
+const REASON_TEXT: Record<NonNullable<AiStatusView["reason"]>, MessageKey> = {
+  not_configured: "ai.shared.aiIsntSetUpOnThisServer",
+  disabled: "ai.shared.aiIsTurnedOffForThisWorkspace",
+  budget: "ai.shared.thisMonthsAiBudgetIsUsedUp",
+  credits: "ai.shared.theAiCreditsAreUsedUp",
 };
 
 /**
@@ -90,20 +112,21 @@ const REASON_TEXT: Record<NonNullable<AiStatusView["reason"]>, string> = {
  * by the built-in parser, files are kept for manual entry.
  */
 export function AiAvailabilityNotice({ status, className }: { status: AiStatusView | null; className?: string }) {
+  const { t } = useLocale();
   const { canManage } = useApp();
   if (!status || status.available) return null;
   return (
     <div className={cn("flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2.5 text-sm", className)}>
       <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
       <div className="min-w-0 space-y-0.5">
-        <p className="font-medium">{status.reason ? REASON_TEXT[status.reason] : "AI is unavailable right now."}</p>
+        <p className="font-medium">{status.reason ? t(REASON_TEXT[status.reason]) : t("ai.shared.aiIsUnavailableRightNow")}</p>
         <p className="text-muted-foreground text-xs">
-          Text and voice notes are still read by the built-in parser. Screenshots, receipts and PDFs are saved so you can enter the details beside them.
+          {t("ai.shared.textAndVoiceNotesAreStillRead")}
           {status.reason === "credits" ? (
             <>
               {" "}
               <Link href="/settings/billing" className="underline underline-offset-4 hover:text-foreground">
-                Get more credits
+                {t("ai.shared.getMoreCredits")}
               </Link>
             </>
           ) : (
@@ -111,7 +134,7 @@ export function AiAvailabilityNotice({ status, className }: { status: AiStatusVi
               <>
                 {" "}
                 <Link href="/settings/ai" className="underline underline-offset-4 hover:text-foreground">
-                  AI settings
+                  {t("ai.shared.aiSettings")}
                 </Link>
               </>
             )

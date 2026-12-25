@@ -5,9 +5,9 @@ import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
 import { PanelLeftIcon } from "lucide-react";
 import * as React from "react";
-import { i18n } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 
-const useTranslation = () => ({ t: i18n.t });
+const useTranslation = useLocale;
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,8 +31,8 @@ function MobileSidebarHeader() {
 
   return (
     <SheetHeader className="sr-only">
-      <SheetTitle>{t("common:sidebar.title")}</SheetTitle>
-      <SheetDescription>{t("common:sidebar.mobileDescription")}</SheetDescription>
+      <SheetTitle>{t("common.sidebar.title")}</SheetTitle>
+      <SheetDescription>{t("common.sidebar.mobileDescription")}</SheetDescription>
     </SheetHeader>
   );
 }
@@ -273,7 +273,7 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
       {...props}
     >
       <PanelLeftIcon />
-      <span className="sr-only">{t("common:a11y.toggleSidebar")}</span>
+      <span className="sr-only">{t("common.a11y.toggleSidebar")}</span>
     </Button>
   );
 }
@@ -284,7 +284,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
 
   return (
     <button
-      aria-label={t("common:a11y.toggleSidebar")}
+      aria-label={t("common.a11y.toggleSidebar")}
       className={cn(
         "-translate-x-1/2 group-data-[side=left]:-right-4 absolute inset-y-0 z-20 hidden w-4 transition-[left,right,translate,background-color] duration-200 ease-in-out after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border group-data-[side=right]:left-0 sm:flex",
         "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
@@ -298,7 +298,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
       data-slot="sidebar-rail"
       onClick={toggleSidebar}
       tabIndex={-1}
-      title={t("common:a11y.toggleSidebar")}
+      title={t("common.a11y.toggleSidebar")}
       type="button"
       {...props}
     />

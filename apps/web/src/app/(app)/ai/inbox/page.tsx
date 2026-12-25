@@ -1,3 +1,5 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { InboxView } from "@/components/ai/inbox-view";
 import { PageShell } from "@/components/app/page-shell";
@@ -5,7 +7,9 @@ import { api } from "@/lib/api/server";
 import type { Category, CurrentWorkspace, Project } from "@/lib/api/types";
 import type { AiStatusView, InboxView as InboxData, InboxShow, InboxStatus, UncategorizedView } from "@/lib/api/types/ai";
 
-export const metadata: Metadata = { title: "AI Inbox" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translate(await getRequestLocale(), "routes.aiInbox") };
+}
 
 const SHOWS: InboxShow[] = ["all", "drafts", "uncategorized", "duplicates", "recurring", "anomalies", "integrations", "warnings"];
 const STATUSES: InboxStatus[] = ["open", "snoozed", "resolved", "dismissed"];
@@ -20,6 +24,7 @@ const KINDS: Partial<Record<InboxShow, string[]>> = {
 };
 
 export default async function InboxPage({ searchParams }: { searchParams: Promise<{ show?: string; status?: string }> }) {
+  const locale = await getRequestLocale();
   const params = await searchParams;
   const show = SHOWS.includes(params.show as InboxShow) ? (params.show as InboxShow) : "all";
   const status = STATUSES.includes(params.status as InboxStatus) ? (params.status as InboxStatus) : "open";
@@ -34,7 +39,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     api<AiStatusView>("/ai/status").catch(() => null),
   ]);
   return (
-    <PageShell title="AI Inbox" width="wide">
+    <PageShell title={translate(locale, "routes.aiInbox")} width="wide">
       <InboxView inbox={inbox} uncategorized={uncategorized} categories={categories} projects={projects} aiStatus={aiStatus} show={show} status={status} />
     </PageShell>
   );

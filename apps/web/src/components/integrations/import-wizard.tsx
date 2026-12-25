@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale } from "@/lib/locale-context";
+import type { MessageKey } from "@/lib/i18n";
+
 import { COMMON_CURRENCIES } from "@financeos/core";
 import {
   ArrowLeft,
@@ -55,22 +58,22 @@ const ZERO: ImportCounts = { valid: 0, invalid: 0, duplicate: 0, imported: 0, sk
 
 type MappedField = keyof ImportMapping;
 
-const FIELDS: Array<{ key: MappedField; label: string; hint: string; required?: boolean }> = [
-  { key: "date", label: "Date", hint: "Transaction or value date", required: true },
-  { key: "description", label: "Description", hint: "Narration, particulars, details" },
-  { key: "amount", label: "Amount", hint: "One signed column (use this or debit/credit)" },
-  { key: "debit", label: "Money out (debit)", hint: "Withdrawal / Dr column" },
-  { key: "credit", label: "Money in (credit)", hint: "Deposit / Cr column" },
-  { key: "merchant", label: "Merchant / payee", hint: "To/From, beneficiary" },
-  { key: "reference", label: "Reference", hint: "TrxID, cheque or reference number" },
-  { key: "currency", label: "Currency", hint: "Only if rows differ in currency" },
-  { key: "category", label: "Category", hint: "Matched to your categories by name" },
-  { key: "type", label: "Type", hint: "Dr/Cr or income/expense marker" },
-  { key: "balance", label: "Running balance", hint: "Kept for reference" },
+const FIELDS: Array<{ key: MappedField; label: MessageKey; hint: MessageKey; required?: boolean }> = [
+  { key: "date", label: "integrations.importWizard.date", hint: "integrations.importWizard.transactionOrValueDate", required: true },
+  { key: "description", label: "integrations.importWizard.description", hint: "integrations.importWizard.narrationParticularsDetails" },
+  { key: "amount", label: "integrations.importWizard.amount", hint: "integrations.importWizard.oneSignedColumnUseThisOr" },
+  { key: "debit", label: "integrations.importWizard.moneyOutDebit", hint: "integrations.importWizard.withdrawalDrColumn" },
+  { key: "credit", label: "integrations.importWizard.moneyInCredit", hint: "integrations.importWizard.depositCrColumn" },
+  { key: "merchant", label: "integrations.importWizard.merchantPayee", hint: "integrations.importWizard.toFromBeneficiary" },
+  { key: "reference", label: "integrations.importWizard.reference", hint: "integrations.importWizard.trxidChequeOrReferenceNumber" },
+  { key: "currency", label: "integrations.importWizard.currency", hint: "integrations.importWizard.onlyIfRowsDifferInCurrency" },
+  { key: "category", label: "integrations.importWizard.category", hint: "integrations.importWizard.matchedToYourCategoriesByName" },
+  { key: "type", label: "integrations.importWizard.type", hint: "integrations.importWizard.drCrOrIncomeExpenseMarker" },
+  { key: "balance", label: "integrations.importWizard.runningBalance", hint: "integrations.importWizard.keptForReference" },
 ];
 
 const DATE_FORMATS: Array<{ value: DateFormat; label: string }> = [
-  { value: "auto", label: "Detect (day first)" },
+  { value: "auto", label: "integrations.importWizard.detectDayFirst" },
   { value: "DD/MM/YYYY", label: "DD/MM/YYYY · 13/09/2026" },
   { value: "DD-MM-YYYY", label: "DD-MM-YYYY · 13-09-2026" },
   { value: "DD.MM.YYYY", label: "DD.MM.YYYY · 13.09.2026" },
@@ -78,12 +81,12 @@ const DATE_FORMATS: Array<{ value: DateFormat; label: string }> = [
   { value: "YYYY-MM-DD", label: "YYYY-MM-DD · 2026-09-13" },
 ];
 
-const ROW_TABS: Array<{ value: ImportRowStatus; label: string }> = [
-  { value: "valid", label: "Ready" },
-  { value: "duplicate", label: "Duplicates" },
-  { value: "invalid", label: "Invalid" },
-  { value: "skipped", label: "Skipped" },
-  { value: "imported", label: "Imported" },
+const ROW_TABS: Array<{ value: ImportRowStatus; label: MessageKey }> = [
+  { value: "valid", label: "integrations.importWizard.ready" },
+  { value: "duplicate", label: "integrations.importWizard.duplicates" },
+  { value: "invalid", label: "integrations.importWizard.invalid" },
+  { value: "skipped", label: "integrations.importWizard.skipped" },
+  { value: "imported", label: "integrations.importWizard.imported" },
 ];
 
 type Step = "upload" | "map" | "preview" | "done";
@@ -96,11 +99,12 @@ function stepFor(batch: ImportBatch | null, backToMap: boolean): Step {
 }
 
 function Steps({ step }: { step: Step }) {
+  const { t } = useLocale();
   const steps: Array<{ key: Step; label: string }> = [
-    { key: "upload", label: "Upload" },
-    { key: "map", label: "Map columns" },
-    { key: "preview", label: "Preview" },
-    { key: "done", label: "Import" },
+    { key: "upload", label: t("integrations.importWizard.upload") },
+    { key: "map", label: t("integrations.importWizard.mapColumns") },
+    { key: "preview", label: t("integrations.importWizard.preview") },
+    { key: "done", label: t("integrations.importWizard.import") },
   ];
   const current = steps.findIndex((s) => s.key === step);
   return (
@@ -143,6 +147,7 @@ export function ImportWizard({
   categories: Category[];
   projects: Project[];
 }) {
+  const { t } = useLocale();
   const router = useRouter();
   const [detail, setDetail] = useState<ImportDetail | null>(initial);
   const [detected, setDetected] = useState<ImportUpload["detected"] | null>(null);
@@ -205,14 +210,14 @@ export function ImportWizard({
               <a
                 href={fileUrl(batch.fileId, { download: true })}
                 className="truncate underline-offset-4 hover:text-foreground hover:underline"
-                title="Download the original file"
+                title={t("integrations.importWizard.downloadTheOriginalFile")}
               >
                 {batch.filename}
               </a>
             ) : (
               <span className="truncate">{batch.filename}</span>
             )}
-            <span className="tabular-nums">· {batch.totalRows.toLocaleString()} rows</span>
+            <span className="tabular-nums">· {batch.totalRows.toLocaleString()}{" "}{t("integrations.importWizard.rows")}</span>
           </span>
         )}
       </div>
@@ -261,6 +266,7 @@ async function uploadFile(file: File, sheet?: string): Promise<ImportUpload> {
 }
 
 function UploadStep({ onUploaded }: { onUploaded: (upload: ImportUpload, file: File) => void }) {
+  const { t } = useLocale();
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -307,10 +313,9 @@ function UploadStep({ onUploaded }: { onUploaded: (upload: ImportUpload, file: F
         )}
       >
         {uploading ? <Loader2 className="size-8 animate-spin text-muted-foreground" /> : <CloudUpload className="size-8 text-muted-foreground" />}
-        <span className="text-sm font-medium">{uploading ? "Reading the file…" : "Drop a statement here, or choose a file"}</span>
+        <span className="text-sm font-medium">{uploading ? t("integrations.importWizard.readingTheFile") : t("integrations.importWizard.dropAStatementHereOrChoose")}</span>
         <span className="max-w-md text-xs text-muted-foreground">
-          CSV or Excel (.xlsx) exports from your bank, card or bKash, up to 12 MB and 20,000 rows. Columns are detected for you and nothing is saved until you
-          confirm the preview.
+          {t("integrations.importWizard.csvOrExcelXlsxExportsFrom")}
         </span>
         <input
           ref={inputRef}
@@ -326,14 +331,13 @@ function UploadStep({ onUploaded }: { onUploaded: (upload: ImportUpload, file: F
         <div className="flex flex-wrap items-start gap-3 rounded-xl border border-sky-500/30 bg-sky-500/5 px-4 py-3 text-sm">
           <FileText className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
           <div className="min-w-0 flex-1">
-            <p className="font-medium">PDF statements are read by AI capture</p>
+            <p className="font-medium">{t("integrations.importWizard.pdfStatementsAreReadByAi")}</p>
             <p className="text-xs text-muted-foreground">
-              AI capture extracts the transactions from a PDF and asks you to confirm them. For a fast bulk import here, download the CSV or Excel version of
-              the statement instead.
+              {t("integrations.importWizard.aiCaptureExtractsTheTransactionsFrom")}
             </p>
           </div>
           <Button size="sm" render={<Link href="/capture?mode=screenshot" />}>
-            <Sparkles className="size-3.5" /> Open AI capture
+            <Sparkles className="size-3.5" />{" "}{t("integrations.importWizard.openAiCapture")}
           </Button>
         </div>
       )}
@@ -370,6 +374,7 @@ function MapStep({
   onPreviewed: (detail: ImportDetail) => void;
   onCancelled: () => void;
 }) {
+  const { t } = useLocale();
   const { isBusiness, workspace } = useApp();
   const id = useId();
   const { batch } = detail;
@@ -390,6 +395,7 @@ function MapStep({
   const account = accounts.find((a) => a.id === accountId);
   const headers = batch.headers;
   const sample = detail.sampleRows;
+  const localDateFormat = (label?: string) => label === "integrations.importWizard.detectDayFirst" ? t(label) : label;
   const fieldFor = (header: string) => FIELDS.find((f) => mapping[f.key] === header);
   const example = (header: string | undefined) => (header ? sample.map((row) => row.raw[header]).find((value) => value?.trim()) : undefined);
   const hasAmount = Boolean(mapping.amount || mapping.debit || mapping.credit);
@@ -412,9 +418,9 @@ function MapStep({
 
   const preview = async () => {
     setError(null);
-    if (!accountId) return setError("Choose the account this statement belongs to");
-    if (!mapping.date) return setError("Map the date column");
-    if (!hasAmount) return setError("Map an amount column, or the debit and credit columns");
+    if (!accountId) return setError(t("integrations.importWizard.chooseTheAccountThisStatementBelongs"));
+    if (!mapping.date) return setError(t("integrations.importWizard.mapTheDateColumn"));
+    if (!hasAmount) return setError(t("integrations.importWizard.mapAnAmountColumnOrThe"));
     setSaving(true);
     try {
       await clientApi(`/imports/${batch.id}/mapping`, {
@@ -443,7 +449,7 @@ function MapStep({
   const cancel = async () => {
     try {
       await clientApi(`/imports/${batch.id}`, { method: "DELETE" });
-      toast.success("Import cancelled");
+      toast.success(t("integrations.importWizard.importCancelled"));
       onCancelled();
     } catch (err) {
       toast.error(errorMessage(err));
@@ -455,17 +461,17 @@ function MapStep({
       <div className="space-y-4">
         <section className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Which account is this?</h2>
+            <h2 className="text-sm font-semibold">{t("integrations.importWizard.whichAccountIsThis")}</h2>
             {detected && (
               <span className="text-[11px] text-muted-foreground">
-                Header found on row {detected.headerRow}
-                {detected.delimiter ? ` · "${detected.delimiter === "\t" ? "tab" : detected.delimiter}" separated` : ""}
+                {t("integrations.importWizard.headerFoundOnRow")}{" "}{detected.headerRow}
+                {detected.delimiter ? t("integrations.importWizard.delimitedBy", { delimiter: detected.delimiter === "\t" ? t("integrations.importWizard.tabDelimiter") : detected.delimiter }) : ""}
               </span>
             )}
           </div>
           <Select value={accountId || NONE} onValueChange={(v) => typeof v === "string" && setAccountId(v === NONE ? "" : v)}>
-            <SelectTrigger aria-label="Account">
-              <SelectValue>{account ? `${account.name} · ${account.currency}` : "Choose an account"}</SelectValue>
+            <SelectTrigger aria-label={t("integrations.importWizard.account")}>
+              <SelectValue>{account ? `${account.name} · ${account.currency}` : t("integrations.importWizard.chooseAnAccount")}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {accounts.map((a) => (
@@ -477,21 +483,21 @@ function MapStep({
           </Select>
           {!accounts.length && (
             <p className="text-xs text-muted-foreground">
-              Add the account first on the{" "}
+              {t("integrations.importWizard.addTheAccountFirstOnThe")}{" "}
               <Link href="/accounts" className="underline underline-offset-4">
-                Accounts
+                {t("integrations.importWizard.accounts")}
               </Link>{" "}
-              page.
+              {t("integrations.importWizard.page")}
             </p>
           )}
           {detected?.sameFileAs && (
             <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-              This exact file was uploaded before. Rows already imported will be recognised and skipped.
+              {t("integrations.importWizard.thisExactFileWasUploadedBefore")}
             </p>
           )}
           {detected && detected.sheets.length > 1 && (
             <div className="space-y-1">
-              <Label htmlFor={`${id}-sheet`}>Sheet</Label>
+              <Label htmlFor={`${id}-sheet`}>{t("integrations.importWizard.sheet")}</Label>
               <Select
                 value={batch.options.sheet ?? detected.sheet ?? ""}
                 onValueChange={(v) => typeof v === "string" && void switchSheet(v)}
@@ -514,8 +520,8 @@ function MapStep({
 
         <section className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div>
-            <h2 className="text-sm font-semibold">Match the columns</h2>
-            <p className="text-xs text-muted-foreground">We guessed from the headers. Use one Amount column, or separate money-out and money-in columns.</p>
+            <h2 className="text-sm font-semibold">{t("integrations.importWizard.matchTheColumns")}</h2>
+            <p className="text-xs text-muted-foreground">{t("integrations.importWizard.weGuessedFromTheHeadersUse")}</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {FIELDS.map((field) => {
@@ -524,15 +530,15 @@ function MapStep({
               return (
                 <div key={field.key} className="space-y-1">
                   <Label htmlFor={`${id}-${field.key}`}>
-                    {field.label}
+                    {t(field.label)}
                     {field.required && <span className="text-muted-foreground"> *</span>}
                   </Label>
                   <Select value={value ?? NONE} onValueChange={(v) => typeof v === "string" && setField(field.key, v)}>
                     <SelectTrigger id={`${id}-${field.key}`} size="sm">
-                      <SelectValue>{value ?? "Not in this file"}</SelectValue>
+                      <SelectValue>{value ?? t("integrations.importWizard.notInThisFile")}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={NONE}>Not in this file</SelectItem>
+                      <SelectItem value={NONE}>{t("integrations.importWizard.notInThisFile")}</SelectItem>
                       {headers.map((header) => (
                         <SelectItem key={header} value={header}>
                           {header}
@@ -540,7 +546,7 @@ function MapStep({
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="truncate text-[11px] text-muted-foreground">{sampleValue ? `e.g. ${sampleValue}` : field.hint}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">{sampleValue ? t("integrations.importWizard.sampleValue", { value: sampleValue }) : t(field.hint)}</p>
                 </div>
               );
             })}
@@ -548,18 +554,18 @@ function MapStep({
         </section>
 
         <section className="space-y-3 rounded-xl border border-border bg-card p-4">
-          <h2 className="text-sm font-semibold">Options</h2>
+          <h2 className="text-sm font-semibold">{t("integrations.importWizard.options")}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label htmlFor={`${id}-date`}>Date format</Label>
+              <Label htmlFor={`${id}-date`}>{t("integrations.importWizard.dateFormat")}</Label>
               <Select value={dateFormat} onValueChange={(v) => typeof v === "string" && setDateFormat(v as DateFormat)}>
                 <SelectTrigger id={`${id}-date`} size="sm">
-                  <SelectValue>{DATE_FORMATS.find((f) => f.value === dateFormat)?.label}</SelectValue>
+                  <SelectValue>{localDateFormat(DATE_FORMATS.find((f) => f.value === dateFormat)?.label)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {DATE_FORMATS.map((format) => (
                     <SelectItem key={format.value} value={format.value}>
-                      {format.label}
+                      {localDateFormat(format.label)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -567,26 +573,26 @@ function MapStep({
             </div>
             {mapping.amount && !mapping.debit && !mapping.credit && (
               <div className="space-y-1">
-                <Label htmlFor={`${id}-sign`}>Negative amounts are</Label>
+                <Label htmlFor={`${id}-sign`}>{t("integrations.importWizard.negativeAmountsAre")}</Label>
                 <Select value={amountSign} onValueChange={(v) => typeof v === "string" && setAmountSign(v as AmountSign)}>
                   <SelectTrigger id={`${id}-sign`} size="sm">
-                    <SelectValue>{amountSign === "negative_is_expense" ? "Money out (usual)" : "Money in (card statements)"}</SelectValue>
+                    <SelectValue>{amountSign === "negative_is_expense" ? t("integrations.importWizard.moneyOutUsual") : t("integrations.importWizard.moneyInCardStatements")}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="negative_is_expense">Money out (usual)</SelectItem>
-                    <SelectItem value="positive_is_expense">Money in (card statements)</SelectItem>
+                    <SelectItem value="negative_is_expense">{t("integrations.importWizard.moneyOutUsual")}</SelectItem>
+                    <SelectItem value="positive_is_expense">{t("integrations.importWizard.moneyInCardStatements")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             )}
             <div className="space-y-1">
-              <Label htmlFor={`${id}-currency`}>Currency</Label>
+              <Label htmlFor={`${id}-currency`}>{t("integrations.importWizard.currency")}</Label>
               <Select value={currency} onValueChange={(v) => typeof v === "string" && setCurrency(v)}>
                 <SelectTrigger id={`${id}-currency`} size="sm">
-                  <SelectValue>{currency === NONE ? `Account currency${account ? ` (${account.currency})` : ""}` : currency}</SelectValue>
+                  <SelectValue>{currency === NONE ? t("integrations.importWizard.accountCurrencyCode", { code: account ? ` (${account.currency})` : "" }) : currency}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>Account currency{account ? ` (${account.currency})` : ""}</SelectItem>
+                  <SelectItem value={NONE}>{t("integrations.importWizard.accountCurrency")}{account ? ` (${account.currency})` : ""}</SelectItem>
                   {[...new Set([workspace.baseCurrency, ...COMMON_CURRENCIES])].map((code) => (
                     <SelectItem key={code} value={code}>
                       {code}
@@ -596,13 +602,13 @@ function MapStep({
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`${id}-category`}>Fallback category</Label>
+              <Label htmlFor={`${id}-category`}>{t("integrations.importWizard.fallbackCategory")}</Label>
               <Select value={categoryId} onValueChange={(v) => typeof v === "string" && setCategoryId(v)}>
                 <SelectTrigger id={`${id}-category`} size="sm">
-                  <SelectValue>{categoryId === NONE ? "Leave uncategorised" : (categories.find((c) => c.id === categoryId)?.name ?? "Category")}</SelectValue>
+                  <SelectValue>{categoryId === NONE ? t("integrations.importWizard.leaveUncategorised") : (categories.find((c) => c.id === categoryId)?.name ?? t("integrations.importWizard.category"))}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>Leave uncategorised</SelectItem>
+                  <SelectItem value={NONE}>{t("integrations.importWizard.leaveUncategorised")}</SelectItem>
                   {categories
                     .filter((c) => !c.archived)
                     .map((c) => (
@@ -616,13 +622,13 @@ function MapStep({
             </div>
             {isBusiness && (
               <div className="space-y-1">
-                <Label htmlFor={`${id}-project`}>Project</Label>
+                <Label htmlFor={`${id}-project`}>{t("integrations.importWizard.project")}</Label>
                 <Select value={projectId} onValueChange={(v) => typeof v === "string" && setProjectId(v)}>
                   <SelectTrigger id={`${id}-project`} size="sm">
-                    <SelectValue>{projectId === NONE ? "No project" : (projects.find((p) => p.id === projectId)?.name ?? "Project")}</SelectValue>
+                    <SelectValue>{projectId === NONE ? t("integrations.importWizard.noProject") : (projects.find((p) => p.id === projectId)?.name ?? t("integrations.importWizard.project"))}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NONE}>No project</SelectItem>
+                    <SelectItem value={NONE}>{t("integrations.importWizard.noProject")}</SelectItem>
                     {projects.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
                         {p.name}
@@ -633,11 +639,11 @@ function MapStep({
               </div>
             )}
             <div className="space-y-1">
-              <Label htmlFor={`${id}-skip`}>Skip first rows</Label>
+              <Label htmlFor={`${id}-skip`}>{t("integrations.importWizard.skipFirstRows")}</Label>
               <Input id={`${id}-skip`} size="sm" inputMode="numeric" value={skipRows} onChange={(e) => setSkipRows(e.target.value.replace(/\D/g, ""))} />
             </div>
           </div>
-          <p className="text-[11px] text-muted-foreground">Your rules still run when you import and win over the fallback category.</p>
+          <p className="text-[11px] text-muted-foreground">{t("integrations.importWizard.yourRulesStillRunWhenYou")}</p>
         </section>
 
         {error && (
@@ -648,26 +654,26 @@ function MapStep({
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button size="sm" variant="ghost" onClick={() => setConfirmCancel(true)}>
-            <Trash2 className="size-3.5" /> Cancel import
+            <Trash2 className="size-3.5" />{" "}{t("integrations.importWizard.cancelImport")}
           </Button>
           <Button size="sm" loading={saving} onClick={() => void preview()}>
-            Preview {batch.totalRows.toLocaleString()} rows <ArrowRight className="size-3.5" />
+            {t("integrations.importWizard.preview")}{" "}{batch.totalRows.toLocaleString()}{" "}{t("integrations.importWizard.rows")}{" "}<ArrowRight className="size-3.5" />
           </Button>
         </div>
       </div>
 
       <section className="min-w-0 space-y-2 rounded-xl border border-border bg-card p-4">
-        <h2 className="text-sm font-semibold">First rows of the file</h2>
+        <h2 className="text-sm font-semibold">{t("integrations.importWizard.firstRowsOfTheFile")}</h2>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-xs">
             <thead className="bg-muted/40 text-muted-foreground">
               <tr className="[&>th]:px-2.5 [&>th]:py-2 [&>th]:text-left [&>th]:align-bottom [&>th]:font-medium">
-                <th className="w-10">Row</th>
+                <th className="w-10">{t("integrations.importWizard.row")}</th>
                 {headers.map((header) => {
                   const field = fieldFor(header);
                   return (
                     <th key={header} className="min-w-24 whitespace-nowrap">
-                      {field && <span className="mb-1 block w-fit rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">{field.label}</span>}
+                      {field && <span className="mb-1 block w-fit rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">{t(field.label)}</span>}
                       {header}
                     </th>
                   );
@@ -693,9 +699,9 @@ function MapStep({
       <ConfirmDialog
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
-        title="Cancel this import?"
-        description="Nothing from it has been saved to your books. The uploaded file stays in your files."
-        confirmLabel="Cancel import"
+        title={t("integrations.importWizard.cancelThisImport")}
+        description={t("integrations.importWizard.nothingFromItHasBeenSaved")}
+        confirmLabel={t("integrations.importWizard.cancelImport")}
         onConfirm={() => void cancel()}
       />
     </div>
@@ -717,17 +723,18 @@ function RowsTable({
   onToggle: (id: string) => void;
   onOpenTransaction: (id: string) => void;
 }) {
+  const { t } = useLocale();
   const { money } = useApp();
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-sm">
         <thead className="bg-muted/40 text-xs text-muted-foreground">
           <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-            {status === "duplicate" && <th className="w-10">Import</th>}
-            <th className="w-12">Row</th>
-            <th className="hidden w-28 sm:table-cell">Date</th>
-            <th>Description</th>
-            <th className="w-32 text-right!">Amount</th>
+            {status === "duplicate" && <th className="w-10">{t("integrations.importWizard.import")}</th>}
+            <th className="w-12">{t("integrations.importWizard.row")}</th>
+            <th className="hidden w-28 sm:table-cell">{t("integrations.importWizard.date")}</th>
+            <th>{t("integrations.importWizard.description")}</th>
+            <th className="w-32 text-right!">{t("integrations.importWizard.amount")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -739,7 +746,7 @@ function RowsTable({
               <tr key={row.id} className="align-top [&>td]:px-3 [&>td]:py-2">
                 {status === "duplicate" && (
                   <td>
-                    <Checkbox checked={included.has(row.id)} onCheckedChange={() => onToggle(row.id)} aria-label={`Import row ${row.rowNumber} anyway`} />
+                    <Checkbox checked={included.has(row.id)} onCheckedChange={() => onToggle(row.id)} aria-label={t("integrations.importWizard.importRowAnyway", { row: row.rowNumber })} />
                   </td>
                 )}
                 <td className="text-xs tabular-nums text-muted-foreground">{row.rowNumber}</td>
@@ -751,7 +758,7 @@ function RowsTable({
                   {(row.error || n?.categoryHint || n?.reference) && (
                     <p className={cn("text-xs break-words", row.status === "invalid" ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>
                       {row.error ??
-                        [n?.reference && `Ref ${n.reference}`, n?.categoryHint && `Category “${n.categoryHint}”${n.categoryId ? "" : " (no match)"}`]
+                        [n?.reference && t("integrations.importWizard.referenceValue", { ref: n.reference }), n?.categoryHint && t("integrations.importWizard.categoryMatch", { category: n.categoryHint, match: n.categoryId ? "" : t("integrations.importWizard.noMatch") })]
                           .filter(Boolean)
                           .join(" · ")}
                     </p>
@@ -762,7 +769,7 @@ function RowsTable({
                       onClick={() => onOpenTransaction(linked)}
                       className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                     >
-                      {row.transactionId ? "Open the transaction" : "Open the matching transaction"}
+                      {row.transactionId ? t("integrations.importWizard.openTheTransaction") : t("integrations.importWizard.openTheMatchingTransaction")}
                     </button>
                   )}
                 </td>
@@ -795,6 +802,7 @@ function PreviewStep({
   onCancelled: () => void;
   onCommitted: (result: ImportCommitResult) => void;
 }) {
+  const { t } = useLocale();
   const { locale } = useApp();
   const { batch, counts } = detail;
   const [tab, setTab] = useState<ImportRowStatus>(counts.valid ? "valid" : counts.duplicate ? "duplicate" : "invalid");
@@ -832,8 +840,8 @@ function PreviewStep({
     setCommitting(true);
     try {
       const result = await clientApi<ImportCommitResult>(`/imports/${batch.id}/commit`, { method: "POST", body: { includeDuplicates: [...included] } });
-      if (result.queued) toast.info("Importing in the background", { description: "You can leave this page; the import continues." });
-      else toast.success(`${result.summary?.imported ?? 0} transactions imported`);
+      if (result.queued) toast.info(t("integrations.importWizard.importingInTheBackground"), { description: t("integrations.importWizard.youCanLeaveThisPageThe") });
+      else toast.success(t("integrations.importWizard.transactionsImportedCount", { count: result.summary?.imported ?? 0 }));
       onCommitted(result);
     } catch (error) {
       toast.error(errorMessage(error));
@@ -845,7 +853,7 @@ function PreviewStep({
   const cancel = async () => {
     try {
       await clientApi(`/imports/${batch.id}`, { method: "DELETE" });
-      toast.success("Import cancelled");
+      toast.success(t("integrations.importWizard.importCancelled"));
       onCancelled();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -859,55 +867,54 @@ function PreviewStep({
       {batch.status === "failed" && (
         <p className="flex items-start gap-2 rounded-lg bg-destructive/8 px-3 py-2 text-sm text-destructive-foreground">
           <CircleAlert className="mt-0.5 size-4 shrink-0" />
-          {batch.error ?? "The last attempt imported nothing."} Check the Invalid tab, fix the mapping or the account, and try again.
+          {batch.error ?? t("integrations.importWizard.theLastAttemptImportedNothing")}{" "}{t("integrations.importWizard.checkTheInvalidTabFixThe")}
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
         <p className="text-sm">
-          <span className="font-semibold tabular-nums">{counts.valid.toLocaleString(locale)}</span> ready to import into{" "}
-          <span className="font-medium">{batch.accountName ?? "the account"}</span>
+          <span className="font-semibold tabular-nums">{counts.valid.toLocaleString(locale)}</span>{" "}{t("integrations.importWizard.readyToImportInto")}{" "}
+          <span className="font-medium">{batch.accountName ?? t("integrations.importWizard.theAccount")}</span>
           {counts.duplicate > 0 && (
             <>
               {" "}
-              · <span className="tabular-nums">{counts.duplicate.toLocaleString(locale)}</span> look like transactions you already have
+              · <span className="tabular-nums">{counts.duplicate.toLocaleString(locale)}</span>{" "}{t("integrations.importWizard.lookLikeTransactionsYouAlreadyHave")}
             </>
           )}
           {counts.invalid > 0 && (
             <>
               {" "}
-              · <span className="tabular-nums text-red-600 dark:text-red-400">{counts.invalid.toLocaleString(locale)}</span> cannot be read
+              · <span className="tabular-nums text-red-600 dark:text-red-400">{counts.invalid.toLocaleString(locale)}</span>{" "}{t("integrations.importWizard.cannotBeRead")}
             </>
           )}
         </p>
-        <p className="text-xs text-muted-foreground">Rules run as they import. Everything posts to the ledger unless a rule asks for review.</p>
+        <p className="text-xs text-muted-foreground">{t("integrations.importWizard.rulesRunAsTheyImportEverything")}</p>
       </div>
 
-      <div role="tablist" aria-label="Rows" className="flex flex-wrap items-center gap-1 rounded-lg bg-muted/50 p-1">
-        {tabs.map((t) => (
+      <div role="tablist" aria-label={t("integrations.importWizard.rowsDetail")} className="flex flex-wrap items-center gap-1 rounded-lg bg-muted/50 p-1">
+        {tabs.map((option) => (
           <button
-            key={t.value}
+            key={option.value}
             type="button"
             role="tab"
-            aria-selected={tab === t.value}
+            aria-selected={tab === option.value}
             onClick={() => {
-              setTab(t.value);
+              setTab(option.value);
               setPage(1);
             }}
             className={cn(
               "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors",
-              tab === t.value ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+              tab === option.value ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {t.label}
-            <span className="tabular-nums text-muted-foreground">{counts[t.value].toLocaleString(locale)}</span>
+            {t(option.label)}
+            <span className="tabular-nums text-muted-foreground">{counts[option.value].toLocaleString(locale)}</span>
           </button>
         ))}
       </div>
 
       {tab === "duplicate" && counts.duplicate > 0 && (
         <p className="text-xs text-muted-foreground">
-          Rows already imported from this file, or matching a transaction you entered another way, are left out. Tick a row to import it anyway (a row imported
-          before is still never imported twice).
+          {t("integrations.importWizard.rowsAlreadyImportedFromThisFile")}
         </p>
       )}
 
@@ -918,7 +925,7 @@ function PreviewStep({
           ))}
         </div>
       ) : rows && rows.items.length === 0 ? (
-        <EmptyNote>{tab === "valid" ? "No rows are ready. Check the other tabs or the mapping." : "No rows here."}</EmptyNote>
+        <EmptyNote>{tab === "valid" ? t("integrations.importWizard.noRowsAreReadyCheckThe") : t("integrations.importWizard.noRowsHere")}</EmptyNote>
       ) : rows ? (
         <div className={cn("space-y-3 transition-opacity", loading && "opacity-70")}>
           <RowsTable rows={rows.items} status={tab} included={included} onToggle={toggle} onOpenTransaction={setOpenTransaction} />
@@ -929,23 +936,23 @@ function PreviewStep({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={onBack}>
-            <ArrowLeft className="size-3.5" /> Back to mapping
+            <ArrowLeft className="size-3.5" />{" "}{t("integrations.importWizard.backToMapping")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setConfirmCancel(true)}>
-            <Trash2 className="size-3.5" /> Cancel
+            <Trash2 className="size-3.5" />{" "}{t("integrations.importWizard.cancel")}
           </Button>
         </div>
         <Button size="sm" loading={committing} disabled={total === 0} onClick={() => void commit()}>
-          <Upload className="size-3.5" /> Import {total.toLocaleString(locale)} transactions
+          <Upload className="size-3.5" />{" "}{t("integrations.importWizard.import")}{" "}{total.toLocaleString(locale)}{" "}{t("integrations.importWizard.transactions")}
         </Button>
       </div>
 
       <ConfirmDialog
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
-        title="Cancel this import?"
-        description="Nothing from it has been saved to your books yet."
-        confirmLabel="Cancel import"
+        title={t("integrations.importWizard.cancelThisImport")}
+        description={t("integrations.importWizard.nothingFromItHasBeenSavedDetail")}
+        confirmLabel={t("integrations.importWizard.cancelImport")}
         onConfirm={() => void cancel()}
       />
       <TransactionDetailDrawer id={openTransaction} onClose={() => setOpenTransaction(null)} />
@@ -966,6 +973,7 @@ function DoneStep({
   onReload: () => Promise<void>;
   onStartOver: () => void;
 }) {
+  const { t } = useLocale();
   const { locale } = useApp();
   const router = useRouter();
   const { batch, counts } = detail;
@@ -986,7 +994,7 @@ function DoneStep({
     setReverting(true);
     try {
       const result = await clientApi<{ voided: number }>(`/imports/${batch.id}`, { method: "DELETE", query: { revert: true } });
-      toast.success(`Import reverted: ${result.voided} transactions voided`);
+      toast.success(t("integrations.importWizard.revertedCount", { count: result.voided }));
       setConfirmRevert(false);
       await onReload();
       router.refresh();
@@ -1001,9 +1009,9 @@ function DoneStep({
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-6 py-12 text-center">
         <Loader2 className="size-8 animate-spin text-muted-foreground" />
-        <p className="text-sm font-medium">Importing {batch.validRows.toLocaleString(locale)} rows…</p>
+        <p className="text-sm font-medium">{t("integrations.importWizard.importing")}{" "}{batch.validRows.toLocaleString(locale)}{" "}{t("integrations.importWizard.rowsDetailDetail")}</p>
         <p className="max-w-md text-xs text-muted-foreground">
-          Large files import in the background. This page updates by itself, and you can leave it: the import keeps going.
+          {t("integrations.importWizard.largeFilesImportInTheBackground")}
         </p>
       </div>
     );
@@ -1011,11 +1019,11 @@ function DoneStep({
 
   const cancelled = batch.status === "cancelled";
   const stats = [
-    { label: "Imported", value: summary?.imported ?? counts.imported, tone: "good" as const },
-    { label: "Saved as drafts", value: summary?.drafts ?? null },
-    { label: "Already in your books", value: summary?.duplicates ?? counts.duplicate },
-    { label: "Skipped", value: summary?.skipped ?? counts.skipped },
-    { label: "Could not import", value: summary?.failed ?? counts.invalid, tone: "danger" as const },
+    { label: t("integrations.importWizard.imported"), value: summary?.imported ?? counts.imported, tone: "good" as const },
+    { label: t("integrations.importWizard.savedAsDrafts"), value: summary?.drafts ?? null },
+    { label: t("integrations.importWizard.alreadyInYourBooks"), value: summary?.duplicates ?? counts.duplicate },
+    { label: t("integrations.importWizard.skipped"), value: summary?.skipped ?? counts.skipped },
+    { label: t("integrations.importWizard.couldNotImport"), value: summary?.failed ?? counts.invalid, tone: "danger" as const },
   ].filter((stat) => stat.value !== null);
 
   return (
@@ -1030,16 +1038,16 @@ function DoneStep({
           {cancelled ? <Undo2 className="mt-0.5 size-5 text-muted-foreground" /> : <Check className="mt-0.5 size-5 text-emerald-600 dark:text-emerald-400" />}
           <div>
             <p className="font-medium">
-              {cancelled ? (batch.error?.startsWith("Reverted") ? "This import was reverted" : "This import was cancelled") : "Import complete"}
+              {cancelled ? (batch.error?.startsWith(t("integrations.importWizard.reverted")) ? t("integrations.importWizard.thisImportWasReverted") : t("integrations.importWizard.thisImportWasCancelled")) : t("integrations.importWizard.importComplete")}
             </p>
             <p className="text-xs text-muted-foreground">
               {cancelled
-                ? (batch.error ?? "Nothing from it is in your books.")
-                : `${batch.filename} → ${batch.accountName ?? "account"}${batch.completedAt ? ` · ${timeAgo(batch.completedAt)}` : ""}`}
+                ? (batch.error ?? t("integrations.importWizard.nothingFromItIsInYour"))
+                : `${batch.filename} → ${batch.accountName ?? t("integrations.importWizard.theAccount")}${batch.completedAt ? ` · ${timeAgo(batch.completedAt)}` : ""}`}
             </p>
           </div>
         </div>
-        <StatusBadge status={batch.status === "completed" ? "succeeded" : "cancelled"} label={batch.status} />
+        <StatusBadge status={batch.status === "completed" ? "succeeded" : "cancelled"} label={t(`integrations.importWizard.batchStatus.${batch.status}`)} />
       </div>
 
       {!cancelled && (
@@ -1063,7 +1071,7 @@ function DoneStep({
 
       {rows && rows.items.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-sm font-semibold">Imported rows</h2>
+          <h2 className="text-sm font-semibold">{t("integrations.importWizard.importedRows")}</h2>
           <RowsTable rows={rows.items} status="imported" included={new Set()} onToggle={() => undefined} onOpenTransaction={setOpenTransaction} />
           <Pager page={rows.page} pageSize={rows.pageSize} total={rows.total} onPage={setPage} />
         </section>
@@ -1073,26 +1081,26 @@ function DoneStep({
         <div className="flex flex-wrap gap-2">
           {batch.accountId && !cancelled && (
             <Button size="sm" variant="outline" render={<Link href={`/accounts/${batch.accountId}`} />}>
-              Open {batch.accountName ?? "the account"}
+              {t("integrations.importWizard.open")}{" "}{batch.accountName ?? t("integrations.importWizard.theAccount")}
             </Button>
           )}
           {batch.status === "completed" && counts.imported > 0 && (
             <Button size="sm" variant="ghost" onClick={() => setConfirmRevert(true)}>
-              <RotateCcw className="size-3.5" /> Revert import
+              <RotateCcw className="size-3.5" />{" "}{t("integrations.importWizard.revertImport")}
             </Button>
           )}
         </div>
         <Button size="sm" onClick={onStartOver}>
-          <Upload className="size-3.5" /> Import another file
+          <Upload className="size-3.5" />{" "}{t("integrations.importWizard.importAnotherFile")}
         </Button>
       </div>
 
       <ConfirmDialog
         open={confirmRevert}
         onOpenChange={setConfirmRevert}
-        title="Revert this import?"
-        description={`The ${counts.imported.toLocaleString(locale)} transactions it created are voided and the balances go back. They stay in the audit log, and importing the same rows again will show them as already imported.`}
-        confirmLabel="Revert import"
+        title={t("integrations.importWizard.revertThisImport")}
+        description={t("integrations.importWizard.revertDescription", { count: counts.imported.toLocaleString(locale) })}
+        confirmLabel={t("integrations.importWizard.revertImport")}
         busy={reverting}
         onConfirm={() => void revert()}
       />
@@ -1103,21 +1111,22 @@ function DoneStep({
 
 /** The latest imports, to resume or review. */
 export function RecentImports({ batches }: { batches: ImportBatch[] }) {
+  const { t } = useLocale();
   const { locale } = useApp();
   if (!batches.length) return null;
   return (
     <section className="space-y-2">
-      <h2 className="px-1 text-xs font-medium text-muted-foreground">Recent imports</h2>
+      <h2 className="px-1 text-xs font-medium text-muted-foreground">{t("integrations.importWizard.recentImports")}</h2>
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs text-muted-foreground">
             <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-              <th>File</th>
-              <th className="hidden md:table-cell">Account</th>
-              <th>Status</th>
-              <th className="text-right!">Rows</th>
-              <th className="hidden text-right! sm:table-cell">Imported</th>
-              <th className="hidden md:table-cell">Uploaded</th>
+              <th>{t("integrations.importWizard.file")}</th>
+              <th className="hidden md:table-cell">{t("integrations.importWizard.account")}</th>
+              <th>{t("integrations.importWizard.status")}</th>
+              <th className="text-right!">{t("integrations.importWizard.rowsDetail")}</th>
+              <th className="hidden text-right! sm:table-cell">{t("integrations.importWizard.imported")}</th>
+              <th className="hidden md:table-cell">{t("integrations.importWizard.uploaded")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -1145,9 +1154,9 @@ export function RecentImports({ batches }: { batches: ImportBatch[] }) {
                     }
                     label={
                       batch.status === "uploaded" || batch.status === "mapped"
-                        ? "Needs mapping"
+                        ? t("integrations.importWizard.needsMapping")
                         : batch.status === "previewed"
-                          ? "Ready to import"
+                          ? t("integrations.importWizard.readyToImport")
                           : batch.status
                     }
                   />

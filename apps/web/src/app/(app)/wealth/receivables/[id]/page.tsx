@@ -1,3 +1,5 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/app/page-shell";
@@ -5,9 +7,12 @@ import { ReceivableDetailView } from "@/components/wealth/receivables";
 import { apiOrNull } from "@/lib/api/server";
 import type { ReceivableDetail } from "@/lib/api/types/wealth";
 
-export const metadata: Metadata = { title: "Receivable" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translate(await getRequestLocale(), "routes.receivable") };
+}
 
 export default async function ReceivablePage({ params }: { params: Promise<{ id: string }> }) {
+  const locale = await getRequestLocale();
   const { id } = await params;
   const receivable = await apiOrNull<ReceivableDetail>(`/receivables/${id}`);
   if (!receivable) notFound();
@@ -15,8 +20,8 @@ export default async function ReceivablePage({ params }: { params: Promise<{ id:
     <PageShell
       title={receivable.title}
       crumbs={[
-        { label: "Wealth", href: "/wealth/net-worth" },
-        { label: "Receivables", href: "/wealth/receivables" },
+        { label: translate(locale, "routes.wealth"), href: "/wealth/net-worth" },
+        { label: translate(locale, "routes.receivables"), href: "/wealth/receivables" },
       ]}
       backHref="/wealth/receivables"
       width="wide"

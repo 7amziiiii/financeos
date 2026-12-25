@@ -1,3 +1,5 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/app/page-shell";
@@ -9,7 +11,9 @@ import type { EmployeeList, ProjectProfile } from "@/lib/api/types/business";
 
 const TABS: ProjectTab[] = ["overview", "revenue", "cost", "payroll"];
 
-export const metadata: Metadata = { title: "Project" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translate(await getRequestLocale(), "routes.project") };
+}
 
 export default async function ProjectPage({
   params,
@@ -18,6 +22,7 @@ export default async function ProjectPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ preset?: string; tab?: string }>;
 }) {
+  const locale = await getRequestLocale();
   const [{ id }, { preset: raw, tab: rawTab }] = await Promise.all([params, searchParams]);
   const preset = presetFrom(raw, "all_time");
   const tab: ProjectTab = TABS.find((t) => t === rawTab) ?? "overview";
@@ -30,7 +35,7 @@ export default async function ProjectPage({
   return (
     <PageShell
       title={profile.project.name}
-      crumbs={[{ label: "Business" }, { label: "Projects", href: "/business/projects" }]}
+      crumbs={[{ label: translate(locale, "routes.business") }, { label: translate(locale, "routes.projects"), href: "/business/projects" }]}
       backHref="/business/projects"
       width="wide"
     >

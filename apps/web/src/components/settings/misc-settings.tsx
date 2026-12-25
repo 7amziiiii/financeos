@@ -15,10 +15,13 @@ import { Switch } from "@/components/ui/switch";
 import { clientApi, errorMessage } from "@/lib/api/client";
 import type { ExchangeRate } from "@/lib/api/types";
 import { formatDateTime, formatDay, titleFromKind } from "@/lib/format";
+import { formatDate, formatNumber, isolateText } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { SettingsCard } from "./settings-page";
 
 export function CurrencySettings({ rates }: { rates: ExchangeRate[] }) {
+  const { locale, t } = useLocale();
   const { workspace, canManage } = useApp();
   const router = useRouter();
   const id = useId();
@@ -39,7 +42,14 @@ export function CurrencySettings({ rates }: { rates: ExchangeRate[] }) {
     setBusy(true);
     try {
       await clientApi("/exchange-rates", { method: "POST", body: { fromCurrency: from, toCurrency: workspace.baseCurrency, rate, date } });
-      toast.success(`1 ${from} = ${rate} ${workspace.baseCurrency} from ${formatDay(date)}`);
+      toast.success(
+        t("settingsDetail.rateSaved", {
+          from: isolateText(from),
+          rate: isolateText(rate),
+          currency: isolateText(workspace.baseCurrency),
+          date: formatDay(date, "medium", locale === "en" ? "en-GB" : locale),
+        }),
+      );
       setRate("");
       router.refresh();
     } catch (error) {
@@ -61,19 +71,19 @@ export function CurrencySettings({ rates }: { rates: ExchangeRate[] }) {
   return (
     <>
       <SettingsCard
-        title={`Reporting currency: ${workspace.baseCurrency}`}
-        description="Every transaction keeps its original amount and currency. Reports convert to the reporting currency with the rate valid on the transaction's date."
+        title={t("settingsDetail.reportingCurrency", { currency: isolateText(workspace.baseCurrency) })}
+        description={t("settingsDetail.reportingCurrencyDescription")}
       >
         <ul className="divide-y divide-border">
           {[...latest.values()].map((row) => (
             <li key={row.id} className="flex items-center justify-between gap-3 py-2 text-sm">
               <span>
-                1 {row.fromCurrency} = <span className="font-medium tabular-nums">{Number(row.rate).toLocaleString("en", { maximumFractionDigits: 6 })}</span>{" "}
+                1 {row.fromCurrency} = <span className="font-medium tabular-nums">{Number(row.rate).toLocaleString(locale, { maximumFractionDigits: 6 })}</span>{" "}
                 {row.toCurrency}
               </span>
               <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                from {formatDay(row.date)}
-                {row.source === "seed" && <Badge variant="warning">Starter rate — update it</Badge>}
+                {t("settingsDetail.from")} {formatDay(row.date, "medium", locale === "en" ? "en-GB" : locale)}
+                {row.source === "seed" && <Badge variant="warning">{t("settingsDetail.starterRate")}</Badge>}
               </span>
             </li>
           ))}
@@ -81,17 +91,17 @@ export function CurrencySettings({ rates }: { rates: ExchangeRate[] }) {
       </SettingsCard>
       {canManage && (
         <SettingsCard
-          title="Add a rate"
-          description="Rates apply from their date until a newer one. Use the rate your bank or card actually gave you."
+          title={t("settingsDetail.addRate")}
+          description={t("settingsDetail.addRateDescription")}
           footer={
             <Button size="sm" loading={busy} disabled={!rate} onClick={() => void add()}>
-              <Plus className="size-3.5" /> Save rate
+              <Plus className="size-3.5" /> {t("settingsDetail.saveRate")}
             </Button>
           }
         >
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1">
-              <Label>1 unit of</Label>
+              <Label>{t("settingsDetail.oneUnit")}</Label>
               <Select value={from} onValueChange={(v) => typeof v === "string" && setFrom(v)}>
                 <SelectTrigger>
                   <SelectValue>{from}</SelectValue>
@@ -106,25 +116,25 @@ export function CurrencySettings({ rates }: { rates: ExchangeRate[] }) {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`${id}-rate`}>equals ({workspace.baseCurrency})</Label>
+              <Label htmlFor={`${id}-rate`}>{t("settingsDetail.rateEquals", { currency: isolateText(workspace.baseCurrency) })}</Label>
               <Input id={`${id}-rate`} inputMode="decimal" placeholder="122.50" value={rate} onChange={(e) => setRate(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`${id}-date`}>From</Label>
+              <Label htmlFor={`${id}-date`}>{t("settingsDetail.from")}</Label>
               <Input id={`${id}-date`} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
         </SettingsCard>
       )}
-      <SettingsCard title="History">
+      <SettingsCard title={t("settingsDetail.history")}>
         <div className="max-h-80 overflow-auto">
           <table className="w-full text-sm">
             <thead className="text-xs text-muted-foreground">
-              <tr className="[&>th]:py-1.5 [&>th]:text-left [&>th]:font-medium">
-                <th>Pair</th>
-                <th>Rate</th>
-                <th>From</th>
-                <th>Source</th>
+              <tr className="[&>th]:py-1.5 [&>th]:text-start [&>th]:font-medium">
+                <th>{t("settingsDetail.pair")}</th>
+                <th>{t("settingsDetail.rate")}</th>
+                <th>{t("settingsDetail.from")}</th>
+                <th>{t("settingsDetail.source")}</th>
                 <th />
               </tr>
             </thead>
@@ -134,12 +144,12 @@ export function CurrencySettings({ rates }: { rates: ExchangeRate[] }) {
                   <td>
                     {row.fromCurrency} → {row.toCurrency}
                   </td>
-                  <td className="tabular-nums">{Number(row.rate).toLocaleString("en", { maximumFractionDigits: 6 })}</td>
-                  <td className="text-muted-foreground">{formatDay(row.date)}</td>
-                  <td className="text-muted-foreground capitalize">{row.source}</td>
-                  <td className="text-right">
+                  <td className="tabular-nums">{Number(row.rate).toLocaleString(locale, { maximumFractionDigits: 6 })}</td>
+                  <td className="text-muted-foreground">{formatDay(row.date, "medium", locale === "en" ? "en-GB" : locale)}</td>
+                  <td className="text-muted-foreground capitalize">{t(`settingsDetail.rateSources.${row.source}`)}</td>
+                  <td className="text-end">
                     {canManage && (
-                      <Button size="icon-xs" variant="ghost" aria-label="Delete rate" onClick={() => void remove(row)}>
+                      <Button size="icon-xs" variant="ghost" aria-label={t("settingsDetail.deleteRate")} onClick={() => void remove(row)}>
                         <Trash2 />
                       </Button>
                     )}
@@ -177,9 +187,6 @@ const PROVIDER_NAMES: Record<string, string> = {
   qwen: "Qwen",
   moonshot: "Kimi",
   together: "Together AI",
-  ollama: "Ollama (local)",
-  lmstudio: "LM Studio (local)",
-  custom: "a custom endpoint",
 };
 
 export function AiSettings({
@@ -189,6 +196,7 @@ export function AiSettings({
   status: AiStatus | null;
   usage: { totals?: { calls: number; costUsd: number | string; inputTokens?: number; outputTokens?: number } } | null;
 }) {
+  const { locale, t } = useLocale();
   const { workspace, canManage, me } = useApp();
   const router = useRouter();
   const [enabled, setEnabled] = useState(workspace.settings.aiEnabled !== false);
@@ -211,7 +219,7 @@ export function AiSettings({
           },
         },
       });
-      toast.success("AI settings saved");
+      toast.success(t("settingsDetail.aiSaved"));
       router.refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -222,100 +230,106 @@ export function AiSettings({
 
   return (
     <>
-      <SettingsCard title="Provider">
+      <SettingsCard title={t("settingsDetail.provider")}>
         {status ? (
           <p className="text-sm">
             {status.configured ? (
               <>
-                Using <span className="font-medium">{status.model}</span> ({PROVIDER_NAMES[status.provider] ?? status.provider}). Spent this month:{" "}
-                <span className="font-medium tabular-nums">${Number(status.spentThisMonth).toFixed(2)}</span>
-                {status.budget ? ` of $${status.budget}` : ""}.
+                {t("settingsDetail.aiUsing", {
+                  model: isolateText(status.model ?? ""),
+                  provider: isolateText(
+                    status.provider === "custom"
+                      ? t("settingsDetail.aiCustomEndpoint")
+                      : status.provider === "ollama" || status.provider === "lmstudio"
+                        ? t("settingsDetail.localProvider", { provider: status.provider === "ollama" ? "Ollama" : "LM Studio" })
+                        : (PROVIDER_NAMES[status.provider] ?? status.provider),
+                  ),
+                  spent: status.budget
+                    ? t("settingsDetail.aiSpendLimit", {
+                        spent: isolateText(`$${Number(status.spentThisMonth).toFixed(2)}`),
+                        budget: isolateText(`$${status.budget}`),
+                      })
+                    : isolateText(`$${Number(status.spentThisMonth).toFixed(2)}`),
+                })}
                 {status.credits && (
                   <>
                     {" "}
-                    AI credits left: <span className="font-medium tabular-nums">{status.credits.remaining.toLocaleString()}</span>{" "}
+                    {t("settingsDetail.aiCreditsLeft")} <span className="font-medium tabular-nums">{formatNumber(status.credits.remaining, locale)}</span>{" "}
                     <Link href="/settings/billing" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
-                      Plan & billing
+                      {t("settingsDetail.planBilling")}
                     </Link>
                     .
                   </>
                 )}
               </>
             ) : (
-              "No AI provider is set up yet. Screenshots can still be attached and reviewed by hand, text entries use the built-in parser, and rules and merchant memory keep working."
+              t("settingsDetail.aiNoProvider")
             )}{" "}
             <span className="text-muted-foreground">
-              The provider is chosen for the whole installation
+              {t("settingsDetail.aiProviderScope")}{" "}
               {me.user.isAdmin ? (
-                <>
-                  {" "}
-                  in{" "}
-                  <Link href="/admin/ai" className="underline underline-offset-2 hover:text-foreground">
-                    Admin → AI
-                  </Link>
-                </>
+                <Link href="/admin/ai" className="underline underline-offset-2 hover:text-foreground">
+                  {t("settingsDetail.adminAi")}
+                </Link>
               ) : (
-                " by a platform admin"
+                t("settingsDetail.aiProviderAdmin")
               )}
-              .
             </span>
           </p>
         ) : (
-          <p className="text-sm text-muted-foreground">AI status is not available yet.</p>
+          <p className="text-sm text-muted-foreground">{t("settingsDetail.aiStatusUnavailable")}</p>
         )}
         {usage?.totals && (
           <p className="text-xs text-muted-foreground">
-            {usage.totals.calls} calls this month · ${Number(usage.totals.costUsd).toFixed(2)}
+            {t("settingsDetail.aiUsage", { calls: usage.totals.calls, cost: isolateText(`$${Number(usage.totals.costUsd).toFixed(2)}`) })}
           </p>
         )}
       </SettingsCard>
       <SettingsCard
-        title="Behaviour"
-        description="AI output is always a draft until you confirm it, unless you choose otherwise below."
+        title={t("settingsDetail.aiBehaviour")}
+        description={t("settingsDetail.aiBehaviourDescription")}
         footer={
           canManage ? (
             <Button size="sm" loading={busy} onClick={() => void save()}>
-              Save
+              {t("settingsDetail.save")}
             </Button>
           ) : undefined
         }
       >
         <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
           <span>
-            Use AI in this workspace
-            <span className="block text-xs text-muted-foreground">Screenshot reading, categorisation help, the Copilot and report summaries.</span>
+            {t("settingsDetail.useAi")}
+            <span className="block text-xs text-muted-foreground">{t("settingsDetail.useAiDescription")}</span>
           </span>
           <Switch checked={enabled} onCheckedChange={setEnabled} disabled={!canManage} />
         </label>
         <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
           <span>
-            Post captures without review when every field is certain
-            <span className="block text-xs text-muted-foreground">Only above 95% confidence, with no duplicate candidates and no rule asking for review.</span>
+            {t("settingsDetail.autoPost")}
+            <span className="block text-xs text-muted-foreground">{t("settingsDetail.autoPostDescription")}</span>
           </span>
           <Switch checked={autoPost} onCheckedChange={setAutoPost} disabled={!canManage} />
         </label>
         <label className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
           <span>
-            Create detected subscriptions automatically
-            <span className="block text-xs text-muted-foreground">Otherwise you are asked each time.</span>
+            {t("settingsDetail.autoSubscriptions")}
+            <span className="block text-xs text-muted-foreground">{t("settingsDetail.autoSubscriptionsDescription")}</span>
           </span>
           <Switch checked={autoSubs} onCheckedChange={setAutoSubs} disabled={!canManage} />
         </label>
         <div className="space-y-1">
-          <Label htmlFor="ai-budget">{status?.credits ? "Monthly AI cap for this workspace (USD, optional)" : "Monthly AI budget (USD)"}</Label>
+          <Label htmlFor="ai-budget">{status?.credits ? t("settingsDetail.monthlyAiCap") : t("settingsDetail.monthlyAiBudget")}</Label>
           <Input
             id="ai-budget"
             inputMode="decimal"
-            placeholder={status?.credits ? "No cap" : "Server default"}
+            placeholder={status?.credits ? t("settingsDetail.noCap") : t("settingsDetail.serverDefault")}
             value={budget}
             onChange={(e) => setBudget(e.target.value)}
             disabled={!canManage}
             className="max-w-40"
           />
           <p className="text-xs text-muted-foreground">
-            {status?.credits
-              ? "AI is paid for with the workspace owner's AI credits. This cap is an extra limit you can set yourself: leave it empty for no cap, or enter 0 to turn AI off for this workspace. When reached, AI pauses until next month and deterministic rules take over."
-              : "When reached, AI features pause until next month and deterministic rules take over. 0 means no limit."}
+            {status?.credits ? t("settingsDetail.monthlyAiCapDescription") : t("settingsDetail.monthlyAiBudgetDescription")}
           </p>
         </div>
       </SettingsCard>
@@ -337,6 +351,7 @@ type AuditRow = {
 };
 
 export function AuditLog({ page }: { page: { items: AuditRow[]; total: number; page: number; pageSize: number } }) {
+  const { locale, t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -349,15 +364,16 @@ export function AuditLog({ page }: { page: { items: AuditRow[]; total: number; p
   };
 
   return (
-    <SettingsCard
-      title="Every change, with before and after"
-      description="Financial changes are recorded in the same database transaction as the change itself."
-    >
+    <SettingsCard title={t("settingsDetail.auditTitle")} description={t("settingsDetail.auditDescription")}>
       <ul className="divide-y divide-border">
         {page.items.map((row) => (
           <li key={row.id} className="py-2">
-            <button type="button" onClick={() => setOpen(open === row.id ? null : row.id)} className="flex w-full items-center gap-3 text-left">
-              <span className="w-36 shrink-0 text-xs text-muted-foreground tabular-nums">{formatDateTime(row.createdAt)}</span>
+            <button type="button" onClick={() => setOpen(open === row.id ? null : row.id)} className="flex w-full items-center gap-3 text-start">
+              <span className="w-36 shrink-0 text-xs text-muted-foreground tabular-nums">
+                {locale === "en"
+                  ? formatDateTime(row.createdAt)
+                  : formatDate(new Date(row.createdAt), locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
+              </span>
               <span className="min-w-0 flex-1 truncate text-sm">
                 {titleFromKind(row.action.replace(".", " "))}
                 {row.entityType === "transaction" && row.entityId && (
@@ -366,12 +382,14 @@ export function AuditLog({ page }: { page: { items: AuditRow[]; total: number; p
                     onClick={(e) => e.stopPropagation()}
                     className="ms-2 text-xs text-muted-foreground underline-offset-4 hover:underline"
                   >
-                    view
+                    {t("settingsDetail.view")}
                   </a>
                 )}
               </span>
               <Badge variant="outline" className="capitalize">
-                {row.actorType}
+                {row.actorType === "user" || row.actorType === "system" || row.actorType === "integration" || row.actorType === "ai" || row.actorType === "api"
+                  ? t(`settingsDetail.actors.${row.actorType}`)
+                  : row.actorType}
               </Badge>
             </button>
             {open === row.id && (
@@ -385,13 +403,13 @@ export function AuditLog({ page }: { page: { items: AuditRow[]; total: number; p
       </ul>
       {pages > 1 && (
         <div className="flex items-center justify-end gap-1">
-          <Button size="xs" variant="outline" disabled={page.page <= 1} onClick={() => go(page.page - 1)}>
+          <Button size="xs" variant="outline" aria-label={t("settingsDetail.previousPage")} disabled={page.page <= 1} onClick={() => go(page.page - 1)}>
             <ChevronLeft className="size-3.5" />
           </Button>
           <span className="px-2 text-xs text-muted-foreground tabular-nums">
             {page.page} / {pages}
           </span>
-          <Button size="xs" variant="outline" disabled={page.page >= pages} onClick={() => go(page.page + 1)}>
+          <Button size="xs" variant="outline" aria-label={t("settingsDetail.nextPage")} disabled={page.page >= pages} onClick={() => go(page.page + 1)}>
             <ChevronRight className="size-3.5" />
           </Button>
         </div>

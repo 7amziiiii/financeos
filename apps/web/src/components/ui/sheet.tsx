@@ -5,7 +5,7 @@ import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/cn";
-import { i18n } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 
 const Sheet = SheetPrimitive.Root;
 
@@ -69,6 +69,7 @@ function SheetPopup({
   side?: "right" | "left" | "top" | "bottom";
   variant?: "default" | "inset";
 }) {
+  const { t } = useLocale();
   return (
     <SheetPortal>
       <SheetBackdrop />
@@ -90,7 +91,7 @@ function SheetPopup({
         >
           {children}
           {showCloseButton && (
-            <SheetPrimitive.Close aria-label={i18n.t("common:actions.close")} className="absolute end-2 top-2" render={<Button size="icon" variant="ghost" />}>
+            <SheetPrimitive.Close aria-label={t("common.actions.close")} className="absolute end-2 top-2" render={<Button size="icon" variant="ghost" />}>
               <XIcon />
             </SheetPrimitive.Close>
           )}

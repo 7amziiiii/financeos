@@ -1,3 +1,5 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import { addDays, diffDays, endOfMonth, minDay, startOfMonth, today } from "@financeos/core";
 import type { Metadata } from "next";
 import { InsightsView } from "@/components/ai/insights-view";
@@ -8,9 +10,12 @@ import type { CurrentWorkspace } from "@/lib/api/types";
 import type { AiStatusView, AiUsageReportView, InboxView } from "@/lib/api/types/ai";
 import type { SubscriptionAnalytics } from "@/lib/api/types/planning";
 
-export const metadata: Metadata = { title: "Insights" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translate(await getRequestLocale(), "routes.insights") };
+}
 
 export default async function InsightsPage() {
+  const locale = await getRequestLocale();
   const workspace = await api<CurrentWorkspace>("/workspaces/current");
   const day = today(workspace.timezone);
   // This month so far against the same number of days last month: a fair comparison mid-month.
@@ -33,7 +38,7 @@ export default async function InsightsPage() {
   ]);
 
   return (
-    <PageShell title="Insights" width="wide">
+    <PageShell title={translate(locale, "routes.insights")} width="wide">
       <InsightsView
         current={{ range: current, statement: now.current, categories: categoriesNow }}
         previous={{ range: previous, statement: before.current, categories: categoriesBefore }}

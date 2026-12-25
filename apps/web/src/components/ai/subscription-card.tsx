@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type { BillingCycle, SubscriptionSuggestion } from "@/lib/api/types/ai";
+import type { MessageKey } from "@/lib/i18n";
+import { useLocale } from "@/lib/locale-context";
 import { Segmented, SourceTag } from "./shared";
 
 export type SubscriptionDecision = "track" | "skip" | "later";
@@ -25,12 +27,12 @@ export type SubscriptionForm = {
   currency: string;
 };
 
-const CYCLES: Array<{ value: BillingCycle; label: string }> = [
-  { value: "monthly", label: "Monthly" },
-  { value: "quarterly", label: "Quarterly" },
-  { value: "half_yearly", label: "Every 6 months" },
-  { value: "yearly", label: "Yearly" },
-  { value: "custom", label: "Custom" },
+const CYCLES: Array<{ value: BillingCycle; label: MessageKey }> = [
+  { value: "monthly", label: "ai.subscriptionCard.monthly" },
+  { value: "quarterly", label: "ai.subscriptionCard.quarterly" },
+  { value: "half_yearly", label: "ai.subscriptionCard.every6Months" },
+  { value: "yearly", label: "ai.subscriptionCard.yearly" },
+  { value: "custom", label: "ai.subscriptionCard.custom" },
 ];
 
 export function subscriptionForm(suggestion: SubscriptionSuggestion | null, fallbackCurrency: string): SubscriptionForm {
@@ -52,14 +54,16 @@ export function subscriptionForm(suggestion: SubscriptionSuggestion | null, fall
 export function subscriptionBody(
   decision: SubscriptionDecision,
   form: SubscriptionForm,
+  t: ReturnType<typeof useLocale>["t"],
 ): { ok: true; value: Record<string, unknown> | null | undefined } | { ok: false; error: string } {
   if (decision === "later") return { ok: true, value: undefined };
   if (decision === "skip") return { ok: true, value: null };
-  if (!form.provider.trim()) return { ok: false, error: "Name the subscription provider" };
-  if (!form.billingCycle) return { ok: false, error: "Choose how often it renews" };
-  if (!form.nextRenewalDate) return { ok: false, error: "Enter the next renewal date" };
+  if (!form.provider.trim()) return { ok: false, error: t("ai.subscriptionCard.nameTheSubscriptionProvider") };
+  if (!form.billingCycle) return { ok: false, error: t("ai.subscriptionCard.chooseHowOftenItRenews") };
+  if (!form.nextRenewalDate) return { ok: false, error: t("ai.subscriptionCard.enterTheNextRenewalDate") };
   const renewalAmount = form.renewalAmount.trim() ? parseMoneyInput(form.renewalAmount, form.currency) : null;
-  if (form.renewalAmount.trim() && !renewalAmount) return { ok: false, error: `Enter the renewal amount in ${form.currency}` };
+  if (form.renewalAmount.trim() && !renewalAmount)
+    return { ok: false, error: t("ai.subscriptionCard.enterTheRenewalAmountInCurrency", { currency: form.currency }) };
   return {
     ok: true,
     value: {
@@ -92,7 +96,9 @@ export function SubscriptionCard({
   disabled: boolean;
   error?: string | null;
 }) {
+  const { t } = useLocale();
   const id = useId();
+  const cycleLabel = CYCLES.find((option) => option.value === form.billingCycle)?.label;
   const set = <K extends keyof SubscriptionForm>(key: K, value: SubscriptionForm[K]) => onForm({ ...form, [key]: value });
   return (
     <section className="space-y-3 rounded-xl border border-violet-500/30 bg-violet-500/5 p-4">
@@ -101,10 +107,12 @@ export function SubscriptionCard({
           <Repeat className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">{suggestion ? `Looks like a subscription: ${suggestion.provider}` : "Track this as a subscription"}</p>
-          <p className="text-xs text-muted-foreground">
-            Tracking adds renewal reminders and links this payment as the first charge. It never records the payment twice.
+          <p className="text-sm font-semibold">
+            {suggestion
+              ? t("ai.subscriptionCard.looksLikeASubscriptionProvider", { provider: suggestion.provider })
+              : t("ai.subscriptionCard.trackThisAsASubscription")}
           </p>
+          <p className="text-xs text-muted-foreground">{t("ai.subscriptionCard.trackingAddsRenewalRemindersAndLinksThis")}</p>
         </div>
         {suggestion && (
           <span className="flex shrink-0 items-center gap-1.5">
@@ -117,44 +125,44 @@ export function SubscriptionCard({
       <Segmented
         value={decision}
         onChange={onDecision}
-        label="Subscription"
+        label={t("ai.subscriptionCard.subscription")}
         items={[
-          { value: "track", label: "Track it" },
-          { value: "skip", label: "Not a subscription" },
-          { value: "later", label: "Decide later" },
+          { value: "track", label: t("ai.subscriptionCard.trackIt") },
+          { value: "skip", label: t("ai.subscriptionCard.notASubscription") },
+          { value: "later", label: t("ai.subscriptionCard.decideLater") },
         ]}
       />
-      {decision === "later" && <p className="text-xs text-muted-foreground">It will wait in the AI Inbox so you can decide when you have a moment.</p>}
+      {decision === "later" && <p className="text-xs text-muted-foreground">{t("ai.subscriptionCard.itWillWaitInTheAiInbox")}</p>}
 
       {decision === "track" && (
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
             <Label htmlFor={`${id}-provider`} className="text-xs">
-              Provider
+              {t("ai.subscriptionCard.provider")}
             </Label>
             <Input
               id={`${id}-provider`}
               value={form.provider}
               disabled={disabled}
               onChange={(e) => set("provider", e.target.value)}
-              placeholder="Netflix, ChatGPT…"
+              placeholder={t("ai.subscriptionCard.netflixChatgpt")}
             />
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-plan`} className="text-xs">
-              Plan
+              {t("ai.subscriptionCard.plan")}
             </Label>
             <Input
               id={`${id}-plan`}
               value={form.planName}
               disabled={disabled}
               onChange={(e) => set("planName", e.target.value)}
-              placeholder="Standard, Plus…"
+              placeholder={t("ai.subscriptionCard.standardPlus")}
             />
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-cycle`} className="text-xs">
-              Renews
+              {t("ai.subscriptionCard.renews")}
             </Label>
             <Select
               value={form.billingCycle || null}
@@ -162,12 +170,12 @@ export function SubscriptionCard({
               onValueChange={(v) => typeof v === "string" && set("billingCycle", v as BillingCycle)}
             >
               <SelectTrigger id={`${id}-cycle`}>
-                <SelectValue>{CYCLES.find((c) => c.value === form.billingCycle)?.label ?? "Choose"}</SelectValue>
+                <SelectValue>{t(cycleLabel ?? "ai.subscriptionCard.choose")}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {CYCLES.map((cycle) => (
                   <SelectItem key={cycle.value} value={cycle.value}>
-                    {cycle.label}
+                    {t(cycle.label)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -175,16 +183,16 @@ export function SubscriptionCard({
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-next`} className="text-xs">
-              Next renewal
+              {t("ai.subscriptionCard.nextRenewal")}
               {suggestion?.renewalDateEstimated && form.nextRenewalDate === suggestion.nextRenewalDate && (
-                <span className="ms-1 font-normal text-amber-600 dark:text-amber-400">· estimate</span>
+                <span className="ms-1 font-normal text-amber-600 dark:text-amber-400">· {t("ai.subscriptionCard.estimate")}</span>
               )}
             </Label>
             <Input id={`${id}-next`} type="date" value={form.nextRenewalDate} disabled={disabled} onChange={(e) => set("nextRenewalDate", e.target.value)} />
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-amount`} className="text-xs">
-              Renewal amount
+              {t("ai.subscriptionCard.renewalAmount")}
             </Label>
             <div className="grid grid-cols-[1fr_5.5rem] gap-2">
               <Input
@@ -192,12 +200,12 @@ export function SubscriptionCard({
                 inputMode="decimal"
                 value={form.renewalAmount}
                 disabled={disabled}
-                placeholder="Same as this payment"
+                placeholder={t("ai.subscriptionCard.sameAsThisPayment")}
                 onChange={(e) => set("renewalAmount", e.target.value)}
                 className="tabular-nums"
               />
               <Select value={form.currency} disabled={disabled} onValueChange={(v) => typeof v === "string" && set("currency", v)}>
-                <SelectTrigger aria-label="Renewal currency" className="min-w-0">
+                <SelectTrigger aria-label={t("ai.subscriptionCard.renewalCurrency")} className="min-w-0">
                   <SelectValue>{form.currency}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -212,19 +220,19 @@ export function SubscriptionCard({
           </div>
           <div className="flex items-center justify-between gap-3 self-end rounded-lg border border-border bg-background px-3 py-2">
             <Label htmlFor={`${id}-auto`} className="font-normal">
-              Renews automatically
+              {t("ai.subscriptionCard.renewsAutomatically")}
             </Label>
             <Switch id={`${id}-auto`} checked={form.autoRenew} disabled={disabled} onCheckedChange={(checked) => set("autoRenew", checked)} />
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-expiry`} className="text-xs">
-              Access ends
+              {t("ai.subscriptionCard.accessEnds")}
             </Label>
             <Input id={`${id}-expiry`} type="date" value={form.expiryDate} disabled={disabled} onChange={(e) => set("expiryDate", e.target.value)} />
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-cancel`} className="text-xs">
-              Cancel by
+              {t("ai.subscriptionCard.cancelBy")}
             </Label>
             <Input
               id={`${id}-cancel`}

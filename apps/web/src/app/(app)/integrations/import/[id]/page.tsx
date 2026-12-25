@@ -1,3 +1,5 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/app/page-shell";
@@ -6,11 +8,14 @@ import { api, apiOrNull } from "@/lib/api/server";
 import type { Account, Category, CurrentWorkspace, Project } from "@/lib/api/types";
 import type { ImportDetail } from "@/lib/api/types/integrations";
 
-export const metadata: Metadata = { title: "Import" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translate(await getRequestLocale(), "routes.import") };
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function ImportBatchPage({ params }: { params: Promise<{ id: string }> }) {
+  const locale = await getRequestLocale();
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const workspace = await api<CurrentWorkspace>("/workspaces/current");
@@ -26,8 +31,8 @@ export default async function ImportBatchPage({ params }: { params: Promise<{ id
       frame="settings"
       title={detail.batch.filename}
       crumbs={[
-        { label: "Integrations", href: "/integrations" },
-        { label: "Import", href: "/integrations/import" },
+        { label: translate(locale, "routes.integrations"), href: "/integrations" },
+        { label: translate(locale, "routes.import"), href: "/integrations/import" },
       ]}
       backHref="/integrations/import"
       width="wide"

@@ -1,14 +1,19 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import type { Metadata } from "next";
 import { PageShell } from "@/components/app/page-shell";
 import { AddLiabilityButton, LiabilitiesView } from "@/components/wealth/liabilities";
 import { api } from "@/lib/api/server";
 import type { LiabilityList, PayableList } from "@/lib/api/types/wealth";
 
-export const metadata: Metadata = { title: "Liabilities" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translate(await getRequestLocale(), "routes.liabilities") };
+}
 
 const STATUSES = ["active", "paid_off", "overdue", "cancelled"];
 
 export default async function LiabilitiesPage({ searchParams }: { searchParams: Promise<{ view?: string; status?: string; projectId?: string }> }) {
+  const locale = await getRequestLocale();
   const { view: rawView, status: rawStatus, projectId } = await searchParams;
   const view = rawView === "payables" ? "payables" : "all";
   const status = rawStatus && STATUSES.includes(rawStatus) ? rawStatus : undefined;
@@ -25,7 +30,7 @@ export default async function LiabilitiesPage({ searchParams }: { searchParams: 
   return (
     <PageShell
       title={view === "payables" ? "Payables" : "Liabilities"}
-      crumbs={[{ label: "Wealth", href: "/wealth/net-worth" }]}
+      crumbs={[{ label: translate(locale, "routes.wealth"), href: "/wealth/net-worth" }]}
       actions={<AddLiabilityButton />}
       width="wide"
     >

@@ -1,26 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatNumber, getLocale, getDirection, isolateText, missingTranslations, translate } from "./i18n";
+import { formatNumber, getDirection, getLocale, isolateText, missingTranslations, translate } from "./i18n";
+import { arPS } from "./i18n/messages/ar-PS";
 
-describe("locale helpers", () => {
-  it("normalizes unsupported values to English and exposes the right direction", () => {
-    expect(getLocale("xx" )).toBe("en");
+describe("Arabic locale", () => {
+  it("selects the supported locale and document direction", () => {
+    expect(getLocale("ar-PS")).toBe("ar-PS");
+    expect(getLocale("ar")).toBe("en");
     expect(getDirection("ar-PS")).toBe("rtl");
     expect(getDirection("en")).toBe("ltr");
   });
 
-  it("looks up Arabic messages and interpolates variables", () => {
-    expect(translate("ar-PS", "common.language.current")).toBe("العربية");
-    expect(translate("en", "common.greeting", { name: "Rami" })).toBe("Hello, Rami");
+  it("looks up Arabic copy and interpolates values", () => {
+    expect(translate("ar-PS", "common.actions.save")).toBe("حفظ");
+    expect(translate("en", "common.actions.save")).toBe("Save");
+    expect(translate("ar-PS", "planning.budget.amount", { currency: "ILS" })).toContain("ILS");
   });
 
-  it("falls back to English when a translation key is absent", () => {
-    expect(translate("ar-PS", "common.greeting", { name: "Rami" })).toBe("Hello, Rami");
-    expect(missingTranslations("ar-PS")).toContain("common.greeting");
+  it("isolates mixed-script identifiers and formats Arabic numbers", () => {
+    expect(isolateText("ILS")).toBe("\u2068ILS\u2069");
+    expect(formatNumber(1234, "ar-PS")).not.toBe(formatNumber(1234, "en"));
   });
 
-  it("formats Arabic numbers and dates while isolating Latin financial values", () => {
-    expect(formatNumber(1234, "ar-PS")).not.toBe("");
-    expect(formatDate("2026-12-13T00:00:00Z", "ar-PS")).not.toBe("");
-    expect(isolateText("USD 1,234.50")).toBe("\u2068USD 1,234.50\u2069");
+  it("has an Arabic entry for every English catalog key", () => {
+    expect(missingTranslations("ar-PS")).toEqual([]);
+  });
+
+  it("does not contain damaged Arabic text", () => {
+    const damaged: string[] = [];
+    const walk = (value: unknown, path: string) => {
+      if (typeof value === "string") {
+        if (value.includes("\ufffd") || /\?{2,}/.test(value)) damaged.push(path);
+      } else if (value && typeof value === "object") {
+        for (const [key, child] of Object.entries(value)) walk(child, path ? `${path}.${key}` : key);
+      }
+    };
+    walk(arPS, "");
+    expect(damaged).toEqual([]);
   });
 });

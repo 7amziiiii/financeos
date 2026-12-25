@@ -1,3 +1,5 @@
+import { getRequestLocale } from "@/lib/locale-server";
+import { translate } from "@/lib/i18n";
 import { type PeriodPreset, presetRange, today } from "@financeos/core";
 import { Suspense } from "react";
 import { PageShell } from "@/components/app/page-shell";
@@ -6,9 +8,12 @@ import type { CashFlow, CashFlowPoint, CategoryShare, Compare, Merchant, MonthPo
 import { api } from "@/lib/api/server";
 import type { CurrentWorkspace } from "@/lib/api/types";
 
-export const metadata = { title: "Reports" };
+export async function generateMetadata() {
+  return { title: translate(await getRequestLocale(), "routes.reports") };
+}
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ tab?: string; period?: string }> }) {
+  const locale = await getRequestLocale();
   const { tab = "summary", period = "this_month" } = await searchParams;
   const workspace = await api<CurrentWorkspace>("/workspaces/current");
   const range = presetRange(period as PeriodPreset, today(workspace.timezone), workspace.fiscalYearStartMonth);
@@ -35,7 +40,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   }
 
   return (
-    <PageShell title={workspace.kind === "business" ? "Business reports" : "Reports"} width="wide">
+    <PageShell title={translate(locale, workspace.kind === "business" ? "routes.businessReports" : "routes.reports")} width="wide">
       <Suspense>
         <ReportsTabs tab={tab} period={period} />
       </Suspense>
