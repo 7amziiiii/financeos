@@ -1,6 +1,6 @@
 "use client";
 
-import { COMMON_CURRENCIES } from "@financeos/core";
+import { COMMON_CURRENCIES, latinDigitsLocale } from "@financeos/core";
 import {
   ArrowLeft,
   ArrowRight,
@@ -218,7 +218,9 @@ export function ImportWizard({
             ) : (
               <span className="truncate">{batch.filename}</span>
             )}
-            <span className="tabular-nums">· {t("integrations.importWizard.rowsCount", { count: batch.totalRows.toLocaleString(numberLocale) })}</span>
+            <span className="tabular-nums">
+              · {t("integrations.importWizard.rowsCount", { count: batch.totalRows.toLocaleString(latinDigitsLocale(numberLocale)) })}
+            </span>
           </span>
         )}
       </div>
@@ -685,7 +687,7 @@ function MapStep({
             <Trash2 className="size-3.5" /> {t("integrations.importWizard.cancelImport")}
           </Button>
           <Button size="sm" loading={saving} onClick={() => void preview()}>
-            {t("integrations.importWizard.previewRows", { count: batch.totalRows.toLocaleString(numberLocale) })}{" "}
+            {t("integrations.importWizard.previewRows", { count: batch.totalRows.toLocaleString(latinDigitsLocale(numberLocale)) })}{" "}
             <ArrowRight className="size-3.5 rtl:rotate-180" />
           </Button>
         </div>
@@ -913,19 +915,20 @@ function PreviewStep({
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
         <p className="text-sm">
-          <span className="font-semibold tabular-nums">{counts.valid.toLocaleString(locale)}</span> {t("integrations.importWizard.readyToImportInto")}{" "}
+          <span className="font-semibold tabular-nums">{counts.valid.toLocaleString(latinDigitsLocale(locale))}</span>{" "}
+          {t("integrations.importWizard.readyToImportInto")}{" "}
           <span className="font-medium">{batch.accountName ?? t("integrations.importWizard.theAccount")}</span>
           {counts.duplicate > 0 && (
             <>
               {" "}
-              · <span className="tabular-nums">{counts.duplicate.toLocaleString(locale)}</span>{" "}
+              · <span className="tabular-nums">{counts.duplicate.toLocaleString(latinDigitsLocale(locale))}</span>{" "}
               {t("integrations.importWizard.lookLikeTransactionsYouAlreadyHave")}
             </>
           )}
           {counts.invalid > 0 && (
             <>
               {" "}
-              · <span className="tabular-nums text-red-600 dark:text-red-400">{counts.invalid.toLocaleString(locale)}</span>{" "}
+              · <span className="tabular-nums text-red-600 dark:text-red-400">{counts.invalid.toLocaleString(latinDigitsLocale(locale))}</span>{" "}
               {t("integrations.importWizard.cannotBeRead")}
             </>
           )}
@@ -950,7 +953,7 @@ function PreviewStep({
             )}
           >
             {t(option.label)}
-            <span className="tabular-nums text-muted-foreground">{counts[option.value].toLocaleString(locale)}</span>
+            <span className="tabular-nums text-muted-foreground">{counts[option.value].toLocaleString(latinDigitsLocale(locale))}</span>
           </button>
         ))}
       </div>
@@ -984,7 +987,7 @@ function PreviewStep({
           </Button>
         </div>
         <Button size="sm" loading={committing} disabled={total === 0} onClick={() => void commit()}>
-          <Upload className="size-3.5" /> {t("integrations.importWizard.importTransactions", { count: total.toLocaleString(locale) })}
+          <Upload className="size-3.5" /> {t("integrations.importWizard.importTransactions", { count: total.toLocaleString(latinDigitsLocale(locale)) })}
         </Button>
       </div>
 
@@ -1050,7 +1053,9 @@ function DoneStep({
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-6 py-12 text-center">
         <Loader2 className="size-8 animate-spin text-muted-foreground" />
-        <p className="text-sm font-medium">{t("integrations.importWizard.importingRows", { count: batch.validRows.toLocaleString(locale) })}</p>
+        <p className="text-sm font-medium">
+          {t("integrations.importWizard.importingRows", { count: batch.validRows.toLocaleString(latinDigitsLocale(locale)) })}
+        </p>
         <p className="max-w-md text-xs text-muted-foreground">{t("integrations.importWizard.largeFilesImportInTheBackground")}</p>
       </div>
     );
@@ -1104,7 +1109,7 @@ function DoneStep({
                   stat.tone === "danger" && (stat.value ?? 0) > 0 && "text-red-600 dark:text-red-400",
                 )}
               >
-                {(stat.value ?? 0).toLocaleString(locale)}
+                {(stat.value ?? 0).toLocaleString(latinDigitsLocale(locale))}
               </div>
               <div className="text-[11px] text-muted-foreground">{stat.label}</div>
             </div>
@@ -1142,7 +1147,7 @@ function DoneStep({
         open={confirmRevert}
         onOpenChange={setConfirmRevert}
         title={t("integrations.importWizard.revertThisImport")}
-        description={t("integrations.importWizard.revertDescription", { count: counts.imported.toLocaleString(locale) })}
+        description={t("integrations.importWizard.revertDescription", { count: counts.imported.toLocaleString(latinDigitsLocale(locale)) })}
         confirmLabel={t("integrations.importWizard.revertImport")}
         busy={reverting}
         onConfirm={() => void revert()}
@@ -1204,8 +1209,8 @@ export function RecentImports({ batches }: { batches: ImportBatch[] }) {
                     }
                   />
                 </td>
-                <td className="text-end text-xs tabular-nums">{batch.totalRows.toLocaleString(locale)}</td>
-                <td className="hidden text-end text-xs tabular-nums sm:table-cell">{batch.importedRows.toLocaleString(locale)}</td>
+                <td className="text-end text-xs tabular-nums">{batch.totalRows.toLocaleString(latinDigitsLocale(locale))}</td>
+                <td className="hidden text-end text-xs tabular-nums sm:table-cell">{batch.importedRows.toLocaleString(latinDigitsLocale(locale))}</td>
                 <td className="hidden text-xs text-muted-foreground md:table-cell">{timeAgo(batch.createdAt, dateLocale)}</td>
               </tr>
             ))}

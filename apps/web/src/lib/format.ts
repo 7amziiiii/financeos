@@ -1,4 +1,4 @@
-import { formatDay, formatMoney as formatMoneyText, type MoneyFormatOptions, relativeDays } from "@financeos/core";
+import { formatDay, formatMoney as formatMoneyText, latinDigitsLocale, type MoneyFormatOptions, relativeDays } from "@financeos/core";
 
 export { formatDay, relativeDays };
 
@@ -43,12 +43,12 @@ const dateLocale = (locale: string) => (locale === "en" ? "en-GB" : locale);
 export function timeAgo(iso: string, locale = "en", now = Date.now()) {
   const seconds = Math.round((now - new Date(iso).getTime()) / 1000);
   if (!locale.startsWith("en")) {
-    const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" });
+    const relative = new Intl.RelativeTimeFormat(latinDigitsLocale(locale), { numeric: "auto", style: "short" });
     if (seconds < 60) return relative.format(0, "second");
     if (seconds < 3600) return relative.format(-Math.round(seconds / 60), "minute");
     if (seconds < 86_400) return relative.format(-Math.round(seconds / 3600), "hour");
     if (seconds < 30 * 86_400) return relative.format(-Math.round(seconds / 86_400), "day");
-    return new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+    return new Date(iso).toLocaleDateString(latinDigitsLocale(locale), { day: "numeric", month: "short", year: "numeric" });
   }
   if (seconds < 60) return "just now";
   const minutes = Math.round(seconds / 60);
@@ -61,7 +61,13 @@ export function timeAgo(iso: string, locale = "en", now = Date.now()) {
 }
 
 export function formatDateTime(iso: string, locale = "en") {
-  return new Date(iso).toLocaleString(dateLocale(locale), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  return new Date(iso).toLocaleString(latinDigitsLocale(dateLocale(locale)), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 /** File sizes: 812 B, 48 KB, 3.4 MB. */

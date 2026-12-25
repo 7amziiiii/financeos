@@ -1,5 +1,6 @@
 "use client";
 
+import { latinDigitsLocale } from "@financeos/core";
 import {
   Banknote,
   BookOpen,
@@ -145,7 +146,7 @@ export function formatDuration(ms: number | null | undefined, locale = "en"): st
   if (!locale.startsWith("en")) {
     // Latin digits, like the counts in the same tables.
     const part = (value: number, unit: "millisecond" | "second" | "minute", digits = 0) =>
-      new Intl.NumberFormat(`${locale}-u-nu-latn`, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: digits }).format(value);
+      new Intl.NumberFormat(latinDigitsLocale(locale), { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: digits }).format(value);
     if (ms < 1000) return part(ms, "millisecond");
     if (ms < 60_000) return part(ms / 1000, "second", ms < 10_000 ? 1 : 0);
     const total = Math.round(ms / 1000);

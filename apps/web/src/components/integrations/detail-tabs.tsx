@@ -1,6 +1,6 @@
 "use client";
 
-import { TRANSACTION_TYPES } from "@financeos/core";
+import { latinDigitsLocale, TRANSACTION_TYPES } from "@financeos/core";
 import { ChevronLeft, ChevronRight, History, ListChecks, RefreshCw, Search, Send, Webhook } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/app/app-context";
@@ -36,7 +36,7 @@ export function Pager({ page, pageSize, total, onPage }: { page: number; pageSiz
   return (
     <div className="flex items-center justify-between text-xs text-muted-foreground">
       <span className="tabular-nums">
-        {(page - 1) * pageSize + 1}–{Math.min(total, page * pageSize)} {t("integrations.detailTabs.of")} {total.toLocaleString(locale)}
+        {(page - 1) * pageSize + 1}–{Math.min(total, page * pageSize)} {t("integrations.detailTabs.of")} {total.toLocaleString(latinDigitsLocale(locale))}
       </span>
       <div className="flex items-center gap-1">
         <Button variant="outline" size="xs" disabled={page <= 1} onClick={() => onPage(page - 1)}>

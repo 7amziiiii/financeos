@@ -1,6 +1,6 @@
 "use client";
 
-import { COMMON_CURRENCIES, formatDay, type InboxKind, minorToInput, parseMoneyInput } from "@financeos/core";
+import { COMMON_CURRENCIES, formatDay, type InboxKind, latinDigitsLocale, minorToInput, parseMoneyInput } from "@financeos/core";
 import {
   AlertOctagon,
   AlertTriangle,
@@ -188,7 +188,10 @@ export function InboxItemCard({ item, categories }: { item: InboxItemView; categ
               {item.status === "snoozed" &&
                 item.snoozedUntil &&
                 t("ai.inboxItems.snoozedUntilDate", {
-                  date: new Date(item.snoozedUntil).toLocaleDateString(locale === "en" ? "en-GB" : locale, { day: "numeric", month: "short" }),
+                  date: new Date(item.snoozedUntil).toLocaleDateString(latinDigitsLocale(locale === "en" ? "en-GB" : locale), {
+                    day: "numeric",
+                    month: "short",
+                  }),
                 })}
             </span>
           </div>

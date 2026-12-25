@@ -2,6 +2,7 @@
 // Floats appear only at the edges (display), never in arithmetic.
 
 import { CRYPTO_CURRENCIES, isCryptoCurrency } from "./constants.ts";
+import { latinDigitsLocale } from "./dates.ts";
 
 const decimalsCache = new Map<string, number>();
 
@@ -135,7 +136,7 @@ const formatterCache = new Map<string, Intl.NumberFormat>();
 function formatter(key: string, locale: string, options: Intl.NumberFormatOptions) {
   let cached = formatterCache.get(key);
   if (!cached) {
-    cached = new Intl.NumberFormat(locale, options);
+    cached = new Intl.NumberFormat(latinDigitsLocale(locale), options);
     formatterCache.set(key, cached);
   }
   return cached;

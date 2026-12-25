@@ -8,7 +8,7 @@ type T = (key: MessageKey, vars?: Record<string, string | number>) => string;
 export const typedDigits = (text: string) => normalizeDigits(latinDigits(text));
 
 /** Intl locale for dates and counts: English keeps the existing en-GB dates. */
-export const intlLocale = (locale: Locale) => (locale === "en" ? "en-GB" : "ar-PS");
+export const intlLocale = (locale: Locale) => (locale === "en" ? "en-GB" : "ar-PS-u-nu-latn");
 
 export function paymentStatusLabel(status: string, t: T): string {
   switch (status) {

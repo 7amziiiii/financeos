@@ -1,6 +1,6 @@
 "use client";
 
-import { monthKey } from "@financeos/core";
+import { latinDigitsLocale, monthKey } from "@financeos/core";
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Paperclip, Plus, Search, Sparkles, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -201,7 +201,7 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
         <Stat label={t("money.transactions.income")} value={money(page.totals.income)} tone={page.totals.income > 0 ? "in" : undefined} />
         <Stat label={t("money.transactions.spending")} value={money(page.totals.expense)} />
         <Stat label={t("money.transactions.net")} value={money(net, undefined, { signed: true })} tone={net > 0 ? "in" : undefined} />
-        <Stat label={t("money.transactions.count")} value={page.total.toLocaleString(locale)} />
+        <Stat label={t("money.transactions.count")} value={page.total.toLocaleString(latinDigitsLocale(locale))} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -293,7 +293,7 @@ export function TransactionsView({ page, filters, range, accounts, categories, p
             {t("money.transactions.pagination.range", {
               start: (page.page - 1) * page.pageSize + 1,
               end: Math.min(page.total, page.page * page.pageSize),
-              total: page.total.toLocaleString(locale),
+              total: page.total.toLocaleString(latinDigitsLocale(locale)),
             })}
           </span>
           <div className="flex items-center gap-1">

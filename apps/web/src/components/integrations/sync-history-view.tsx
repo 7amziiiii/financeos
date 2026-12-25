@@ -1,5 +1,6 @@
 "use client";
 
+import { latinDigitsLocale } from "@financeos/core";
 import { CircleAlert, History, ListChecks, Plug, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -173,20 +174,25 @@ export function SyncHistoryView({
         <StatCard
           icon={History}
           label={filtered ? t("integrations.syncHistoryView.matchingRuns") : t("integrations.syncHistoryView.runs")}
-          value={runs.total.toLocaleString(locale)}
+          value={runs.total.toLocaleString(latinDigitsLocale(locale))}
         />
-        <StatCard icon={ListChecks} label={t("integrations.syncHistoryView.recordsAddedThisPage")} value={created.toLocaleString(locale)} tone="good" />
+        <StatCard
+          icon={ListChecks}
+          label={t("integrations.syncHistoryView.recordsAddedThisPage")}
+          value={created.toLocaleString(latinDigitsLocale(locale))}
+          tone="good"
+        />
         <StatCard
           icon={CircleAlert}
           label={t("integrations.syncHistoryView.failedRunsThisPage")}
-          value={failed.toLocaleString(locale)}
+          value={failed.toLocaleString(latinDigitsLocale(locale))}
           tone={failed ? "danger" : "default"}
           href={failed ? "/integrations/sync-history?status=failed" : undefined}
         />
         <StatCard
           icon={TriangleAlert}
           label={t("integrations.syncHistoryView.recordErrorsThisPage")}
-          value={errors.toLocaleString(locale)}
+          value={errors.toLocaleString(latinDigitsLocale(locale))}
           tone={errors ? "warn" : "default"}
         />
       </div>

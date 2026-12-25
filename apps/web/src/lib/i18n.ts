@@ -1,3 +1,4 @@
+import { latinDigitsLocale } from "@financeos/core";
 import { arPS } from "./i18n/messages/ar-PS";
 import { en } from "./i18n/messages/en";
 
@@ -46,11 +47,11 @@ export function translate(locale: Locale, key: MessageKey, vars: Record<string, 
 }
 
 export function formatNumber(value: number, locale: Locale, options?: Intl.NumberFormatOptions): string {
-  return new Intl.NumberFormat(locale === "ar-PS" ? "ar-PS" : "en-US", options).format(value);
+  return new Intl.NumberFormat(latinDigitsLocale(locale === "ar-PS" ? "ar-PS" : "en-US"), options).format(value);
 }
 
 export function formatDate(value: Date | string | number, locale: Locale, options?: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(locale === "ar-PS" ? "ar-PS" : "en-US", options).format(value instanceof Date ? value : new Date(value));
+  return new Intl.DateTimeFormat(latinDigitsLocale(locale === "ar-PS" ? "ar-PS" : "en-US"), options).format(value instanceof Date ? value : new Date(value));
 }
 
 /** Keeps mixed Latin values (currency codes, account numbers, email) together in RTL text. */

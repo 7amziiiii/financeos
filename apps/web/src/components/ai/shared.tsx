@@ -1,5 +1,6 @@
 "use client";
 
+import { latinDigitsLocale } from "@financeos/core";
 import { AlertTriangle, Camera, FileText, Info, type LucideIcon, Mic, Receipt, ShieldAlert, Sparkles, Type } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -25,19 +26,19 @@ export function usd(value: number | null | undefined, digits?: number): string {
 
 export function captureDateTime(value: string, locale: Locale) {
   if (locale === "en") return formatDateTime(value);
-  return new Date(value).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  return new Date(value).toLocaleString(latinDigitsLocale(locale), { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 export function captureTimeAgo(value: string, locale: Locale) {
   if (locale === "en") return timeAgo(value);
   const timestamp = new Date(value).getTime();
   const seconds = Math.round((timestamp - Date.now()) / 1000);
-  const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const relative = new Intl.RelativeTimeFormat(latinDigitsLocale(locale), { numeric: "auto" });
   if (Math.abs(seconds) < 60) return relative.format(0, "second");
   if (Math.abs(seconds) < 3600) return relative.format(Math.round(seconds / 60), "minute");
   if (Math.abs(seconds) < 86400) return relative.format(Math.round(seconds / 3600), "hour");
   if (Math.abs(seconds) < 2592000) return relative.format(Math.round(seconds / 86400), "day");
-  return new Date(timestamp).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+  return new Date(timestamp).toLocaleDateString(latinDigitsLocale(locale), { day: "numeric", month: "short", year: "numeric" });
 }
 
 const STAGE_LABELS: Record<CaptureStage, MessageKey> = {

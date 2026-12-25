@@ -1,6 +1,6 @@
 "use client";
 
-import { minorToInput } from "@financeos/core";
+import { latinDigitsLocale, minorToInput } from "@financeos/core";
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, Flame, FolderKanban, Hourglass, Plus, Repeat, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -39,7 +39,8 @@ function ProjectCard({ row }: { row: ProjectOverviewRow }) {
   const { project, actual, estimated } = row;
   const net = actual.netContribution;
   const utilization = actual.budget?.utilization ?? null;
-  const used = utilization === null ? "—" : new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(utilization / 100);
+  const used =
+    utilization === null ? "—" : new Intl.NumberFormat(latinDigitsLocale(locale), { style: "percent", maximumFractionDigits: 1 }).format(utilization / 100);
   return (
     <Link
       href={`/business/projects/${project.id}`}
@@ -89,7 +90,8 @@ function ProjectCard({ row }: { row: ProjectOverviewRow }) {
           {estimated.runwayMonths !== null && (
             <>
               {" · "}
-              <Hourglass className="size-3" /> {t("business.projects.runway", { months: new Intl.NumberFormat(locale).format(estimated.runwayMonths) })}
+              <Hourglass className="size-3" />{" "}
+              {t("business.projects.runway", { months: new Intl.NumberFormat(latinDigitsLocale(locale)).format(estimated.runwayMonths) })}
             </>
           )}
         </span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { SELECTABLE_CURRENCIES, today } from "@financeos/core";
+import { latinDigitsLocale, SELECTABLE_CURRENCIES, today } from "@financeos/core";
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -83,7 +83,8 @@ export function CurrencySettings({ rates }: { rates: ExchangeRate[] }) {
           {[...latest.values()].map((row) => (
             <li key={row.id} className="flex items-center justify-between gap-3 py-2 text-sm">
               <span>
-                1 {row.fromCurrency} = <span className="font-medium tabular-nums">{Number(row.rate).toLocaleString(locale, { maximumFractionDigits: 6 })}</span>{" "}
+                1 {row.fromCurrency} ={" "}
+                <span className="font-medium tabular-nums">{Number(row.rate).toLocaleString(latinDigitsLocale(locale), { maximumFractionDigits: 6 })}</span>{" "}
                 {row.toCurrency}
               </span>
               <span className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -149,7 +150,7 @@ export function CurrencySettings({ rates }: { rates: ExchangeRate[] }) {
                   <td>
                     {row.fromCurrency} → {row.toCurrency}
                   </td>
-                  <td className="tabular-nums">{Number(row.rate).toLocaleString(locale, { maximumFractionDigits: 6 })}</td>
+                  <td className="tabular-nums">{Number(row.rate).toLocaleString(latinDigitsLocale(locale), { maximumFractionDigits: 6 })}</td>
                   <td className="text-muted-foreground">{formatDay(row.date, "medium", locale === "en" ? "en-GB" : locale)}</td>
                   <td className="text-muted-foreground capitalize">{t(`settingsDetail.rateSources.${row.source}`)}</td>
                   <td className="text-end">

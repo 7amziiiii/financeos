@@ -1,6 +1,6 @@
 "use client";
 
-import { monthKey } from "@financeos/core";
+import { latinDigitsLocale, monthKey } from "@financeos/core";
 import { AlertTriangle, Check, FileText, Loader2, Paperclip, Pencil, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -126,7 +126,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                         <span>
                           {t("money.transactions.detail.profitMonth", {
                             month: formatMonth(monthKey(detail.date), dateLocale),
-                            date: new Date(detail.createdAt).toLocaleString(dateLocale, {
+                            date: new Date(detail.createdAt).toLocaleString(latinDigitsLocale(dateLocale), {
                               day: "numeric",
                               month: "short",
                               year: "numeric",
@@ -287,7 +287,7 @@ export function TransactionDetailDrawer({ id, onClose }: { id: string | null; on
                             ? t("money.transactions.detail.you")
                             : t(`settingsDetail.actors.${event.actorType}` as never)}{" "}
                           ·{" "}
-                          {new Date(event.createdAt).toLocaleString(dateLocale, {
+                          {new Date(event.createdAt).toLocaleString(latinDigitsLocale(dateLocale), {
                             day: "numeric",
                             month: "short",
                             year: "numeric",

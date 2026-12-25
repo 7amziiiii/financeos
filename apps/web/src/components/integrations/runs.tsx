@@ -1,5 +1,6 @@
 "use client";
 
+import { latinDigitsLocale } from "@financeos/core";
 import { ArrowRight, CircleAlert, ExternalLink, RotateCw, Scale } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,7 +23,7 @@ import { formatDuration, TRIGGER_LABEL, transactionsHref } from "./shared";
 export function RunsTable({ runs, onOpen, showConnection = true }: { runs: RunSummary[]; onOpen: (id: string) => void; showConnection?: boolean }) {
   const { t } = useLocale();
   const { locale, dateLocale } = useApp();
-  const n = (value: number) => value.toLocaleString(locale);
+  const n = (value: number) => value.toLocaleString(latinDigitsLocale(locale));
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-sm">
@@ -92,7 +93,7 @@ function Count({ label, value, tone }: { label: string; value: number; tone?: "d
           tone === "good" && value > 0 && "text-emerald-600 dark:text-emerald-400",
         )}
       >
-        {value.toLocaleString(locale)}
+        {value.toLocaleString(latinDigitsLocale(locale))}
       </div>
       <div className="text-[11px] text-muted-foreground">{label}</div>
     </div>

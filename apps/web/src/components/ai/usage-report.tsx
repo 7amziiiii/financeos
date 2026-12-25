@@ -1,5 +1,6 @@
 "use client";
 
+import { latinDigitsLocale } from "@financeos/core";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { ProgressBar } from "@/components/app/blocks";
@@ -40,7 +41,7 @@ export function AiUsageReport({ usage, currentMonth }: { usage: AiUsageReportVie
   const { t, locale } = useLocale();
   const totals = usage.totals;
   const tokens = (value: number) =>
-    new Intl.NumberFormat(locale, { notation: value >= 100_000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(value);
+    new Intl.NumberFormat(latinDigitsLocale(locale), { notation: value >= 100_000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(value);
   const budget = usage.budget;
   const isCurrent = usage.month === currentMonth;
   const daily = usage.daily.map((d) => ({ label: d.date, cost: d.costUsd, calls: d.calls }));

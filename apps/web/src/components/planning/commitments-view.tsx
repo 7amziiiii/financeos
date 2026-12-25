@@ -1,6 +1,6 @@
 "use client";
 
-import { addDays, addMonths, COMMITMENT_KINDS, formatDay } from "@financeos/core";
+import { addDays, addMonths, COMMITMENT_KINDS, formatDay, latinDigitsLocale } from "@financeos/core";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -74,9 +74,12 @@ function dayLabel(date: string, today: string, t: T, locale: string) {
   if (date === today) return t("planning.commitmentView.today");
   if (date === addDays(today, 1)) return t("planning.commitmentView.tomorrow");
   if (date === addDays(today, -1)) return t("planning.commitmentView.yesterday");
-  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
-    new Date(`${date}T00:00:00Z`),
-  );
+  return new Intl.DateTimeFormat(latinDigitsLocale(locale === "en" ? "en-GB" : locale), {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
 }
 
 function payTargetFor(item: ScheduleItem): PayTarget | null {
@@ -383,7 +386,9 @@ function CalendarTab({
   const { money, locale, isBusiness, dateLocale } = useApp();
   const { t, locale: uiLocale } = useLocale();
   const weekdays = Array.from({ length: 7 }, (_, i) =>
-    new Intl.DateTimeFormat(uiLocale === "ar-PS" ? "ar-PS" : "en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, i + 1))),
+    new Intl.DateTimeFormat(latinDigitsLocale(uiLocale === "ar-PS" ? "ar-PS" : "en-GB"), { weekday: "short", timeZone: "UTC" }).format(
+      new Date(Date.UTC(2024, 0, i + 1)),
+    ),
   );
   const { categories, projects } = useCatalog({ projects: isBusiness });
   const [selected, setSelected] = useState<string | null>(null);

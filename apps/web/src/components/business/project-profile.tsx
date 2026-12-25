@@ -1,6 +1,6 @@
 "use client";
 
-import { FREQUENCIES, formatDay } from "@financeos/core";
+import { FREQUENCIES, formatDay, latinDigitsLocale } from "@financeos/core";
 import { ArrowDownLeft, ArrowUpRight, CircleAlert, Flame, HandCoins, Hourglass, Landmark, Pencil, PiggyBank, Receipt, Repeat, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
@@ -481,7 +481,7 @@ export function ProjectProfileView({
                 <div className="space-y-1">
                   <p className="flex items-center gap-2 text-2xl font-semibold tabular-nums">
                     <Hourglass className="size-5 text-muted-foreground" />{" "}
-                    {t("businessUi.profile.runwayMonths", { months: new Intl.NumberFormat(uiLocale).format(estimated.runwayMonths) })}
+                    {t("businessUi.profile.runwayMonths", { months: new Intl.NumberFormat(latinDigitsLocale(uiLocale)).format(estimated.runwayMonths) })}
                   </p>
                   <p className="text-xs text-muted-foreground">{estimated.runwayBasis && projectNote(estimated.runwayBasis, t)}</p>
                 </div>

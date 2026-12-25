@@ -18,7 +18,8 @@ describe("Arabic locale", () => {
 
   it("isolates mixed-script identifiers and formats Arabic numbers", () => {
     expect(isolateText("ILS")).toBe("\u2068ILS\u2069");
-    expect(formatNumber(1234, "ar-PS")).not.toBe(formatNumber(1234, "en"));
+    // 0-9 in both languages, so counts match the amounts beside them.
+    expect(formatNumber(1234, "ar-PS")).not.toMatch(/[\u0660-\u0669]/);
   });
 
   it("has an Arabic entry for every English catalog key", () => {

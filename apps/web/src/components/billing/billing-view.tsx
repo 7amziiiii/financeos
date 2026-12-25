@@ -1,5 +1,6 @@
 "use client";
 
+import { latinDigitsLocale } from "@financeos/core";
 import { Building2, Check, CreditCard, ExternalLink, HardDrive, Receipt, Sparkles, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -216,7 +217,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
               label={t("billingUi.view.meterWorkspaces")}
               used={overview.usage.workspacesOwned}
               limit={null}
-              format={(n) => n.toLocaleString(numbers)}
+              format={(n) => n.toLocaleString(latinDigitsLocale(numbers))}
               href="/settings/workspace"
             />
             <Meter icon={HardDrive} label={t("billingUi.view.meterFiles")} used={overview.usage.storageBytes} limit={null} format={formatBytes} />
@@ -329,7 +330,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
             label={t("billingUi.view.meterWorkspaces")}
             used={overview.usage.workspacesOwned}
             limit={overview.limits.workspaces}
-            format={(n) => n.toLocaleString(numbers)}
+            format={(n) => n.toLocaleString(latinDigitsLocale(numbers))}
             href="/settings/workspace"
             hint={
               overview.limits.membersPerWorkspace !== null
@@ -350,7 +351,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
               label={t("billingUi.view.meterCredits")}
               used={credits.usedThisPeriod}
               limit={credits.allowance}
-              format={(n) => n.toLocaleString(numbers)}
+              format={(n) => n.toLocaleString(latinDigitsLocale(numbers))}
               href="/settings/ai"
               hint={t("billingUi.view.renews", { date: dateText(credits.periodEnd, locale) })}
             />
@@ -361,7 +362,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
               label={t("billingUi.view.meterBought")}
               used={Math.max(0, credits.balance)}
               limit={null}
-              format={(n) => n.toLocaleString(numbers)}
+              format={(n) => n.toLocaleString(latinDigitsLocale(numbers))}
               hint={t("billingUi.view.boughtHint")}
             />
           )}
@@ -482,7 +483,9 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
               return (
                 <div key={pack.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
                   <div>
-                    <p className="text-sm font-medium tabular-nums">{t("billingUi.view.creditsCount", { count: pack.credits.toLocaleString(numbers) })}</p>
+                    <p className="text-sm font-medium tabular-nums">
+                      {t("billingUi.view.creditsCount", { count: pack.credits.toLocaleString(latinDigitsLocale(numbers)) })}
+                    </p>
                     <p className="text-xs text-muted-foreground tabular-nums">
                       {price ? money(price.amount, price.currency, { trimZeroFraction: true }) : "—"}
                     </p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { parseMoneyInput } from "@financeos/core";
+import { latinDigitsLocale, parseMoneyInput } from "@financeos/core";
 import { CalendarClock, Coins, CreditCard, Search, Sparkles, TrendingUp, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -45,15 +45,15 @@ export function AdminBillingSummaryCards({ summary }: { summary: AdminBillingSum
       <StatCard
         icon={Users}
         label={t("billingUi.people.summaryPaying")}
-        value={paid.toLocaleString(numbers)}
+        value={paid.toLocaleString(latinDigitsLocale(numbers))}
         hint={t("billingUi.people.paidSplit", { pro: summary.subscriptions.pro, business: summary.subscriptions.business })}
         tone="good"
       />
       <StatCard
         icon={CalendarClock}
         label={t("billingUi.people.summaryTrials")}
-        value={summary.subscriptions.trialing.toLocaleString(numbers)}
-        hint={t("billingUi.people.onFree", { count: summary.subscriptions.free.toLocaleString(numbers) })}
+        value={summary.subscriptions.trialing.toLocaleString(latinDigitsLocale(numbers))}
+        hint={t("billingUi.people.onFree", { count: summary.subscriptions.free.toLocaleString(latinDigitsLocale(numbers)) })}
         tone="info"
       />
       <StatCard
@@ -71,10 +71,10 @@ export function AdminBillingSummaryCards({ summary }: { summary: AdminBillingSum
       <StatCard
         icon={Sparkles}
         label={t("billingUi.people.aiCredits")}
-        value={summary.credits30d.used.toLocaleString(numbers)}
+        value={summary.credits30d.used.toLocaleString(latinDigitsLocale(numbers))}
         hint={t("billingUi.people.creditsFlow", {
-          sold: summary.credits30d.sold.toLocaleString(numbers),
-          granted: summary.credits30d.granted.toLocaleString(numbers),
+          sold: summary.credits30d.sold.toLocaleString(latinDigitsLocale(numbers)),
+          granted: summary.credits30d.granted.toLocaleString(latinDigitsLocale(numbers)),
         })}
       />
     </div>
@@ -298,7 +298,7 @@ function CreditsDialog({ user, onClose }: { user: AdminBillingUser | null; onClo
       if (note.trim().length < 2) throw new Error(t("billingUi.people.creditsNoteMissing"));
       const body: AdminCreditsInput = { credits: value, note: note.trim(), payment: paymentFrom(paid, amount, currency, reference, t) };
       await clientApi(`/admin/billing/users/${encodeURIComponent(user.id)}/credits`, { method: "POST", body });
-      const count = Math.abs(value).toLocaleString(numbers);
+      const count = Math.abs(value).toLocaleString(latinDigitsLocale(numbers));
       toast.success(value > 0 ? t("billingUi.people.creditsAdded", { count }) : t("billingUi.people.creditsRemoved", { count }));
       onClose(true);
     } catch (error) {
@@ -310,8 +310,8 @@ function CreditsDialog({ user, onClose }: { user: AdminBillingUser | null; onClo
 
   const balance = user?.credits
     ? t("billingUi.people.balanceNow", {
-        bought: user.credits.balance.toLocaleString(numbers),
-        left: user.credits.remainingAllowance.toLocaleString(numbers),
+        bought: user.credits.balance.toLocaleString(latinDigitsLocale(numbers)),
+        left: user.credits.remainingAllowance.toLocaleString(latinDigitsLocale(numbers)),
       })
     : t("billingUi.people.billingOff");
 
@@ -455,8 +455,10 @@ export function AdminBillingPeople({
               <td className="text-end text-xs tabular-nums">
                 {user.credits ? (
                   <>
-                    {t("billingUi.people.left", { count: user.credits.remainingAllowance.toLocaleString(numbers) })}
-                    <span className="block text-muted-foreground">{t("billingUi.people.bought", { count: user.credits.balance.toLocaleString(numbers) })}</span>
+                    {t("billingUi.people.left", { count: user.credits.remainingAllowance.toLocaleString(latinDigitsLocale(numbers)) })}
+                    <span className="block text-muted-foreground">
+                      {t("billingUi.people.bought", { count: user.credits.balance.toLocaleString(latinDigitsLocale(numbers)) })}
+                    </span>
                   </>
                 ) : (
                   "—"
@@ -496,7 +498,7 @@ export function AdminBillingPeople({
               <td className="text-xs">{payment.userEmail ?? payment.userId}</td>
               <td className="text-xs">
                 {payment.purpose === "credits"
-                  ? t("billingUi.people.creditsItem", { count: (payment.credits ?? 0).toLocaleString(numbers) })
+                  ? t("billingUi.people.creditsItem", { count: (payment.credits ?? 0).toLocaleString(latinDigitsLocale(numbers)) })
                   : payment.interval
                     ? t("billingUi.view.planPeriod", {
                         plan: payment.plan ? PLAN_NAMES[payment.plan] : t("billingUi.view.planFallback"),

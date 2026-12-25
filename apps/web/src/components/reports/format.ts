@@ -1,10 +1,10 @@
-import { formatDay, formatMonth } from "@financeos/core";
+import { formatDay, formatMonth, latinDigitsLocale } from "@financeos/core";
 import { type Locale, translate } from "../../lib/i18n";
 import type { ReportSummary } from "./types";
 
 /** The month alone for a chart axis. Arabic month names can be two words (December, January), so never cut at a space. */
 export function monthTick(month: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+  return new Intl.DateTimeFormat(latinDigitsLocale(locale), { month: "short", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
 }
 
 /** Titles are saved in English; in Arabic the same title is built from the report's kind and period. */

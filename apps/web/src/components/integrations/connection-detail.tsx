@@ -1,5 +1,6 @@
 "use client";
 
+import { latinDigitsLocale } from "@financeos/core";
 import {
   CircleAlert,
   CircleCheck,
@@ -322,7 +323,7 @@ export function ConnectionDetailView({
           <TabsTab value="overview">{t("integrations.connectionDetail.overview")}</TabsTab>
           <TabsTab value="records">
             {t("integrations.connectionDetail.records")}{" "}
-            <span className="text-xs text-muted-foreground tabular-nums">{detail.stats.transactions.total.toLocaleString(locale)}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{detail.stats.transactions.total.toLocaleString(latinDigitsLocale(locale))}</span>
           </TabsTab>
           <TabsTab value="runs">{t("integrations.connectionDetail.syncRuns")}</TabsTab>
           {detail.capabilities.webhook && <TabsTab value="events">{t("integrations.connectionDetail.webhookEvents")}</TabsTab>}
@@ -333,14 +334,14 @@ export function ConnectionDetailView({
             <StatCard
               icon={ListChecks}
               label={t("integrations.connectionDetail.transactionsImported")}
-              value={detail.stats.transactions.total.toLocaleString(locale)}
-              hint={t("integrations.detailExtra.posted", { count: detail.stats.transactions.posted.toLocaleString(locale) })}
+              value={detail.stats.transactions.total.toLocaleString(latinDigitsLocale(locale))}
+              hint={t("integrations.detailExtra.posted", { count: detail.stats.transactions.posted.toLocaleString(latinDigitsLocale(locale)) })}
               href={`/integrations/${detail.id}?tab=records`}
             />
             <StatCard
               icon={CircleAlert}
               label={t("integrations.connectionDetail.waitingForReview")}
-              value={reviewCount.toLocaleString(locale)}
+              value={reviewCount.toLocaleString(latinDigitsLocale(locale))}
               hint={reviewCount ? t("integrations.connectionDetail.draftsAndPending") : t("integrations.connectionDetail.nothingToReview")}
               tone={reviewCount ? "warn" : "default"}
               href={`/integrations/${detail.id}?tab=records&status=draft,pending`}
@@ -348,7 +349,7 @@ export function ConnectionDetailView({
             <StatCard
               icon={HandCoins}
               label={t("integrations.connectionDetail.receivables")}
-              value={detail.stats.receivables.toLocaleString(locale)}
+              value={detail.stats.receivables.toLocaleString(latinDigitsLocale(locale))}
               hint={t("integrations.connectionDetail.invoicesFromThisSource")}
               href="/wealth/receivables"
             />
@@ -403,7 +404,7 @@ export function ConnectionDetailView({
                   },
                   {
                     label: t("integrations.connectionDetail.recordsImported"),
-                    value: <span className="tabular-nums">{detail.recordsTotal.toLocaleString(locale)}</span>,
+                    value: <span className="tabular-nums">{detail.recordsTotal.toLocaleString(latinDigitsLocale(locale))}</span>,
                   },
                   {
                     label: t("integrations.connectionDetail.lastSuccess"),
@@ -571,7 +572,7 @@ export function ConnectionDetailView({
         title={t("integrations.connectionDetail.deleteName", { name: detail.name })}
         description={
           detail.stats.transactions.total > 0
-            ? t("integrations.connectionDetail.disconnectImported", { count: detail.stats.transactions.total.toLocaleString(locale) })
+            ? t("integrations.connectionDetail.disconnectImported", { count: detail.stats.transactions.total.toLocaleString(latinDigitsLocale(locale)) })
             : t("integrations.connectionDetail.itHasNotImportedAnythingSo")
         }
         confirmLabel={detail.stats.transactions.total > 0 ? t("integrations.connectionDetail.disconnect") : t("integrations.connectionDetail.delete")}

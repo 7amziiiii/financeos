@@ -1,6 +1,7 @@
 "use client";
 
 import type { AgentMemoryItem } from "@financeos/core";
+import { latinDigitsLocale } from "@financeos/core";
 import { Brain, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
@@ -69,7 +70,7 @@ export function AgentMemorySettings({ items }: { items: AgentMemoryItem[] }) {
                     {item.text}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {locale === "en" ? timeAgo(item.createdAt, dateLocale) : new Date(item.createdAt).toLocaleString(locale)}
+                    {locale === "en" ? timeAgo(item.createdAt, dateLocale) : new Date(item.createdAt).toLocaleString(latinDigitsLocale(locale))}
                   </p>
                 </div>
                 {canWrite && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { latinDigitsLocale } from "@financeos/core";
 import { Activity, CircleAlert, History, Landmark, Plug, PlugZap, RefreshCw, Sparkles, Upload } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -87,14 +88,14 @@ export function ConnectionsView({
             <StatCard
               icon={PlugZap}
               label={t("integrations.connectionsView.connected")}
-              value={active.length.toLocaleString(locale)}
+              value={active.length.toLocaleString(latinDigitsLocale(locale))}
               hint={t("integrations.connectionsView.disconnectedCount", { count: connections.length - active.length })}
               tone="good"
             />
             <StatCard
               icon={CircleAlert}
               label={t("integrations.connectionsView.needAttention")}
-              value={attention.length.toLocaleString(locale)}
+              value={attention.length.toLocaleString(latinDigitsLocale(locale))}
               hint={attention.length ? attention.map((c) => c.name).join(", ") : t("integrations.connectionsView.allHealthy")}
               tone={attention.some((c) => c.health === "failing") ? "danger" : attention.length ? "warn" : "default"}
               href={attention.length ? "/integrations/sync-history?status=failed,partial" : undefined}
@@ -102,7 +103,7 @@ export function ConnectionsView({
             <StatCard
               icon={Landmark}
               label={t("integrations.connectionsView.recordsImported")}
-              value={records.toLocaleString(locale)}
+              value={records.toLocaleString(latinDigitsLocale(locale))}
               hint={t("integrations.connectionsView.acrossEveryConnection")}
               href="/transactions?source=integration&period=all_time"
             />
@@ -191,7 +192,7 @@ function ConnectionCard({ connection }: { connection: Connection }) {
       </div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
         <dt className="text-muted-foreground">{t("integrations.connectionsView.records")}</dt>
-        <dd className="text-end tabular-nums">{connection.recordsTotal.toLocaleString(locale)}</dd>
+        <dd className="text-end tabular-nums">{connection.recordsTotal.toLocaleString(latinDigitsLocale(locale))}</dd>
         <dt className="text-muted-foreground">{t("integrations.connectionsView.account")}</dt>
         <dd className="truncate text-end">{connection.accountName ?? t("integrations.connectionsView.chosenPerRecord")}</dd>
         <dt className="text-muted-foreground">{t("integrations.connectionsView.mode")}</dt>

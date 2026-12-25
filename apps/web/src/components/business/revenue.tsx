@@ -1,6 +1,6 @@
 "use client";
 
-import { FREQUENCIES, formatDay, TRANSACTION_SOURCES } from "@financeos/core";
+import { FREQUENCIES, formatDay, latinDigitsLocale, TRANSACTION_SOURCES } from "@financeos/core";
 import { ArrowDownLeft, CalendarRange, Receipt, Repeat, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useApp } from "@/components/app/app-context";
@@ -28,7 +28,7 @@ type ShareRow = {
 function ShareList({ rows, empty }: { rows: ShareRow[]; empty: string }) {
   const { money } = useApp();
   const { locale } = useLocale();
-  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
+  const percent = new Intl.NumberFormat(latinDigitsLocale(locale), { style: "percent", maximumFractionDigits: 1 });
   if (!rows.length) return <EmptyNote>{empty}</EmptyNote>;
   return (
     <ul className="space-y-1">
@@ -58,8 +58,8 @@ function ShareList({ rows, empty }: { rows: ShareRow[]; empty: string }) {
 export function RevenueView({ data, preset }: { data: RevenueAnalytics; preset: string }) {
   const { money, isBusiness, locale: numberLocale, dateLocale } = useApp();
   const { t, locale } = useLocale();
-  const number = new Intl.NumberFormat(locale);
-  const shortMonth = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
+  const number = new Intl.NumberFormat(latinDigitsLocale(locale));
+  const shortMonth = new Intl.DateTimeFormat(latinDigitsLocale(locale), { month: "short", timeZone: "UTC" });
   const day = (value: string) => formatDay(value, "short", dateLocale);
   const sourceLabel = (value: string, fallback: string) => {
     const source = TRANSACTION_SOURCES.find((source) => source === value);

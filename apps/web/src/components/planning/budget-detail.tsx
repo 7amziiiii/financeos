@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDay } from "@financeos/core";
+import { formatDay, latinDigitsLocale } from "@financeos/core";
 import { CalendarRange, ExternalLink, Gauge, Pencil, PiggyBank, Trash2, TrendingUp, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,7 +30,9 @@ function periodLabel(
   t: (key: MessageKey, vars?: Record<string, string | number>) => string,
 ) {
   if (period === "monthly")
-    return new Intl.DateTimeFormat(dateLocale ?? "en-GB", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${from}T00:00:00Z`));
+    return new Intl.DateTimeFormat(latinDigitsLocale(dateLocale ?? "en-GB"), { month: "short", year: "2-digit", timeZone: "UTC" }).format(
+      new Date(`${from}T00:00:00Z`),
+    );
   if (period === "quarterly")
     return t("planningUi.budgetDetailScreen.quarter", { quarter: Math.floor((Number(from.slice(5, 7)) - 1) / 3) + 1, year: from.slice(2, 4) });
   if (period === "yearly")

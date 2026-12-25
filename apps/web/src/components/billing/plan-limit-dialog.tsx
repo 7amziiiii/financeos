@@ -1,5 +1,6 @@
 "use client";
 
+import { latinDigitsLocale } from "@financeos/core";
 import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -40,7 +41,7 @@ export function PlanLimitDialog() {
   const usage = (d: PlanLimitEventDetail) => {
     const info = d.details;
     if (!info || info.used === undefined || info.allowed === undefined || info.allowed === null) return null;
-    const format = info.limit === "storageBytes" ? formatBytes : (n: number) => n.toLocaleString(numbers);
+    const format = info.limit === "storageBytes" ? formatBytes : (n: number) => n.toLocaleString(latinDigitsLocale(numbers));
     return t("billingUi.limit.usage", { used: isolateText(format(info.used)), allowed: isolateText(format(info.allowed)) });
   };
 

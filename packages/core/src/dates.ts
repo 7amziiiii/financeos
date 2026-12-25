@@ -252,11 +252,14 @@ export function formatDay(day: Day, style: "short" | "medium" | "long" = "medium
       : style === "medium"
         ? { day: "numeric", month: "short", year: "numeric" }
         : { weekday: "short", day: "numeric", month: "long", year: "numeric" };
-  return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(toDate(day));
+  return new Intl.DateTimeFormat(latinDigitsLocale(locale), { ...options, timeZone: "UTC" }).format(toDate(day));
 }
 
+/** Arabic text with 0-9, like the amounts beside it: the Arabic zero reads as a dot. */
+export const latinDigitsLocale = (locale: string) => (locale.startsWith("ar") && !locale.includes("-u-") ? `${locale}-u-nu-latn` : locale);
+
 export function formatMonth(key: string, locale = "en-GB", short = false): string {
-  return new Intl.DateTimeFormat(locale, {
+  return new Intl.DateTimeFormat(latinDigitsLocale(locale), {
     month: short ? "short" : "long",
     year: "numeric",
     timeZone: "UTC",
@@ -266,7 +269,7 @@ export function formatMonth(key: string, locale = "en-GB", short = false): strin
 /** "today", "tomorrow", "in 5 days", "3 days ago". */
 export function relativeDays(day: Day, reference: Day, locale = "en"): string {
   const diff = diffDays(reference, day);
-  if (!locale.startsWith("en")) return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(diff, "day");
+  if (!locale.startsWith("en")) return new Intl.RelativeTimeFormat(latinDigitsLocale(locale), { numeric: "auto" }).format(diff, "day");
   if (diff === 0) return "today";
   if (diff === 1) return "tomorrow";
   if (diff === -1) return "yesterday";
