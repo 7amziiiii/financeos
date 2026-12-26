@@ -15,13 +15,17 @@ type Holder = { pool?: Pool; db?: Database };
 const holder = globalThis as typeof globalThis & { __financeOsDb?: Holder };
 holder.__financeOsDb ??= {};
 
-function createPool(connectionString: string) {
-  return new Pool({
+export function createPool(connectionString: string) {
+  const pool = new Pool({
     connectionString,
     max: Number(process.env.DATABASE_POOL_MAX ?? 10),
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,
   });
+  // A database restart or a network blip breaks idle connections. The pool
+  // drops them and opens new ones; unhandled, the event would end the process.
+  pool.on("error", (error) => console.error(`database connection lost: ${error.message}`));
+  return pool;
 }
 
 export function getDb(): Database {
