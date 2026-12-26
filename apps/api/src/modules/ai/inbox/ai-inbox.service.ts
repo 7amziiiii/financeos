@@ -5,8 +5,6 @@ import {
   type CommitmentInput,
   fromMinor,
   inboxActionInput,
-  normalizeName,
-  otherDefaultName,
   parseEntry,
   type Rule,
   type SubscriptionInput,
