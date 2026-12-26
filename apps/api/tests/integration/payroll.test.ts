@@ -1,4 +1,4 @@
-import { addMonths, monthKey } from "@financeos/core";
+import { addDays, addMonths, monthKey } from "@financeos/core";
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { todayFor, type WorkspaceContext } from "../../src/common/context.js";
@@ -330,6 +330,70 @@ describe("the salary commitment", () => {
     await payroll.updateEmployee(ctx, employee.id, { payDay: 25 });
     await planning.resume(ctx, commitmentId);
     expect((await planning.get(ctx, commitmentId)).nextDueDate).toBe(`${month}-25`);
+  });
+
+  it("keeps a late month owed when the end date changes after a later one was paid", async () => {
+    const { employee, commitmentId, due } = await hire();
+    await pay(employee.id, { period: monthKey(addMonths(due, 2)) });
+    await payroll.updateEmployee(ctx, employee.id, { endDate: addMonths(due, 12) });
+    expect((await occurrencesOf(commitmentId)).map((o) => [o.dueDate, o.status])).toEqual([
+      [due, "scheduled"],
+      [addMonths(due, 1), "scheduled"],
+      [addMonths(due, 2), "paid"],
+    ]);
+  });
+
+  it("owes the months between again when someone leaves and returns after paying ahead", async () => {
+    const { employee, commitmentId, due } = await hire();
+    await pay(employee.id, { period: monthKey(addMonths(due, 2)) });
+    await payroll.updateEmployee(ctx, employee.id, { status: "inactive" });
+    await payroll.updateEmployee(ctx, employee.id, { status: "active" });
+    expect((await planning.get(ctx, commitmentId)).nextDueDate).toBe(due);
+    expect((await occurrencesOf(commitmentId)).map((o) => o.status)).toEqual(["scheduled", "scheduled", "paid"]);
+  });
+
+  it("still forecasts a month undone after the pay day moved", async () => {
+    const { employee, due, month } = await hire();
+    const analytics = await service(AnalyticsService);
+    await pay(employee.id, { period: month });
+    await payroll.updateEmployee(ctx, employee.id, { payDay: 25 });
+    const paid = await analytics.forecast(ctx, 90);
+    await payroll.unpayEmployee(ctx, employee.id, { period: month });
+    await dispatch();
+    const undone = await analytics.forecast(ctx, 90);
+    expect(due.slice(8)).not.toBe("25");
+    expect(undone.scheduledOut - paid.scheduledOut).toBe(5_000_000);
+  });
+
+  it("does not send the person to undo an expense that was only linked", async () => {
+    const { employee, commitmentId, month } = await hire();
+    const [row] = await occurrencesOf(commitmentId);
+    const { transaction } = await transactions.create(ctx, { type: "expense", accountId: bank, amount: 5_000_000, currency: "BDT", date: today });
+    await (await service(OccurrencesService)).markPaid(ctx, row?.id as string, { existingTransactionId: transaction.id, paidOn: today });
+    await expect(pay(employee.id, { period: month })).rejects.toMatchObject({ message: expect.stringContaining("already in your transactions") });
+  });
+
+  it("moves the pay day when the same save lifts an end date that was before it", async () => {
+    const { employee, commitmentId, due, month } = await hire();
+    await payroll.updateEmployee(ctx, employee.id, { endDate: addDays(due, 2) });
+    await payroll.updateEmployee(ctx, employee.id, { payDay: 25, endDate: null });
+    expect((await planning.get(ctx, commitmentId)).nextDueDate).toBe(`${month}-25`);
+  });
+
+  it("saves a new pay day when two rows of a month would land on it", async () => {
+    const { employee, commitmentId, due, month } = await hire();
+    await pay(employee.id, { period: month });
+    await planning.update(ctx, commitmentId, { nextDueDate: `${month}-27` });
+    await payroll.updateEmployee(ctx, employee.id, { payDay: 25 });
+    expect((await occurrencesOf(commitmentId)).filter((o) => o.status !== "cancelled").map((o) => o.dueDate)).toEqual([due, `${month}-25`]);
+  });
+
+  it("comes back paused when it was paused before the person left", async () => {
+    const { employee, commitmentId } = await hire();
+    await planning.pause(ctx, commitmentId);
+    await payroll.updateEmployee(ctx, employee.id, { status: "inactive" });
+    await payroll.updateEmployee(ctx, employee.id, { status: "active" });
+    expect((await planning.get(ctx, commitmentId)).status).toBe("paused");
   });
 
   it("stays ended when the person ended it themselves", async () => {

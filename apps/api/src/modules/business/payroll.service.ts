@@ -41,7 +41,7 @@ import { CounterpartiesService } from "../ledger/catalog.service.js";
 import { FxService } from "../ledger/fx.service.js";
 import { assertInWorkspace, lockRow } from "../ledger/references.js";
 import { type TransactionRow, TransactionsService } from "../ledger/transactions.service.js";
-import { type CommitmentRow, CommitmentsService } from "../planning/commitments.service.js";
+import { type CommitmentRow, CommitmentsService, PAYMENT_ORIGIN } from "../planning/commitments.service.js";
 import { OccurrencesService } from "../planning/occurrences.service.js";
 import { type OccurrenceRow, scheduleOf, systemContext } from "../planning/planning.shared.js";
 import { AuditService } from "../system/audit.service.js";
@@ -146,7 +146,7 @@ export class PayrollService implements OnModuleInit {
   private async salaryOccurrence(tx: Executor, ctx: WorkspaceContext, commitment: CommitmentRow, period: string, name: string): Promise<OccurrenceRow | null> {
     const from = `${period}-01`;
     const rows = await tx
-      .select({ occurrence: commitmentOccurrences, transactionStatus: transactions.status })
+      .select({ occurrence: commitmentOccurrences, transactionStatus: transactions.status, metadata: transactions.metadata })
       .from(commitmentOccurrences)
       .leftJoin(transactions, eq(transactions.id, commitmentOccurrences.transactionId))
       .where(and(eq(commitmentOccurrences.commitmentId, commitment.id), between(commitmentOccurrences.dueDate, from, endOfMonth(from))))
@@ -157,7 +157,14 @@ export class PayrollService implements OnModuleInit {
     if (paid) {
       // Recorded from Planning: paying it here too would book the same salary twice.
       if (paid.transactionStatus !== "void" || !paid.occurrence.transactionId) {
-        throw conflict(`${name}'s salary for ${period} is already recorded as paid in Commitments. Undo that payment there first.`, "salary_already_recorded");
+        // Undoing a payment Planning made removes it; one that was only linked stays in the books.
+        const linked = paid.occurrence.transactionId && (paid.metadata as { origin?: string } | null)?.origin !== PAYMENT_ORIGIN;
+        throw conflict(
+          linked
+            ? `${name}'s salary for ${period} is already in your transactions. Don't pay it again. To post a payroll run, make their deductions equal to their full salary.`
+            : `${name}'s salary for ${period} is already recorded as paid in Commitments. Undo that payment there first.`,
+          "salary_already_recorded",
+        );
       }
       // Voided from the transactions page, and Planning has not heard yet.
       await this.occurrences.releaseTransaction(tx, ctx, paid.occurrence.transactionId);
@@ -195,12 +202,15 @@ export class PayrollService implements OnModuleInit {
     if (after.salary !== before.salary || after.currency !== before.currency) {
       commitment = await this.commitments.applyUpdate(tx, ctx, commitment, { amount: after.salary, currency: after.currency });
     }
-    if (after.payDay !== before.payDay) commitment = await this.movePayDay(tx, ctx, commitment, after.payDay);
-
     const left = after.status === "inactive" && before.status !== "inactive";
     const rejoined = after.status === "active" && before.status === "inactive";
     const endMoved = after.endDate !== before.endDate;
     const endLifted = endMoved && (after.endDate === null || (before.endDate !== null && after.endDate > before.endDate));
+
+    if (after.payDay !== before.payDay) {
+      const lastDay = left || rejoined || endMoved ? (after.status === "inactive" ? (after.endDate ?? today) : after.endDate) : commitment.endDate;
+      commitment = await this.movePayDay(tx, ctx, commitment, after.payDay, lastDay);
+    }
 
     if (commitment.status !== "ended" && (left || rejoined || endMoved)) {
       const endDate = after.status === "inactive" ? (after.endDate ?? today) : after.endDate;
@@ -214,33 +224,48 @@ export class PayrollService implements OnModuleInit {
       }
     } else if (commitment.status === "ended" && after.status === "active" && (rejoined || endLifted)) {
       // One the person ended from Commitments stays ended.
-      if (!(await this.endedByHand(tx, ctx, commitment.id)) && (await this.hasSalaryDue(tx, commitment, after.endDate, today))) {
+      const resumeAs = await this.statusBeforeEnding(tx, ctx, commitment.id);
+      if (resumeAs && (await this.hasSalaryDue(tx, commitment, after.endDate, today))) {
+        await this.reviveUpcoming(tx, commitment, after.endDate, today);
         commitment = await this.commitments.applyUpdate(tx, ctx, commitment, { endDate: after.endDate });
         commitment = await this.commitments.setStatus(tx, ctx, commitment, "active");
+        commitment = await this.commitments.setStatus(tx, ctx, commitment, resumeAs);
       }
     }
+    await this.keepEarlierMonths(tx, commitment);
 
     if (commitment !== original) {
-      await this.audit.record(tx, ctx, { action: "commitment.updated", entityType: "commitment", entityId: original.id, before: original, after: commitment });
+      await this.audit.record(tx, ctx, {
+        action: "commitment.updated",
+        entityType: "commitment",
+        entityId: original.id,
+        before: original,
+        after: commitment.status === original.status ? commitment : { ...commitment, byPayroll: { previousStatus: original.status } },
+      });
     }
   }
 
   /** Moves the earliest unpaid month, and every month recorded after it, to the new pay day. */
-  private async movePayDay(tx: Executor, ctx: WorkspaceContext, commitment: CommitmentRow, payDay: number): Promise<CommitmentRow> {
+  private async movePayDay(tx: Executor, ctx: WorkspaceContext, commitment: CommitmentRow, payDay: number, lastDay: Day | null): Promise<CommitmentRow> {
     // One changed by hand to another rhythm keeps its own days.
     if (commitment.frequency !== "monthly") return commitment;
     const onPayDay = (day: Day) => nextPayDate(`${monthKey(day)}-01`, payDay);
     const from = commitment.nextDueDate ?? todayFor(ctx);
     const next = onPayDay(from);
-    if (commitment.endDate && next > commitment.endDate) return commitment;
+    if (lastDay && next > lastDay) return commitment;
     const mine = eq(commitmentOccurrences.commitmentId, commitment.id);
     const rows = await tx
       .select()
       .from(commitmentOccurrences)
       .where(and(mine, gte(commitmentOccurrences.dueDate, `${monthKey(from)}-01`), ne(commitmentOccurrences.status, "cancelled")));
+    // Each date holds one row: unpaid ones move first, and one whose new date is taken stays.
+    rows.sort((a, b) => Number(a.status !== "scheduled") - Number(b.status !== "scheduled") || a.dueDate.localeCompare(b.dueDate));
+    const taken = new Set(rows.map((row) => row.dueDate));
     for (const row of rows) {
       const dueDate = onPayDay(row.dueDate);
-      if (dueDate === row.dueDate) continue;
+      if (dueDate === row.dueDate || taken.has(dueDate)) continue;
+      taken.delete(row.dueDate);
+      taken.add(dueDate);
       // A cancelled row may hold the new date, and each date can have only one.
       await tx
         .delete(commitmentOccurrences)
@@ -257,17 +282,17 @@ export class PayrollService implements OnModuleInit {
     return moved as CommitmentRow;
   }
 
-  /** Whether it was last ended from Commitments rather than by payroll. */
-  private async endedByHand(tx: Executor, ctx: WorkspaceContext, commitmentId: string): Promise<boolean> {
+  /** What to resume an ended commitment as; null when the person ended it from Commitments. */
+  private async statusBeforeEnding(tx: Executor, ctx: WorkspaceContext, commitmentId: string): Promise<"active" | "paused" | null> {
     const [latest] = await tx
-      .select({ action: auditLogs.action })
+      .select({ action: auditLogs.action, after: auditLogs.after })
       .from(auditLogs)
       .where(
         and(
           eq(auditLogs.workspaceId, ctx.workspaceId),
           eq(auditLogs.entityId, commitmentId),
           or(
-            inArray(auditLogs.action, ["commitment.ended", "commitment.resumed"]),
+            inArray(auditLogs.action, ["commitment.ended", "commitment.paused", "commitment.resumed"]),
             // Payroll's own ending is recorded as an update; other updates leave the status alone.
             and(eq(auditLogs.action, "commitment.updated"), sql`${auditLogs.before} ->> 'status' is distinct from ${auditLogs.after} ->> 'status'`),
           ),
@@ -275,7 +300,41 @@ export class PayrollService implements OnModuleInit {
       )
       .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
       .limit(1);
-    return latest?.action === "commitment.ended";
+    const after = latest?.after as { status?: string; byPayroll?: { previousStatus?: string } } | null | undefined;
+    if (after?.byPayroll) return after.byPayroll.previousStatus === "paused" ? "paused" : "active";
+    return latest?.action === "commitment.ended" || after?.status === "ended" ? null : "active";
+  }
+
+  /** Payments still ahead that leaving cancelled are owed again. */
+  private async reviveUpcoming(tx: Executor, commitment: CommitmentRow, endDate: Day | null, today: Day) {
+    await tx
+      .update(commitmentOccurrences)
+      .set({ status: "scheduled", amount: commitment.amount, currency: commitment.currency })
+      .where(
+        and(
+          eq(commitmentOccurrences.commitmentId, commitment.id),
+          eq(commitmentOccurrences.status, "cancelled"),
+          isNull(commitmentOccurrences.transactionId),
+          gte(commitmentOccurrences.dueDate, today),
+          endDate ? lte(commitmentOccurrences.dueDate, endDate) : undefined,
+        ),
+      );
+  }
+
+  /** Rebuilding a schedule keeps only its next row; months before one already paid are still owed. */
+  private async keepEarlierMonths(tx: Executor, commitment: CommitmentRow) {
+    if (commitment.status === "ended" || !commitment.nextDueDate) return;
+    const [latest] = await tx
+      .select({ dueDate: commitmentOccurrences.dueDate })
+      .from(commitmentOccurrences)
+      .where(and(eq(commitmentOccurrences.commitmentId, commitment.id), inArray(commitmentOccurrences.status, ["paid", "skipped"])))
+      .orderBy(desc(commitmentOccurrences.dueDate))
+      .limit(1);
+    if (!latest) return;
+    const schedule = scheduleOf(commitment);
+    for (let day: Day | null = commitment.nextDueDate; day && day < latest.dueDate; day = followingDueDate(schedule, day)) {
+      await this.commitments.materialise(tx, commitment, day);
+    }
   }
 
   /**

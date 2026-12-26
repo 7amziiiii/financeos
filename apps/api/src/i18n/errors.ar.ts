@@ -325,6 +325,10 @@ export const ERROR_PATTERNS_AR: ReadonlyArray<readonly [RegExp, string]> = [
   [/^No monthly price in (\S+) is set for (.+)$/, "لا يوجد سعر شهري بعملة $1 لباقة $2"],
   [/^No yearly price in (\S+) is set for (.+)$/, "لا يوجد سعر سنوي بعملة $1 لباقة $2"],
   [
+    /^(.+)'s salary for (\S+) is already in your transactions\. Don't pay it again\. To post a payroll run, make their deductions equal to their full salary\.$/,
+    "راتب $1 عن $2 موجود في معاملاتك. لا تدفعه مرة أخرى. لتسجيل رواتب الشهر، اجعل الخصومات تساوي الراتب كاملًا.",
+  ],
+  [
     /^(.+)'s salary for (\S+) is already recorded as paid in Commitments\. Undo that payment there first\.$/,
     "راتب $1 عن $2 مسجّل أنه مدفوع في الدفعات الثابتة. ألغِ تلك الدفعة من هناك أولًا.",
   ],

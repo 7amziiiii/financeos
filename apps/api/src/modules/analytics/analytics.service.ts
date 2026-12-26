@@ -406,6 +406,9 @@ export class AnalyticsService {
         endDate: commitment.endDate,
       };
       const dates = dueDatesBetween(schedule, commitment.nextDueDate as Day, end);
+      // The next one unpaid is owed even when a new pay day starts the schedule after it.
+      const next = commitment.nextDueDate as Day;
+      if (next < commitment.startDate && next >= today && next <= end) dates.unshift(next);
       // A month paid or skipped ahead of an earlier one is not owed again.
       const settled = new Set(
         (

@@ -473,8 +473,8 @@ function RuleDialog({
       rule?.conditions.map((c) => ({
         field: c.field,
         operator: c.operator,
-        // A rule made through the API may hold an amount that is not whole minor units.
-        value: c.field === "amount" && Number.isSafeInteger(Number(c.value)) ? minorToInput(Number(c.value), workspace.baseCurrency) : String(c.value),
+        // A rule made through the API may hold a fraction of a minor unit; showing it raw would save it 100 times too large.
+        value: c.field === "amount" && Number.isFinite(Number(c.value)) ? minorToInput(Math.round(Number(c.value)), workspace.baseCurrency) : String(c.value),
       })) ?? [{ field: "merchant", operator: "contains", value: "" }],
     );
     setCategoryId(rule?.actions.categoryId ?? NONE);
