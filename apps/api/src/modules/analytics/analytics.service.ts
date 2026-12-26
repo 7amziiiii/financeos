@@ -406,10 +406,19 @@ export class AnalyticsService {
         endDate: commitment.endDate,
       };
       const dates = dueDatesBetween(schedule, commitment.nextDueDate as Day, end);
+      // A month paid or skipped ahead of an earlier one is not owed again.
+      const settled = new Set(
+        (
+          await db
+            .select({ dueDate: commitmentOccurrences.dueDate })
+            .from(commitmentOccurrences)
+            .where(and(eq(commitmentOccurrences.commitmentId, commitment.id), inArray(commitmentOccurrences.status, ["paid", "skipped"])))
+        ).map((row) => row.dueDate),
+      );
       // A payment already late is still owed: place it today. Late income is
       // not assumed to arrive today; a week out is fairer.
       const overdue = (commitment.nextDueDate as Day) < today ? [commitment.direction === "in" ? addDays(today, 7) : today] : [];
-      for (const date of [...overdue, ...dates.filter((d) => d >= today)]) {
+      for (const date of [...overdue, ...dates.filter((d) => d >= today && !settled.has(d))]) {
         const base =
           commitment.currency === ctx.baseCurrency
             ? commitment.amount

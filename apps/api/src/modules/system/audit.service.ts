@@ -3,6 +3,7 @@ import { and, count, desc, eq } from "drizzle-orm";
 import type { WorkspaceContext } from "../../common/context.js";
 import { db, type Executor } from "../../db/index.js";
 import { auditLogs } from "../../db/schema/index.js";
+import { hideOtherWorkspace } from "../ledger/other-workspace.js";
 
 const SECRET_KEYS = /(password|secret|token|credential|apikey|api_key|keyhash)/i;
 
@@ -64,6 +65,7 @@ export class AuditService {
         .offset((query.page - 1) * query.pageSize),
       db.select({ value: count() }).from(auditLogs).where(where),
     ]);
-    return { items, total: total?.value ?? 0, page: query.page, pageSize: query.pageSize };
+    // The stored before/after rows can name a workspace this reader may not see.
+    return { items: hideOtherWorkspace(items), total: total?.value ?? 0, page: query.page, pageSize: query.pageSize };
   }
 }

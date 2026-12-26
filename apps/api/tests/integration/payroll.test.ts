@@ -10,6 +10,7 @@ import { AccountsService } from "../../src/modules/ledger/accounts.service.js";
 import { ProjectsService } from "../../src/modules/ledger/catalog.service.js";
 import { TransactionsService } from "../../src/modules/ledger/transactions.service.js";
 import { CommitmentsService } from "../../src/modules/planning/commitments.service.js";
+import { OccurrencesService } from "../../src/modules/planning/occurrences.service.js";
 import { EventsService } from "../../src/modules/system/events.service.js";
 import { createUser, resetDatabase, service, shutdown } from "./harness.js";
 
@@ -232,6 +233,112 @@ describe("the salary commitment", () => {
     await pay(employee.id, { period: monthKey(late) });
     const after = await analytics.forecast(ctx, 7);
     expect(before.scheduledOut - after.scheduledOut).toBe(5_000_000);
+  });
+
+  it("never books the mistyped amount of a voided payment when the run is posted", async () => {
+    const employee = await payroll.createEmployee(ctx, { name: "Sadia Khan", salary: 5_000_000, currency: "BDT", accountId: bank });
+    const run = await payroll.createRun(ctx, { period, payDate: today });
+    const itemId = run.items[0]?.id as string;
+    await payroll.updateItem(ctx, run.id, itemId, { deductions: 500_000 });
+    const typo = monthOf(await pay(employee.id, { period, amount: 60_000_000 }));
+    await transactions.void(ctx, typo?.transactionId as string, "Wrong");
+    const posted = await payroll.post(ctx, run.id);
+    expect(await transactions.get(ctx, posted.items[0]?.transactionId as string)).toMatchObject({ amount: 4_500_000 });
+  });
+
+  it("shows the draft again as soon as its own payment is voided", async () => {
+    const employee = await payroll.createEmployee(ctx, { name: "Sadia Khan", salary: 5_000_000, currency: "BDT", accountId: bank });
+    const run = await payroll.createRun(ctx, { period, payDate: today });
+    const typo = monthOf(await pay(employee.id, { period, amount: 60_000_000 }));
+    await transactions.void(ctx, typo?.transactionId as string, "Wrong");
+    await dispatch();
+    const shown = await payroll.runDetail(ctx, run.id);
+    expect(shown.items[0]).toMatchObject({ net: 5_000_000, transactionId: null });
+    expect(shown.totals.net).toBe(5_000_000);
+  });
+
+  it("offers a posted month's own net and currency after its expense is voided", async () => {
+    const employee = await payroll.createEmployee(ctx, { name: "Sadia Khan", salary: 5_000_000, currency: "BDT", accountId: bank });
+    const run = await payroll.createRun(ctx, { period, payDate: today });
+    await payroll.updateItem(ctx, run.id, run.items[0]?.id as string, { deductions: 500_000 });
+    const posted = await payroll.post(ctx, run.id);
+    await transactions.void(ctx, posted.items[0]?.transactionId as string, "Bank refused it");
+    const updated = await payroll.updateEmployee(ctx, employee.id, { salary: 140_000, currency: "USD" });
+    expect(monthOf(updated)).toMatchObject({ status: "unpaid", amount: 4_500_000, currency: "BDT" });
+    const paid = monthOf(await pay(employee.id, { period }));
+    expect(await transactions.get(ctx, paid?.transactionId as string)).toMatchObject({ amount: 4_500_000, currency: "BDT" });
+  });
+
+  it("refuses to pay again a salary already recorded from Commitments", async () => {
+    const { employee, commitmentId, month } = await hire();
+    const [row] = await occurrencesOf(commitmentId);
+    await (await service(OccurrencesService)).markPaid(ctx, row?.id as string, { paidOn: today, accountId: bank });
+    await expect(pay(employee.id, { period: month })).rejects.toMatchObject({ code: "salary_already_recorded" });
+    const run = await payroll.createRun(ctx, { period: month, payDate: today });
+    await expect(payroll.post(ctx, run.id)).rejects.toMatchObject({ code: "salary_already_recorded" });
+    expect((await transactions.list(ctx, {})).total).toBe(1);
+  });
+
+  it("keeps the months between owed when a later one is paid first", async () => {
+    const { employee, commitmentId, due } = await hire();
+    await pay(employee.id, { period: monthKey(addMonths(due, 2)) });
+    await pay(employee.id, { period: monthKey(due) });
+    expect((await occurrencesOf(commitmentId)).map((o) => [o.dueDate, o.status])).toEqual([
+      [due, "paid"],
+      [addMonths(due, 1), "scheduled"],
+      [addMonths(due, 2), "paid"],
+    ]);
+    expect((await planning.get(ctx, commitmentId)).nextDueDate).toBe(addMonths(due, 1));
+  });
+
+  it("does not forecast a month paid ahead", async () => {
+    const { employee, due } = await hire();
+    const analytics = await service(AnalyticsService);
+    const before = await analytics.forecast(ctx, 90);
+    await pay(employee.id, { period: monthKey(addMonths(due, 1)) });
+    const after = await analytics.forecast(ctx, 90);
+    expect(before.scheduledOut - after.scheduledOut).toBe(5_000_000);
+  });
+
+  it("invents no debt when a month from before the next one is paid and undone", async () => {
+    const { employee, commitmentId, due } = await hire();
+    const earlier = monthKey(addMonths(due, -2));
+    await db
+      .update(employees)
+      .set({ startDate: addMonths(due, -5) })
+      .where(eq(employees.id, employee.id));
+    await pay(employee.id, { period: earlier });
+    await payroll.unpayEmployee(ctx, employee.id, { period: earlier });
+    await dispatch();
+    expect((await occurrencesOf(commitmentId)).map((o) => o.dueDate)).toEqual([due]);
+    expect((await planning.get(ctx, commitmentId)).nextDueDate).toBe(due);
+  });
+
+  it("is forecast again when someone who left with a late salary comes back", async () => {
+    const { employee, commitmentId, due } = await hire();
+    const late = addMonths(due, -1);
+    await db.update(commitments).set({ startDate: late, nextDueDate: late }).where(eq(commitments.id, commitmentId));
+    await db.update(commitmentOccurrences).set({ dueDate: late }).where(eq(commitmentOccurrences.commitmentId, commitmentId));
+    await payroll.updateEmployee(ctx, employee.id, { status: "inactive" });
+    await payroll.updateEmployee(ctx, employee.id, { status: "active" });
+    expect(await planning.get(ctx, commitmentId)).toMatchObject({ status: "active", nextDueDate: late, endDate: null });
+  });
+
+  it("takes a pay day changed while paused", async () => {
+    const { employee, commitmentId, month } = await hire();
+    await planning.pause(ctx, commitmentId);
+    await payroll.updateEmployee(ctx, employee.id, { payDay: 25 });
+    await planning.resume(ctx, commitmentId);
+    expect((await planning.get(ctx, commitmentId)).nextDueDate).toBe(`${month}-25`);
+  });
+
+  it("stays ended when the person ended it themselves", async () => {
+    const { employee, commitmentId } = await hire();
+    await planning.end(ctx, commitmentId);
+    await payroll.updateEmployee(ctx, employee.id, { salary: 5_500_000 });
+    await payroll.updateEmployee(ctx, employee.id, { status: "inactive" });
+    await payroll.updateEmployee(ctx, employee.id, { status: "active" });
+    expect((await planning.get(ctx, commitmentId)).status).toBe("ended");
   });
 
   it("is found for employees added before it was recorded on them", async () => {

@@ -37,11 +37,12 @@ import {
   undoPaymentInput,
   upcomingQuery,
 } from "@financeos/core/contracts/planning-extra";
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Query, UseInterceptors } from "@nestjs/common";
 import type { z } from "zod";
 import type { WorkspaceContext } from "../../common/context.js";
 import { Ctx, WorkspaceScoped } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
+import { HideOtherWorkspace } from "../ledger/other-workspace.js";
 import { BudgetsService } from "./budgets.service.js";
 import { PlanningCalendarService } from "./calendar.service.js";
 import { CommitmentsService } from "./commitments.service.js";
@@ -52,6 +53,7 @@ import { SubscriptionsService } from "./subscriptions.service.js";
 const uuidParam = new ParseUUIDPipe({ version: "7" });
 
 @Controller("commitments")
+@UseInterceptors(HideOtherWorkspace)
 @WorkspaceScoped()
 export class CommitmentsController {
   constructor(
@@ -132,6 +134,7 @@ export class CommitmentsController {
 }
 
 @Controller("occurrences")
+@UseInterceptors(HideOtherWorkspace)
 @WorkspaceScoped()
 export class OccurrencesController {
   constructor(@Inject(OccurrencesService) private readonly service: OccurrencesService) {}
@@ -162,6 +165,7 @@ export class OccurrencesController {
 }
 
 @Controller("subscriptions")
+@UseInterceptors(HideOtherWorkspace)
 @WorkspaceScoped()
 export class SubscriptionsController {
   constructor(

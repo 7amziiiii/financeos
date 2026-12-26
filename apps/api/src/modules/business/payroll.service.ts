@@ -5,6 +5,7 @@ import {
   daysInMonth,
   employeeUpdate,
   endOfMonth,
+  followingDueDate,
   monthKey,
   nextDueOnOrAfter,
   payrollItemUpdate,
@@ -18,8 +19,8 @@ import {
   employeeQuery,
   employeeUnpayInput,
 } from "@financeos/core/contracts/business-extra";
-import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, between, desc, eq, gte, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
+import { and, asc, between, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { assertFound, badRequest, conflict, unprocessable } from "../../common/errors.js";
@@ -42,8 +43,9 @@ import { assertInWorkspace, lockRow } from "../ledger/references.js";
 import { type TransactionRow, TransactionsService } from "../ledger/transactions.service.js";
 import { type CommitmentRow, CommitmentsService } from "../planning/commitments.service.js";
 import { OccurrencesService } from "../planning/occurrences.service.js";
-import { type OccurrenceRow, scheduleOf } from "../planning/planning.shared.js";
+import { type OccurrenceRow, scheduleOf, systemContext } from "../planning/planning.shared.js";
 import { AuditService } from "../system/audit.service.js";
+import { type DomainEvent, EventsService } from "../system/events.service.js";
 import { assertBusiness, ensureCategory } from "../wealth/support.js";
 
 export type EmployeeRow = typeof employees.$inferSelect;
@@ -55,12 +57,19 @@ const PAYROLL_CATEGORY = { name: "Payroll", kind: "expense" as const, icon: "use
 /** What a draft row held before its salary was paid on its own; kept on the payment so undoing it can put the row back. */
 type DraftItem = Pick<PayrollItemRow, "gross" | "deductions" | "net" | "currency" | "projectId" | "accountId" | "note">;
 
-function draftOf(item: PayrollItemRow): DraftItem {
-  const { gross, deductions, net, currency, projectId, accountId, note } = item;
-  return { gross, deductions, net, currency, projectId, accountId, note };
+/** `currency` is what a row without one of its own is in. */
+function draftOf(item: PayrollItemRow, currency: string): DraftItem {
+  const { gross, deductions, net, projectId, accountId, note } = item;
+  return { gross, deductions, net, currency: item.currency ?? currency, projectId, accountId, note };
 }
 
 const savedDraft = (metadata: unknown): DraftItem | null => (metadata as { draftItem?: DraftItem | null } | null | undefined)?.draftItem ?? null;
+
+/** A payment made on its own overwrites the row; one made by posting the run pays the row as it is. */
+const paidOnItsOwn = (metadata: unknown): boolean => Boolean((metadata as { paidIndividually?: boolean } | null | undefined)?.paidIndividually);
+
+/** How far past the next unpaid month a salary can be settled in advance. */
+const MONTHS_AHEAD = 24;
 
 /** The first pay day on or after `from`. */
 export function nextPayDate(from: Day, payDay: number): Day {
@@ -77,7 +86,7 @@ export function nextPayDate(from: Day, payDay: number): Day {
  * expenses and returns the run to draft.
  */
 @Injectable()
-export class PayrollService {
+export class PayrollService implements OnModuleInit {
   constructor(
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(TransactionsService) private readonly transactions: TransactionsService,
@@ -85,7 +94,30 @@ export class PayrollService {
     @Inject(CommitmentsService) private readonly commitments: CommitmentsService,
     @Inject(FxService) private readonly fx: FxService,
     @Inject(OccurrencesService) private readonly occurrences: OccurrencesService,
+    @Inject(EventsService) private readonly events: EventsService,
   ) {}
+
+  onModuleInit() {
+    this.events.on("transaction.voided", (event) => this.onTransactionVoided(event));
+  }
+
+  private async onTransactionVoided(event: DomainEvent) {
+    const transactionId = typeof event.payload.transactionId === "string" ? event.payload.transactionId : null;
+    if (!transactionId || !event.workspaceId) return;
+    const ctx = await systemContext(event.workspaceId);
+    if (!ctx) return;
+    await db.transaction(async (tx) => {
+      const [item] = await tx
+        .select({ runId: payrollItems.runId })
+        .from(payrollItems)
+        .where(and(eq(payrollItems.transactionId, transactionId), eq(payrollItems.workspaceId, ctx.workspaceId)))
+        .limit(1);
+      if (!item) return;
+      await lockRow(tx, payrollRuns, ctx.workspaceId, item.runId);
+      const run = await this.getRun(ctx, item.runId, tx);
+      if (run.status === "draft") await this.putBackVoided(tx, ctx, run);
+    });
+  }
 
   // -------------------------------------------------------- salary commitment
 
@@ -110,8 +142,8 @@ export class PayrollService {
     return row ?? null;
   }
 
-  /** The unpaid salary payment falling in `period`; null when there is none or it is already recorded. */
-  private async salaryOccurrence(tx: Executor, ctx: WorkspaceContext, commitment: CommitmentRow, period: string): Promise<OccurrenceRow | null> {
+  /** The unpaid salary payment falling in `period`; null when the schedule has none then. */
+  private async salaryOccurrence(tx: Executor, ctx: WorkspaceContext, commitment: CommitmentRow, period: string, name: string): Promise<OccurrenceRow | null> {
     const from = `${period}-01`;
     const rows = await tx
       .select({ occurrence: commitmentOccurrences, transactionStatus: transactions.status })
@@ -123,21 +155,32 @@ export class PayrollService {
     if (open) return open.occurrence;
     const paid = rows.find(({ occurrence }) => occurrence.status === "paid");
     if (paid) {
+      // Recorded from Planning: paying it here too would book the same salary twice.
+      if (paid.transactionStatus !== "void" || !paid.occurrence.transactionId) {
+        throw conflict(`${name}'s salary for ${period} is already recorded as paid in Commitments. Undo that payment there first.`, "salary_already_recorded");
+      }
       // Voided from the transactions page, and Planning has not heard yet.
-      if (paid.transactionStatus !== "void" || !paid.occurrence.transactionId) return null;
       await this.occurrences.releaseTransaction(tx, ctx, paid.occurrence.transactionId);
       return paid.occurrence;
     }
-    if (commitment.status !== "active") return null;
-    const due = nextDueOnOrAfter(scheduleOf(commitment), from);
-    return due && monthKey(due) === period ? this.commitments.materialise(tx, commitment, due) : null;
+    if (commitment.status !== "active" || !commitment.nextDueDate) return null;
+    const schedule = scheduleOf(commitment);
+    const due = nextDueOnOrAfter(schedule, from);
+    // A month before the next unpaid one, with nothing recorded for it, was never owed.
+    if (!due || monthKey(due) !== period || due < commitment.nextDueDate || due > addMonths(commitment.nextDueDate, MONTHS_AHEAD)) return null;
+    // Each month up to this one gets its row, so paying a later month first loses none.
+    for (let day: Day | null = commitment.nextDueDate; day && day < due; day = followingDueDate(schedule, day)) {
+      await this.commitments.materialise(tx, commitment, day);
+    }
+    return this.commitments.materialise(tx, commitment, due);
   }
 
   /** Marks that month's salary payment as paid with the salary's expense, so it is not still expected. */
   private async settleSalary(tx: Executor, ctx: WorkspaceContext, employeeId: string, period: string, transaction: TransactionRow) {
-    const commitment = await this.salaryCommitment(tx, ctx, await this.getEmployee(ctx, employeeId, tx));
+    const employee = await this.getEmployee(ctx, employeeId, tx);
+    const commitment = await this.salaryCommitment(tx, ctx, employee);
     if (!commitment) return;
-    const occurrence = await this.salaryOccurrence(tx, ctx, commitment, period);
+    const occurrence = await this.salaryOccurrence(tx, ctx, commitment, period, employee.name);
     if (!occurrence) return;
     await this.occurrences.markPaid(ctx, occurrence.id, { existingTransactionId: transaction.id, paidOn: transaction.date }, { exec: tx, priceCheck: false });
   }
@@ -152,20 +195,14 @@ export class PayrollService {
     if (after.salary !== before.salary || after.currency !== before.currency) {
       commitment = await this.commitments.applyUpdate(tx, ctx, commitment, { amount: after.salary, currency: after.currency });
     }
-    if (after.payDay !== before.payDay && commitment.status === "active" && commitment.nextDueDate) {
-      // The earliest unpaid month is paid on the new day.
-      const next = nextPayDate(`${monthKey(commitment.nextDueDate)}-01`, after.payDay);
-      if (!commitment.endDate || next <= commitment.endDate) {
-        commitment = await this.commitments.applyUpdate(tx, ctx, commitment, { startDate: next, nextDueDate: next });
-      }
-    }
+    if (after.payDay !== before.payDay) commitment = await this.movePayDay(tx, ctx, commitment, after.payDay);
 
     const left = after.status === "inactive" && before.status !== "inactive";
     const rejoined = after.status === "active" && before.status === "inactive";
     const endMoved = after.endDate !== before.endDate;
     const endLifted = endMoved && (after.endDate === null || (before.endDate !== null && after.endDate > before.endDate));
 
-    if (commitment.status !== "ended" && (left || endMoved)) {
+    if (commitment.status !== "ended" && (left || rejoined || endMoved)) {
       const endDate = after.status === "inactive" ? (after.endDate ?? today) : after.endDate;
       if (endDate === null) {
         commitment = await this.commitments.applyUpdate(tx, ctx, commitment, { endDate, nextDueDate: commitment.nextDueDate ?? undefined });
@@ -176,7 +213,8 @@ export class PayrollService {
         commitment = await this.commitments.applyUpdate(tx, ctx, commitment, { endDate, nextDueDate: commitment.nextDueDate });
       }
     } else if (commitment.status === "ended" && after.status === "active" && (rejoined || endLifted)) {
-      if (await this.hasSalaryDue(tx, commitment, after.endDate, today)) {
+      // One the person ended from Commitments stays ended.
+      if (!(await this.endedByHand(tx, ctx, commitment.id)) && (await this.hasSalaryDue(tx, commitment, after.endDate, today))) {
         commitment = await this.commitments.applyUpdate(tx, ctx, commitment, { endDate: after.endDate });
         commitment = await this.commitments.setStatus(tx, ctx, commitment, "active");
       }
@@ -185,6 +223,82 @@ export class PayrollService {
     if (commitment !== original) {
       await this.audit.record(tx, ctx, { action: "commitment.updated", entityType: "commitment", entityId: original.id, before: original, after: commitment });
     }
+  }
+
+  /** Moves the earliest unpaid month, and every month recorded after it, to the new pay day. */
+  private async movePayDay(tx: Executor, ctx: WorkspaceContext, commitment: CommitmentRow, payDay: number): Promise<CommitmentRow> {
+    // One changed by hand to another rhythm keeps its own days.
+    if (commitment.frequency !== "monthly") return commitment;
+    const onPayDay = (day: Day) => nextPayDate(`${monthKey(day)}-01`, payDay);
+    const from = commitment.nextDueDate ?? todayFor(ctx);
+    const next = onPayDay(from);
+    if (commitment.endDate && next > commitment.endDate) return commitment;
+    const mine = eq(commitmentOccurrences.commitmentId, commitment.id);
+    const rows = await tx
+      .select()
+      .from(commitmentOccurrences)
+      .where(and(mine, gte(commitmentOccurrences.dueDate, `${monthKey(from)}-01`), ne(commitmentOccurrences.status, "cancelled")));
+    for (const row of rows) {
+      const dueDate = onPayDay(row.dueDate);
+      if (dueDate === row.dueDate) continue;
+      // A cancelled row may hold the new date, and each date can have only one.
+      await tx
+        .delete(commitmentOccurrences)
+        .where(
+          and(mine, eq(commitmentOccurrences.dueDate, dueDate), eq(commitmentOccurrences.status, "cancelled"), isNull(commitmentOccurrences.transactionId)),
+        );
+      await tx.update(commitmentOccurrences).set({ dueDate }).where(eq(commitmentOccurrences.id, row.id));
+    }
+    const [moved] = await tx
+      .update(commitments)
+      .set({ startDate: next, nextDueDate: commitment.nextDueDate ? next : null })
+      .where(eq(commitments.id, commitment.id))
+      .returning();
+    return moved as CommitmentRow;
+  }
+
+  /** Whether it was last ended from Commitments rather than by payroll. */
+  private async endedByHand(tx: Executor, ctx: WorkspaceContext, commitmentId: string): Promise<boolean> {
+    const [latest] = await tx
+      .select({ action: auditLogs.action })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.workspaceId, ctx.workspaceId),
+          eq(auditLogs.entityId, commitmentId),
+          or(
+            inArray(auditLogs.action, ["commitment.ended", "commitment.resumed"]),
+            // Payroll's own ending is recorded as an update; other updates leave the status alone.
+            and(eq(auditLogs.action, "commitment.updated"), sql`${auditLogs.before} ->> 'status' is distinct from ${auditLogs.after} ->> 'status'`),
+          ),
+        ),
+      )
+      .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+      .limit(1);
+    return latest?.action === "commitment.ended";
+  }
+
+  /**
+   * A row whose own payment was voided from the transactions page still holds
+   * what was typed for that payment. Puts back what was there before it.
+   */
+  private async putBackVoided(tx: Executor, ctx: WorkspaceContext, run: PayrollRunRow) {
+    const rows = await tx
+      .select({ item: payrollItems, metadata: transactions.metadata })
+      .from(payrollItems)
+      .innerJoin(transactions, eq(transactions.id, payrollItems.transactionId))
+      .where(and(eq(payrollItems.runId, run.id), eq(transactions.status, "void")));
+    let restored = false;
+    for (const { item, metadata } of rows) {
+      if (!paidOnItsOwn(metadata)) continue;
+      const employee = await this.getEmployee(ctx, item.employeeId, tx);
+      await tx
+        .update(payrollItems)
+        .set({ ...(await this.restoredDraft(tx, ctx, employee, savedDraft(metadata))), transactionId: null })
+        .where(eq(payrollItems.id, item.id));
+      restored = true;
+    }
+    if (restored) await this.runTotal(tx, ctx, run);
   }
 
   /** Whether a pay day not yet paid falls between today and `endDate`. */
@@ -333,7 +447,7 @@ export class PayrollService {
       const item = history.find((h) => h.period === period);
       const paid = Boolean(item?.transactionId && item.transactionStatus !== "void");
       // What paying would use: the drafted row, or what it was before a payment voided since; else the salary.
-      const recorded = !item ? null : paid ? item : item.transactionId ? savedDraft(item.metadata) : item;
+      const recorded = !item ? null : !paid && item.transactionId && paidOnItsOwn(item.metadata) ? savedDraft(item.metadata) : item;
       const row = recorded && (paid || recorded.net > 0) ? recorded : null;
       return {
         period,
@@ -374,9 +488,10 @@ export class PayrollService {
           .returning();
       }
       const payrollRun = assertFound(run, "Payroll run");
+      await this.putBackVoided(tx, ctx, payrollRun);
 
       const [existing] = await tx
-        .select({ item: payrollItems, transactionStatus: transactions.status, metadata: transactions.metadata })
+        .select({ item: payrollItems, transactionStatus: transactions.status })
         .from(payrollItems)
         .leftJoin(transactions, eq(transactions.id, payrollItems.transactionId))
         .where(and(eq(payrollItems.runId, payrollRun.id), eq(payrollItems.employeeId, employee.id)))
@@ -384,11 +499,12 @@ export class PayrollService {
       if (existing?.item.transactionId && existing.transactionStatus !== "void") {
         throw conflict(`${employee.name} is already paid for ${input.period}`, "already_paid");
       }
-      // The row as it stood before being paid on its own. After a payment voided elsewhere, that payment still knows it.
-      const draft = !existing ? null : existing.item.transactionId ? savedDraft(existing.metadata) : draftOf(existing.item);
-      // A drafted month is paid in the currency it was drafted in.
-      const currency = draft?.currency ?? existing?.item.currency ?? employee.currency;
-      const amount = input.amount ?? (draft && draft.net > 0 ? draft.net : employee.salary);
+      // The row as it stood before being paid on its own.
+      const draft = existing ? draftOf(existing.item, employee.currency) : null;
+      // What the month offers, amount and currency from the same place: the draft, else the salary.
+      const offered = draft && draft.net > 0 ? draft : null;
+      const currency = offered?.currency ?? employee.currency;
+      const amount = input.amount ?? offered?.net ?? employee.salary;
       // Paying exactly the drafted net keeps its gross and deductions.
       const kept = draft && amount === draft.net ? draft : null;
       const values = {
@@ -812,6 +928,7 @@ export class PayrollService {
       await lockRow(tx, payrollRuns, ctx.workspaceId, runId);
       const run = await this.getRun(ctx, runId, tx);
       if (run.status !== "draft") throw conflict("Un-post the run to change it", "run_posted");
+      await this.putBackVoided(tx, ctx, run);
       const [before] = await tx
         .select()
         .from(payrollItems)
@@ -853,6 +970,7 @@ export class PayrollService {
       await lockRow(tx, payrollRuns, ctx.workspaceId, runId);
       const run = await this.getRun(ctx, runId, tx);
       if (run.status !== "draft") throw conflict("This run is already posted", "run_posted");
+      await this.putBackVoided(tx, ctx, run);
       const items = await this.items(ctx, [runId], tx);
       if (!items.length) throw unprocessable("The run has no employees", "empty_run");
       const missing = items.filter((item) => item.net > 0 && !item.accountId && !item.transactionId);
@@ -931,6 +1049,7 @@ export class PayrollService {
         await tx.update(payrollItems).set({ transactionId: null }).where(eq(payrollItems.id, item.id));
         voided.push(item.transactionId);
       }
+      await this.putBackVoided(tx, ctx, run);
       await tx.update(payrollRuns).set({ status: "draft", postedAt: null }).where(eq(payrollRuns.id, runId));
       await this.audit.record(tx, ctx, {
         action: "payroll_run.unposted",

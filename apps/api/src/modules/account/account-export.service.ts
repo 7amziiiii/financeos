@@ -242,7 +242,7 @@ export class AccountExportService {
       payrollItems: payrollItemRows,
       files: fileRows,
       integrations: integrationRows,
-      auditLog: auditRows,
+      auditLog: hideOtherWorkspace(auditRows),
     };
     return {
       format: EXPORT_FORMAT,

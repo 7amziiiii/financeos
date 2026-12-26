@@ -590,7 +590,8 @@ export class CopilotService {
         const data = d(result) as { cashOnHand: string; warnings: string[] };
         // A named account ("bKash", "BRAC") gets its own balance.
         const wanted = ` ${normalizeName(message)} `;
-        const accounts = await this.accounts.list(ctx);
+        // Longest name first: "Cash 2" before "Cash".
+        const accounts = (await this.accounts.list(ctx)).sort((a, b) => b.name.length - a.name.length);
         const named =
           accounts.find((a) => wanted.includes(` ${normalizeName(a.name)} `) && hasNumbersOf(message, a.name)) ??
           accounts.find((a) => a.provider && wanted.includes(` ${normalizeName(a.provider)} `)) ??

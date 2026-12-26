@@ -324,6 +324,10 @@ export const ERROR_PATTERNS_AR: ReadonlyArray<readonly [RegExp, string]> = [
   [/^Paying with (?:card \(Stripe\)|SSLCommerz) isn't available$/, "طريقة الدفع هذه غير متاحة"],
   [/^No monthly price in (\S+) is set for (.+)$/, "لا يوجد سعر شهري بعملة $1 لباقة $2"],
   [/^No yearly price in (\S+) is set for (.+)$/, "لا يوجد سعر سنوي بعملة $1 لباقة $2"],
+  [
+    /^(.+)'s salary for (\S+) is already recorded as paid in Commitments\. Undo that payment there first\.$/,
+    "راتب $1 عن $2 مسجّل أنه مدفوع في الدفعات الثابتة. ألغِ تلك الدفعة من هناك أولًا.",
+  ],
   [/^Two credit packs are called "(.+)"$/, 'يوجد حزمتان باسم "$1"'],
   [
     /^Your (.+) plan is already paid until (\S+)\. Pay by card after that day, so you don't lose the time you paid for\.$/,

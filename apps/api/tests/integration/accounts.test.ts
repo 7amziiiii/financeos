@@ -10,6 +10,7 @@ import { auth } from "../../src/auth/auth.js";
 import type { WorkspaceContext } from "../../src/common/context.js";
 import { closeDb, db } from "../../src/db/index.js";
 import {
+  auditLogs,
   categories,
   financialAccounts,
   platformAuditLogs,
@@ -462,5 +463,23 @@ describe("the main currency", () => {
     expect(refused.body).toMatchObject({ error: "base_currency_locked" });
     // Saving the settings form without changing it still works.
     expect((await change("ILS")).status).toBe(200);
+  });
+});
+
+describe("the history log", () => {
+  it("does not name the other workspace an older draft might belong to", async () => {
+    const owner = await signUp("Log Owner");
+    await db.insert(auditLogs).values({
+      workspaceId: owner.businessId,
+      action: "transaction.created",
+      entityType: "transaction",
+      actorType: "user",
+      after: { metadata: { suggestedWorkspace: { workspaceId: owner.personalId, workspaceName: "Family secrets", reason: "Card used at home" } } },
+    });
+    const log = await call(owner, "GET", "/workspaces/current/audit", { workspaceId: owner.businessId });
+    expect(log.status).toBe(200);
+    expect(log.text).toContain("Card used at home");
+    expect(log.text).not.toContain("Family secrets");
+    expect((await call(owner, "GET", "/account/export", { workspaceId: owner.businessId })).text).not.toContain("Family secrets");
   });
 });

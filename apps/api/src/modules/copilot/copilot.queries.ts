@@ -108,10 +108,11 @@ export class CopilotQueries {
 
   async findProject(ctx: WorkspaceContext, text: string) {
     const wanted = ` ${normalizeName(text)} `;
-    const all = await this.projects.list(ctx);
+    // Longest name first: "Shop 2" before "Shop".
+    const all = (await this.projects.list(ctx)).sort((a, b) => b.name.length - a.name.length);
     return (
       all.find((p) => normalizeName(p.name).length >= 3 && wanted.includes(` ${normalizeName(p.name)} `) && hasNumbersOf(text, p.name)) ??
-      all.find((p) => p.code && normalizeName(p.code).length >= 2 && wanted.includes(` ${normalizeName(p.code)} `)) ??
+      all.find((p) => p.code && normalizeName(p.code).length >= 2 && wanted.includes(` ${normalizeName(p.code)} `) && hasNumbersOf(text, p.code)) ??
       null
     );
   }

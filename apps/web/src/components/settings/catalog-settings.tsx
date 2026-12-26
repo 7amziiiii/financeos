@@ -473,7 +473,8 @@ function RuleDialog({
       rule?.conditions.map((c) => ({
         field: c.field,
         operator: c.operator,
-        value: c.field === "amount" ? minorToInput(Number(c.value), workspace.baseCurrency) : String(c.value),
+        // A rule made through the API may hold an amount that is not whole minor units.
+        value: c.field === "amount" && Number.isSafeInteger(Number(c.value)) ? minorToInput(Number(c.value), workspace.baseCurrency) : String(c.value),
       })) ?? [{ field: "merchant", operator: "contains", value: "" }],
     );
     setCategoryId(rule?.actions.categoryId ?? NONE);

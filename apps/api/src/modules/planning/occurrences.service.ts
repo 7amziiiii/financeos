@@ -272,6 +272,13 @@ export class OccurrencesService implements OnModuleInit {
   async markPaid(ctx: WorkspaceContext, id: string, raw: MarkPaidRequest, options: { exec?: Executor; priceCheck?: boolean } = {}): Promise<MarkPaidResult> {
     const input = markPaidRequest.parse(raw);
     return runIn(options.exec, async (tx) => {
+      // A loan is locked before its installment, the order a payoff takes them in.
+      const [link] = await tx
+        .select({ liabilityId: commitments.liabilityId })
+        .from(commitmentOccurrences)
+        .innerJoin(commitments, eq(commitments.id, commitmentOccurrences.commitmentId))
+        .where(and(eq(commitmentOccurrences.id, id), eq(commitments.workspaceId, ctx.workspaceId)));
+      if (link?.liabilityId) await lockRow(tx, liabilities, ctx.workspaceId, link.liabilityId);
       const before = await this.lock(tx, ctx, id);
       if (before.status === "paid") throw conflict("This payment is already recorded", "already_paid", { transactionId: before.transactionId });
       if (before.status === "cancelled") throw conflict("This payment was cancelled", "occurrence_cancelled");
