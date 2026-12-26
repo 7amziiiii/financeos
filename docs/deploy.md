@@ -171,10 +171,12 @@ worker, so this mode suits small installs only.
 
   ```bash
   # /etc/cron.d/financeos-backup — 02:30 every night, keep 30 days
-  30 2 * * * root cd /srv/financeos && docker compose -f compose.prod.yml exec -T postgres \
-    pg_dump -U expensewise -Fc expensewise > /var/backups/financeos-$(date +\%F).dump \
-    && find /var/backups -name 'financeos-*.dump' -mtime +30 -delete
+  # Keep the job on one line: cron does not join lines that end in a backslash.
+  30 2 * * * root cd /srv/financeos && docker compose -f compose.prod.yml exec -T postgres pg_dump -U expensewise -Fc expensewise > /var/backups/financeos.partial && mv /var/backups/financeos.partial /var/backups/financeos-$(date +\%F).dump && find /var/backups -name 'financeos-*.dump' -mtime +30 -delete
   ```
+
+  Run that command once by hand (with `%` in place of `\%`) and check that the
+  dump file appears.
 
   Copy the dumps off the server (restic, rclone to R2/S3, or your backup
   service). The `uploads` volume holds files when no bucket is configured;

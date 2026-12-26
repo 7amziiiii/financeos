@@ -11,7 +11,8 @@ use std::{fs, path::PathBuf};
 use serde::{Deserialize, Serialize};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
-    AppHandle, Manager, Runtime, Url, Webview,
+    webview::NewWindowResponse,
+    AppHandle, Manager, Runtime, Url, Webview, WebviewWindowBuilder,
 };
 
 /// First-run server address. Override at build time with
@@ -155,10 +156,26 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     Menu::with_items(app, &[&file, &edit])
 }
 
+/// Receipts, PDFs and other links that open a new tab get their own window.
+/// It shares the session cookie and, having no capability, gets no IPC access.
+fn create_main_window<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    let Some(config) = app.config().app.windows.iter().find(|window| window.label == "main") else {
+        return Ok(());
+    };
+    WebviewWindowBuilder::from_config(app, config)?
+        .on_new_window(|url, _features| match url.scheme() {
+            "http" | "https" | "blob" => NewWindowResponse::Allow,
+            _ => NewWindowResponse::Deny,
+        })
+        .build()?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .menu(build_menu)
+        .setup(|app| Ok(create_main_window(app.handle())?))
         .on_menu_event(|app, event| {
             let Some(window) = app.get_webview_window("main") else { return };
             match event.id().as_ref() {

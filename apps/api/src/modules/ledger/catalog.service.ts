@@ -3,6 +3,7 @@ import {
   categoryInput,
   categoryUpdate,
   counterpartyInput,
+  counterpartyUpdate,
   normalizeName,
   otherDefaultName,
   projectInput,
@@ -11,6 +12,7 @@ import {
   type RuleOutcome,
   type RuleSubject,
   ruleInput,
+  ruleUpdate,
   titleCase,
 } from "@financeos/core";
 import { Inject, Injectable } from "@nestjs/common";
@@ -212,7 +214,7 @@ export class CounterpartiesService {
   }
 
   async update(ctx: WorkspaceContext, id: string, raw: Partial<z.input<typeof counterpartyInput>>) {
-    const input = counterpartyInput.partial().parse(raw);
+    const input = counterpartyUpdate.parse(raw);
     return db.transaction(async (tx) => {
       const [before] = await tx
         .select()
@@ -330,7 +332,7 @@ export class RulesService {
   }
 
   async update(ctx: WorkspaceContext, id: string, raw: Partial<z.input<typeof ruleInput>>) {
-    const input = ruleInput.partial().parse(raw);
+    const input = ruleUpdate.parse(raw);
     return db.transaction(async (tx) => {
       const [before] = await tx
         .select()

@@ -8,7 +8,8 @@ services:
       POSTGRES_DB: expensewise
     ports:
       # 5432/5433 are commonly taken on developer machines.
-      - "5436:5432"
+      # This computer only: the password below is public.
+      - "127.0.0.1:5436:5432"
     volumes:
       - expensewise_postgres:/var/lib/postgresql
       - ./scripts/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro

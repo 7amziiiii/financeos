@@ -20,6 +20,7 @@ import {
   longText,
   nonNegativeMinor,
   optionalUuid,
+  patchOf,
   positiveMinor,
   shortText,
   signedMinor,
@@ -51,7 +52,7 @@ export const commitmentInput = z.object({
   notes: longText.nullish(),
 });
 export type CommitmentInput = z.input<typeof commitmentInput>;
-export const commitmentUpdate = commitmentInput.partial().extend({
+export const commitmentUpdate = patchOf(commitmentInput).extend({
   status: z.enum(["active", "paused", "ended"]).optional(),
 });
 
@@ -83,7 +84,7 @@ export const subscriptionInput = z.object({
   recordPurchase: z.object({ accountId: optionalUuid, date: dayString, amount: positiveMinor.optional() }).nullish(),
 });
 export type SubscriptionInput = z.input<typeof subscriptionInput>;
-export const subscriptionUpdate = subscriptionInput.partial().omit({ recordPurchase: true });
+export const subscriptionUpdate = patchOf(subscriptionInput).omit({ recordPurchase: true });
 
 export const markPaidInput = z.object({
   /** Defaults to the scheduled amount. A different amount is a price change. */
@@ -121,8 +122,7 @@ export const assetInput = z.object({
   /** The purchase invoice, attached to that transaction. */
   attachmentFileIds,
 });
-export const assetUpdate = assetInput
-  .partial()
+export const assetUpdate = patchOf(assetInput)
   .omit({ paidFromAccountId: true, attachmentFileIds: true })
   .extend({
     status: z.enum(["owned", "sold", "disposed"]).optional(),
@@ -148,7 +148,7 @@ export const investmentInput = z.object({
   valuedAt: dayString.nullish(),
   notes: longText.nullish(),
 });
-export const investmentUpdate = investmentInput.partial().extend({ status: z.enum(["active", "closed"]).optional() });
+export const investmentUpdate = patchOf(investmentInput).extend({ status: z.enum(["active", "closed"]).optional() });
 export const investmentFlowInput = z.object({
   direction: z.enum(["out", "in"]),
   amount: positiveMinor,
@@ -179,8 +179,7 @@ export const liabilityInput = z.object({
   /** Create an installment schedule. */
   schedule: z.object({ amount: positiveMinor, frequency: z.enum(FREQUENCIES), firstDueDate: dayString, autoPay: z.boolean().default(false) }).nullish(),
 });
-export const liabilityUpdate = liabilityInput
-  .partial()
+export const liabilityUpdate = patchOf(liabilityInput)
   .omit({ receivedIntoAccountId: true, schedule: true })
   .extend({
     status: z.enum(["active", "paid_off", "overdue", "cancelled"]).optional(),
@@ -211,8 +210,7 @@ export const receivableInput = z.object({
   /** For money lent: record it leaving this account. */
   lentFromAccountId: optionalUuid,
 });
-export const receivableUpdate = receivableInput
-  .partial()
+export const receivableUpdate = patchOf(receivableInput)
   .omit({ lentFromAccountId: true })
   .extend({
     status: z.enum(["pending", "cancelled"]).optional(),
@@ -243,7 +241,7 @@ export const goalInput = z.object({
   imageFileId: optionalUuid,
   notes: longText.nullish(),
 });
-export const goalUpdate = goalInput.partial().extend({ status: z.enum(GOAL_STATUSES).optional() });
+export const goalUpdate = patchOf(goalInput).extend({ status: z.enum(GOAL_STATUSES).optional() });
 export const goalContributionInput = z.object({
   amount: signedMinor.refine((v) => v !== 0, "Amount cannot be zero"),
   date: dayString,

@@ -4,6 +4,7 @@ import { users } from "./auth.js";
 import { workspaces } from "./core.js";
 import { employeeStatus, employmentType, payrollRunStatus } from "./enums.js";
 import { counterparties, financialAccounts, projects, transactions } from "./ledger.js";
+import { commitments } from "./planning.js";
 
 const workspaceRef = () =>
   uuid("workspace_id")
@@ -30,6 +31,10 @@ export const employees = pgTable(
       onDelete: "set null",
     }),
     accountId: uuid("account_id").references(() => financialAccounts.id, {
+      onDelete: "set null",
+    }),
+    /** The salary commitment created for this person; paying a salary settles its occurrence. */
+    commitmentId: uuid("commitment_id").references(() => commitments.id, {
       onDelete: "set null",
     }),
     startDate: day("start_date"),
@@ -76,6 +81,8 @@ export const payrollItems = pgTable(
     gross: money("gross").notNull(),
     deductions: money("deductions").notNull().default(0),
     net: money("net").notNull(),
+    /** The currency these amounts were written in; null on rows older than the column (use the employee's). */
+    currency: currency(),
     projectId: uuid("project_id").references(() => projects.id, {
       onDelete: "set null",
     }),

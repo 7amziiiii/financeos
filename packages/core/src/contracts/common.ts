@@ -48,3 +48,17 @@ export type ApiError = {
   message: string;
   issues?: Array<{ path: string; message: string }>;
 };
+
+/**
+ * The shape of an edit, derived from the create shape: every field optional and
+ * no create default, so an omitted field keeps what is stored. (`.partial()`
+ * alone still fills in defaults.)
+ */
+export function patchOf<T extends z.ZodRawShape>(schema: z.ZodObject<T>) {
+  const shape = Object.fromEntries(
+    Object.entries(schema.shape).map(([key, field]) => [key, z.optional(field instanceof z.ZodDefault ? field.unwrap() : (field as z.ZodType))]),
+  );
+  return z.object(shape) as unknown as z.ZodObject<{
+    [K in keyof T]: T[K] extends z.ZodDefault<infer Inner> ? z.ZodOptional<Inner> : z.ZodOptional<T[K]>;
+  }>;
+}

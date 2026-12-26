@@ -6,11 +6,13 @@ import {
   categoryInput,
   categoryUpdate,
   counterpartyInput,
+  counterpartyUpdate,
   exchangeRateInput,
   projectInput,
   projectUpdate,
   reconcileInput,
   ruleInput,
+  ruleUpdate,
   type TransactionInput,
   type TransactionQuery,
   type TransactionUpdate,
@@ -186,7 +188,7 @@ export class CounterpartiesController {
   update(
     @Ctx() ctx: WorkspaceContext,
     @Param("id", uuidParam) id: string,
-    @Body(zod(counterpartyInput.partial())) input: Partial<z.input<typeof counterpartyInput>>,
+    @Body(zod(counterpartyUpdate)) input: Partial<z.input<typeof counterpartyInput>>,
   ) {
     return this.service.update(ctx, id, input);
   }
@@ -229,7 +231,7 @@ export class RulesController {
   }
 
   @Put(":id")
-  update(@Ctx() ctx: WorkspaceContext, @Param("id", uuidParam) id: string, @Body(zod(ruleInput.partial())) input: Partial<z.input<typeof ruleInput>>) {
+  update(@Ctx() ctx: WorkspaceContext, @Param("id", uuidParam) id: string, @Body(zod(ruleUpdate)) input: Partial<z.input<typeof ruleInput>>) {
     return this.service.update(ctx, id, input);
   }
 

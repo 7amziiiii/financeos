@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createdAt, currency, day, decimal, money, pk, updatedAt } from "./_columns.js";
 import { workspaces } from "./core.js";
 import { assetKind, assetStatus, investmentKind, investmentStatus, liabilityKind, liabilityStatus, receivableKind, receivableStatus } from "./enums.js";
@@ -161,6 +161,8 @@ export const receivables = pgTable(
     dueDate: day("due_date"),
     /** `cancelled` is stored; paid/overdue are recomputed from payments. */
     status: receivableStatus("status").notNull().default("pending"),
+    /** The connected source reports it as paid, though no payment is recorded here. */
+    settledExternally: boolean("settled_externally").notNull().default(false),
     projectId: uuid("project_id").references((): AnyPgColumn => projects.id, {
       onDelete: "set null",
     }),

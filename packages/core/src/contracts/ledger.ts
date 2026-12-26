@@ -19,6 +19,7 @@ import {
   nonNegativeMinor,
   optionalUuid,
   pagination,
+  patchOf,
   positiveMinor,
   shortText,
   signedMinor,
@@ -60,7 +61,7 @@ export const transactionInput = z.object({
 });
 export type TransactionInput = z.input<typeof transactionInput>;
 
-export const transactionUpdate = transactionInput.partial().extend({
+export const transactionUpdate = patchOf(transactionInput).extend({
   /** Why it changed; stored in the audit log. */
   reason: shortText.optional(),
 });
@@ -119,7 +120,7 @@ export const accountInput = z.object({
   notes: longText.nullish(),
 });
 export type AccountInput = z.input<typeof accountInput>;
-export const accountUpdate = accountInput.partial().extend({ status: z.enum(["active", "archived"]).optional() });
+export const accountUpdate = patchOf(accountInput).extend({ status: z.enum(["active", "archived"]).optional() });
 
 export const reconcileInput = z.object({
   /** The balance shown by the bank or wallet, in the account currency. */
@@ -138,7 +139,7 @@ export const categoryInput = z.object({
   icon: z.string().max(40).nullish(),
   color: z.string().max(20).nullish(),
 });
-export const categoryUpdate = categoryInput.partial().extend({ archived: z.boolean().optional() });
+export const categoryUpdate = patchOf(categoryInput).extend({ archived: z.boolean().optional() });
 
 export const counterpartyInput = z.object({
   name: z.string().trim().min(1).max(120),
@@ -150,6 +151,7 @@ export const counterpartyInput = z.object({
   aliases: z.array(shortText).max(20).optional(),
   notes: longText.nullish(),
 });
+export const counterpartyUpdate = patchOf(counterpartyInput);
 
 // ------------------------------------------------------------------- projects
 
@@ -163,7 +165,7 @@ export const projectInput = z.object({
   endDate: dayString.nullish(),
   budgetAmount: nonNegativeMinor.nullish(),
 });
-export const projectUpdate = projectInput.partial();
+export const projectUpdate = patchOf(projectInput);
 
 // ---------------------------------------------------------------------- rules
 
@@ -195,6 +197,7 @@ export const ruleInput = z.object({
   stopProcessing: z.boolean().default(false),
 });
 export type RuleInput = z.input<typeof ruleInput>;
+export const ruleUpdate = patchOf(ruleInput);
 
 // -------------------------------------------------------------------- budgets
 
@@ -209,7 +212,7 @@ export const budgetInput = z.object({
   alertThreshold: z.number().int().min(1).max(200).default(80),
   notes: longText.nullish(),
 });
-export const budgetUpdate = budgetInput.partial().extend({ active: z.boolean().optional() });
+export const budgetUpdate = patchOf(budgetInput).extend({ active: z.boolean().optional() });
 
 // ----------------------------------------------------------------------- fx
 
@@ -229,7 +232,7 @@ export const workspaceInput = z.object({
   timezone: z.string().max(60).default("Asia/Dhaka"),
   fiscalYearStartMonth: z.number().int().min(1).max(12).default(1),
 });
-export const workspaceUpdate = workspaceInput.partial().extend({
+export const workspaceUpdate = patchOf(workspaceInput).extend({
   settings: z
     .object({
       reminderOffsets: z.array(z.number().int().min(0).max(365)).max(10).optional(),

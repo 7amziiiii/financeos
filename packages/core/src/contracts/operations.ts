@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { currencyCode, dayString, longText, nonNegativeMinor, optionalUuid, positiveMinor, shortText, uuid } from "./common.ts";
+import { currencyCode, dayString, longText, nonNegativeMinor, optionalUuid, patchOf, positiveMinor, shortText, uuid } from "./common.ts";
 
 // ------------------------------------------------------------------ payroll
 
@@ -16,7 +16,7 @@ export const employeeInput = z.object({
   endDate: dayString.nullish(),
   notes: longText.nullish(),
 });
-export const employeeUpdate = employeeInput.partial().extend({ status: z.enum(["active", "inactive"]).optional() });
+export const employeeUpdate = patchOf(employeeInput).extend({ status: z.enum(["active", "inactive"]).optional() });
 
 export const payrollRunInput = z.object({
   period: z.string().regex(/^\d{4}-\d{2}$/, "Expected YYYY-MM"),
@@ -43,7 +43,7 @@ export const connectInput = z.object({
   trustLevel: z.enum(["trusted", "review"]).default("review"),
 });
 export type ConnectInput = z.input<typeof connectInput>;
-export const connectionUpdate = connectInput.partial().omit({ provider: true });
+export const connectionUpdate = patchOf(connectInput).omit({ provider: true });
 
 export const importMappingInput = z.object({
   accountId: uuid,
