@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_REMINDER_OFFSETS } from "@financeos/core";
+import { DEFAULT_REMINDER_OFFSETS, LOCAL_ACCOUNT_DOMAIN } from "@financeos/core";
 import { Copy, Download, KeyRound, Laptop, LogOut, MailCheck, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { clientApi, errorMessage } from "@/lib/api/client";
+import { reloadInto } from "@/lib/api/open-workspace";
 import { authClient } from "@/lib/auth-client";
 import { formatDate, isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
@@ -43,21 +44,27 @@ function ChangeEmail({ currentEmail, verified }: { currentEmail: string; verifie
   const id = useId();
   const [open, setOpen] = useState(false);
   const [newEmail, setNewEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  // A username has no inbox to approve from: the password is asked for instead.
+  const username = currentEmail.toLowerCase().endsWith(`@${LOCAL_ACCOUNT_DOMAIN}`);
+  const approves = verified && !username;
 
   const submit = async () => {
     const value = newEmail.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(value)) return toast.error(t("settingsDetail.invalidEmail"));
     if (value === currentEmail.toLowerCase()) return toast.error(t("settingsDetail.sameEmail"));
     setBusy(true);
-    const result = await authClient.changeEmail({ newEmail: value, callbackURL: "/settings/profile" });
+    const change = { newEmail: value, callbackURL: "/settings/profile", ...(username ? { currentPassword: password } : {}) };
+    const result = await authClient.changeEmail(change);
     setBusy(false);
     if (result.error) return toast.error(authError(result.error, t("settingsDetail.emailChangeFailed"), { t, locale }));
-    // A verified address approves the change first; an unverified one goes straight to the new address.
-    setSentTo(verified ? currentEmail : value);
+    // A verified address approves the change first; any other goes straight to the new address.
+    setSentTo(approves ? currentEmail : value);
     setOpen(false);
     setNewEmail("");
+    setPassword("");
   };
 
   if (sentTo) {
@@ -65,7 +72,7 @@ function ChangeEmail({ currentEmail, verified }: { currentEmail: string; verifie
       <div className="flex gap-2 rounded-lg bg-info/8 px-3 py-2 text-sm text-info-foreground">
         <MailCheck className="mt-0.5 size-4 shrink-0" />
         <p>
-          {verified
+          {approves
             ? t("settingsDetail.emailApprovalSent", { email: isolateText(sentTo) })
             : t("settingsDetail.emailConfirmationSent", { email: isolateText(sentTo) })}{" "}
           <button type="button" className="underline underline-offset-4" onClick={() => setSentTo(null)}>
@@ -90,14 +97,24 @@ function ChangeEmail({ currentEmail, verified }: { currentEmail: string; verifie
         <Label htmlFor={`${id}-new-email`}>{t("settingsDetail.newEmail")}</Label>
         <Input id={`${id}-new-email`} type="email" autoComplete="email" autoFocus value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
         <p className="text-xs text-muted-foreground">
-          {verified ? t("settingsDetail.emailApprovalDescription", { email: isolateText(currentEmail) }) : t("settingsDetail.emailConfirmationDescription")}
+          {username
+            ? t("settingsDetail.usernameToEmailDescription")
+            : approves
+              ? t("settingsDetail.emailApprovalDescription", { email: isolateText(currentEmail) })
+              : t("settingsDetail.emailConfirmationDescription")}
         </p>
       </div>
+      {username && (
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-email-password`}>{t("settingsDetail.currentPassword")}</Label>
+          <Input id={`${id}-email-password`} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+      )}
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
           {t("settingsDetail.cancel")}
         </Button>
-        <Button size="sm" loading={busy} disabled={!newEmail.trim()} onClick={() => void submit()}>
+        <Button size="sm" loading={busy} disabled={!newEmail.trim() || (username && !password)} onClick={() => void submit()}>
           {t("settingsDetail.sendConfirmation")}
         </Button>
       </div>
@@ -667,7 +684,6 @@ type SessionRow = { id: string; token: string; userAgent?: string | null; ipAddr
 
 export function SecuritySettings() {
   const { locale, t } = useLocale();
-  const router = useRouter();
   const [sessions, setSessions] = useState<SessionRow[] | null>(null);
   const [currentToken, setCurrentToken] = useState<string | null>(null);
 
@@ -720,7 +736,7 @@ export function SecuritySettings() {
               variant="destructive-outline"
               onClick={async () => {
                 await authClient.signOut();
-                router.push("/sign-in");
+                reloadInto("/sign-in");
               }}
             >
               <LogOut className="size-3.5" /> {t("settingsDetail.signOutHere")}

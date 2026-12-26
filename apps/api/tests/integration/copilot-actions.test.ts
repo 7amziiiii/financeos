@@ -187,6 +187,30 @@ describe("copilot suggestions without AI", () => {
     expect(outcome.actions[0]?.status).toBe("applied");
   });
 
+  const setupArabicAccounts = async () => {
+    const cash = (await accounts.list(user.personal)).find((a) => a.kind === "cash");
+    const cashId =
+      cash?.id ?? (await accounts.create(user.personal, { name: "نقود", kind: "cash", currency: "BDT", openingBalance: 100_000, openingDate: day })).id;
+    if (cash) await accounts.update(user.personal, cash.id, { name: "نقود" });
+    const bank = async (name: string) =>
+      (await accounts.create(user.personal, { name, kind: "bank", currency: "BDT", openingBalance: 100_000, openingDate: day })).id;
+    return { cashId, bank };
+  };
+  const proposed = async (message: string) => (await copilot.ask(user.personal, { message })).answer;
+
+  it("finds the cash and bank accounts of an Arabic setup", async () => {
+    const { cashId, bank } = await setupArabicAccounts();
+    expect((await proposed("دفعت 35 شيكل نقدًا للغداء")).data.actions?.[0]?.payload).toMatchObject({ accountId: cashId, amount: 3_500, currency: "ILS" });
+    const palestine = await bank("بنك فلسطين");
+    expect((await proposed("دفعت 50 شيكل إيجار من البنك")).data.actions?.[0]?.payload).toMatchObject({ accountId: palestine });
+    const quds = await bank("بنك القدس");
+    expect((await proposed("دفعت 50 شيكل إيجار من بنك القدس")).data.actions?.[0]?.payload).toMatchObject({ accountId: quds });
+    // Two banks and neither named: ask, never guess.
+    const unsure = await proposed("دفعت 50 شيكل إيجار من البنك");
+    expect(unsure.data.actions ?? []).toHaveLength(0);
+    expect(unsure.content).toContain("بنك القدس");
+  });
+
   it("saves “remember …” notes", async () => {
     const result = await copilot.ask(user.personal, { message: "remember that Shwapno is groceries" });
     expect(result.answer.content).toMatch(/Noted/);
@@ -255,6 +279,47 @@ describe("MCP", () => {
   const call = async (ctx: WorkspaceContext, name: string, args: Record<string, unknown>) =>
     (await mcp.handle(ctx, true, rpc("tools/call", { name, arguments: args }))) as CallResult;
   const balanceOf = async (ctx: WorkspaceContext, id: string) => (await accounts.list(ctx)).find((a) => a.id === id)?.balance;
+
+  it("changes and voids a transaction found by searching", async () => {
+    const ctx = asSystem(user.personal, "api");
+    const { transaction } = await transactions.create(user.personal, {
+      type: "expense",
+      status: "posted",
+      accountId: bkash,
+      amount: 4_000,
+      currency: "BDT",
+      date: day,
+      merchant: "Kacchi Bhai",
+    });
+    const search = await call(ctx, "search_transactions", { text: "Kacchi" });
+    const [found] = search.result.structuredContent.transactions as Array<{ id: string }>;
+    expect(found?.id).toBe(transaction.id);
+    const updated = await call(ctx, "update_transaction", { transactionId: found?.id, amount: 45 });
+    expect(updated.result.isError).toBe(false);
+    expect((await transactions.get(user.personal, transaction.id)).amount).toBe(4_500);
+
+    const spending = await call(ctx, "get_spending", { from: day, to: day });
+    const [largest] = spending.result.structuredContent.largest as Array<{ id: string }>;
+    const voided = await call(ctx, "void_transaction", { transactionId: largest?.id });
+    expect(voided.result.isError).toBe(false);
+    expect((await transactions.get(user.personal, transaction.id)).status).toBe("void");
+  });
+
+  it("refuses a debt whose repayments would be lost, and keeps the ones that add up", async () => {
+    const ctx = asSystem(user.personal, "api");
+    const debt = { name: "Loan from Karim", lender: "Karim", principal: 10_000, receivedInto: "bKash" };
+    const refused = await call(ctx, "create_liability", { ...debt, outstanding: 6_000 });
+    expect(refused.result.isError).toBe(true);
+    expect(refused.result.content[0]?.text).toMatch(/৳4,000\.00 already paid back/);
+    expect(await countTransactions(user.personal)).toBe(0);
+
+    expect((await call(ctx, "create_liability", debt)).result.isError).toBe(false);
+    // Without the account, what is still owed is what is saved.
+    const owed = await call(ctx, "create_liability", { ...debt, name: "Second loan", receivedInto: null, outstanding: 6_000 });
+    expect(owed.result.isError).toBe(false);
+    const listed = await call(ctx, "get_liabilities", {});
+    expect(JSON.stringify(listed.result.structuredContent)).toContain("৳16,000.00");
+  });
 
   it("voids a duplicate: balances move back and the row stays in the history", async () => {
     const ctx = asSystem(user.personal, "api");

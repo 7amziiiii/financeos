@@ -2,7 +2,7 @@ import { throwError } from "rxjs";
 import { describe, expect, it } from "vitest";
 import { conflict } from "../../src/common/errors.js";
 import { anomalyArabic } from "../../src/i18n/anomaly.ar.js";
-import { asksInArabic, parseEntryText, parseQuestionText } from "../../src/modules/ai/arabic.js";
+import { asksInArabic, parseEntryText, parseQuestionText, unreadInNote } from "../../src/modules/ai/arabic.js";
 import { normalizeCurrency } from "../../src/modules/ai/capture/normalize.js";
 import { LocalizeAiInterceptor, localizeAi } from "../../src/modules/ai/i18n.ar.js";
 import { onlyKnownNumbers } from "../../src/modules/ai/narrative.js";
@@ -36,6 +36,30 @@ describe("Arabic notes", () => {
   it("reads Arabic digits, thousands and dates", () => {
     expect(entry("اشتريت ملابس بمبلغ ١٬٢٥٠٫٥٠ أمس")).toMatchObject({ amount: 125050, date: "2026-12-24", categoryHint: "Shopping" });
     expect(entry("دفعت 15 ألف إيجار اليوم")).toMatchObject({ amount: 1_500_000, date: today, categoryHint: "Rent" });
+  });
+
+  it("reads the written form of thousand and million", () => {
+    expect(entry("دفعت 15 ألفاً ايجار").amount).toBe(1_500_000);
+    expect(entry("اشتريت بيت بمبلغ 2 مليوناً").amount).toBe(200_000_000);
+    expect(entry("دفعت 15 ألفًا شيكل ايجار")).toMatchObject({ amount: 1_500_000, currency: "ILS" });
+  });
+
+  it("reads the amount beside the shekel word, not a bigger number", () => {
+    expect(entry("دفعت 2000 شيكل إيجار")).toMatchObject({ amount: 200_000, currency: "ILS" });
+    expect(entry("دفعت 50 شيكلًا فاتورة رقم 8841")).toMatchObject({ amount: 5_000, currency: "ILS" });
+    expect(entry("bought 50 eggs for 30 ILS")).toMatchObject({ amount: 3_000, currency: "ILS" });
+    expect(entry("دفعت 75 شيكل (20$)")).toMatchObject({ amount: 7_500, currency: "ILS" });
+    expect(entry("دفعت 20 دولار (75₪)")).toMatchObject({ amount: 2_000, currency: "USD" });
+    expect(entry("دفعت 50 دينار (260 شيكل)")).toMatchObject({ amount: 50_000, currency: "JOD" });
+    expect(entry("paid 50 JOD for lunch")).toMatchObject({ amount: 50_000, currency: "JOD" });
+  });
+
+  it("notices a second amount or a date it could not read", () => {
+    const unread = (text: string) => unreadInNote(text, entry(text));
+    expect(unread("دفعت ٥٠ للغداء و٢٠ للتاكسي")).toEqual({ amount: true, date: false });
+    expect(unread("دفعت 50 للغداء قبل ٣ أيام")).toEqual({ amount: false, date: true });
+    expect(unread("دفعت 50 للغداء الأسبوع الماضي")).toEqual({ amount: false, date: true });
+    expect(unread("دفعت 15 ألفاً إيجار أمس")).toEqual({ amount: false, date: false });
   });
 
   it("leaves other languages to the core parser", () => {

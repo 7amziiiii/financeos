@@ -145,7 +145,7 @@ export const shell = {
     save: "Save",
     saveChanges: "Save changes",
     rate: "Exchange rate",
-    amountRequired: "Enter an amount.",
+    amountRequired: "Enter an amount, like 12.50.",
     accountRequired: "Choose an account.",
     destinationRequired: "Choose a destination account.",
     dateRequired: "Enter a date.",

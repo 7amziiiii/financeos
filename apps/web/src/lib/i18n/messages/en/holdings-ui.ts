@@ -88,7 +88,7 @@ export const holdingsUi = {
     amount: "Amount",
     date: "Date",
     costOfTaken: "Cost of what you took out",
-    costHint: "Optional. {amount} is still invested. Leave empty to treat it all as your own money coming back.",
+    costHint: "Optional. {amount} is still invested. Leave empty to count your own money first; anything above it is gain.",
     realisedGainLine: "Realised gain: {amount}",
     realisedLossLine: "Realised loss: {amount}",
     note: "Note",

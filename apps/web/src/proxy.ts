@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { safeNext } from "./lib/api/safe-next";
 
 // For signed-out visitors only: someone signed in goes straight to the app.
 const AUTH_PATHS = ["/sign-in", "/sign-up", "/forgot-password"];
@@ -44,9 +45,7 @@ export function proxy(request: NextRequest) {
   }
   if (hasSession && isAuthPage) {
     // Already signed in: carry on to where the link was going (an invitation, say), if it stays on this site.
-    const next = request.nextUrl.searchParams.get("next");
-    const safe = next?.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
-    return NextResponse.redirect(new URL(safe, request.url));
+    return NextResponse.redirect(new URL(safeNext(request.nextUrl.searchParams.get("next")), request.url));
   }
   return NextResponse.next();
 }

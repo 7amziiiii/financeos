@@ -65,8 +65,9 @@ export function investmentMetrics(input: { openingCostBasis: number; flows: Inve
       contributed += flow.amount;
     } else {
       withdrawn += flow.amount;
-      // Without a stated cost basis, treat a withdrawal as returning capital.
-      const basis = flow.costBasis ?? flow.amount;
+      // Without a stated cost basis, a withdrawal returns capital first; only
+      // what is above the capital still invested is gain.
+      const basis = flow.costBasis ?? Math.min(flow.amount, Math.max(0, contributed - released));
       released += basis;
       realizedGain += flow.amount - basis;
     }
@@ -75,6 +76,14 @@ export function investmentMetrics(input: { openingCostBasis: number; flows: Inve
   const unrealizedGain = input.currentValue === null ? null : input.currentValue - costBasis;
   const roi = input.currentValue === null || contributed === 0 ? null : Math.round(((input.currentValue + withdrawn - contributed) / contributed) * 1000) / 10;
   return { contributed, withdrawn, costBasis, currentValue: input.currentValue, realizedGain, unrealizedGain, roi };
+}
+
+/**
+ * What a holding is worth once money has moved since it was last valued:
+ * contributions add to the value and withdrawals take from it, oldest first.
+ */
+export function valueAfterFlows(value: number, flows: InvestmentFlow[]): number {
+  return flows.reduce((held, flow) => (flow.direction === "out" ? held + flow.amount : Math.max(0, held - flow.amount)), value);
 }
 
 export type DebtFlow = {

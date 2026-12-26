@@ -145,7 +145,7 @@ export const shell = {
     save: "حفظ",
     saveChanges: "حفظ التغييرات",
     rate: "سعر الصرف",
-    amountRequired: "أدخل المبلغ.",
+    amountRequired: "أدخل المبلغ بالأرقام، مثل 12.50.",
     accountRequired: "اختر حساباً.",
     destinationRequired: "اختر الحساب الذي وصل إليه المال.",
     dateRequired: "أدخل التاريخ.",

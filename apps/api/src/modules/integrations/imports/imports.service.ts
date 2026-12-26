@@ -81,13 +81,19 @@ function cell(raw: Record<string, string>, column: string | undefined): string {
   return column ? (raw[column] ?? "").trim() : "";
 }
 
-function directionWord(text: string): "in" | "out" | null {
+/**
+ * The direction a Type or DR/CR cell names. "Payment" names none: a card or
+ * processor export uses it for money coming in. "Paid" counts only when the
+ * file's amounts carry no sign of their own.
+ */
+function directionWord(text: string, signedAmounts: boolean): "in" | "out" | null {
   const arabic = text.trim();
   if (["دائن", "إيداع", "ايداع", "وارد", "دخل"].includes(arabic)) return "in";
   if (["مدين", "سحب", "صادر", "مصروف"].includes(arabic)) return "out";
   const word = text.toLowerCase().replace(/[^a-z]/g, "");
   if (["cr", "credit", "deposit", "in", "income", "received", "receive"].includes(word)) return "in";
-  if (["dr", "debit", "withdrawal", "out", "expense", "paid", "payment", "sent"].includes(word)) return "out";
+  if (["dr", "debit", "withdrawal", "out", "expense", "sent"].includes(word)) return "out";
+  if (word === "paid" && !signedAmounts) return "out";
   return null;
 }
 
@@ -385,6 +391,7 @@ export class ImportsService implements OnModuleInit {
     const occurrences = new Map<string, number>();
     const skipBefore = (rows[0]?.rowNumber ?? 0) + (options.skipRows ?? 0);
     const updates: RowUpdate[] = [];
+    const signedAmounts = rows.some((row) => (parseSignedAmount(cell(row.raw, mapping.amount), account.currency) ?? 0) < 0);
 
     for (const row of rows) {
       const base = { id: row.id, duplicateOfId: null, transactionId: null };
@@ -423,6 +430,8 @@ export class ImportsService implements OnModuleInit {
         if (debit) [direction, amount] = ["out", debit];
         else if (credit) [direction, amount] = ["in", credit];
       }
+      // Money in the debit or credit column says which way it went, whatever the type column says.
+      const fromColumns = direction !== null;
       if (!amount && mapping.amount) {
         const text = cell(raw, mapping.amount);
         const signed = parseSignedAmount(text, currency);
@@ -440,11 +449,11 @@ export class ImportsService implements OnModuleInit {
       }
 
       const typeText = cell(raw, mapping.type);
-      const explicitDirection = directionWord(typeText);
-      if (explicitDirection) direction = explicitDirection;
+      if (!fromColumns) direction = directionWord(typeText, signedAmounts) ?? direction;
       let type: TransactionType = typeWord(typeText) ?? (direction === "in" ? "income" : "expense");
       if (!isDirectionAllowed(type, direction)) {
-        if (type === "income" || type === "expense" || type === "transfer" || type === "asset_purchase") direction = type === "income" ? "in" : "out";
+        if (type === "transfer" || (!fromColumns && (type === "income" || type === "expense" || type === "asset_purchase")))
+          direction = type === "income" ? "in" : "out";
         else type = direction === "in" ? "income" : "expense";
       }
 

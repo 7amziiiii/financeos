@@ -14,7 +14,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import { clientApi, errorMessage } from "@/lib/api/client";
+import { errorMessage } from "@/lib/api/client";
+import { openWorkspace } from "@/lib/api/open-workspace";
 import { cn } from "@/lib/cn";
 import { initials } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
@@ -47,13 +48,10 @@ export function WorkspaceSwitcher() {
     if (id === workspace.id || switchingTo) return;
     setSwitchingTo(id);
     try {
-      await clientApi("/me/active-workspace", { method: "POST", body: { workspaceId: id } });
-      router.push("/");
-      router.refresh();
+      await openWorkspace(id);
     } catch (error) {
       toast.error(errorMessage(error));
-    } finally {
-      setTimeout(() => setSwitchingTo(null), 300);
+      setSwitchingTo(null);
     }
   };
 

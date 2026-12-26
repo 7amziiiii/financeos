@@ -20,7 +20,7 @@ import type {
   MessageCreateParamsNonStreaming,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { z } from "zod";
-import { addUsage, costUsd } from "./pricing.js";
+import { addUsage, baseModel, costFor, type ModelPrice, priceFor } from "./pricing.js";
 import {
   buildClassifyContext,
   buildExtractionContext,
@@ -72,6 +72,10 @@ export type AnthropicProviderOptions = {
   model: string;
   /** A proxy or gateway in front of Anthropic's API. */
   baseUrl?: string;
+  /** What `model` costs, an admin's own prices included; the price list otherwise. */
+  price?: ModelPrice;
+  /** Replaced in tests. */
+  fetch?: typeof fetch;
   /** Injected in tests; built from the API key otherwise. */
   client?: Anthropic;
   timeoutMs?: number;
@@ -91,14 +95,17 @@ function toUsage(usage: BetaMessage["usage"]): TokenUsage {
  * Cost of a response. With a fallback (or compaction) the usage carries one
  * entry per sampling iteration, each billed at its own model's price;
  * otherwise the top-level totals are billed at the serving model's price.
+ * `configured` is the price of the model that was asked; any other model that
+ * answered instead costs its list price.
  */
-export function messageCost(message: BetaMessage): number {
+export function messageCost(message: BetaMessage, configured?: { model: string; price: ModelPrice }): number {
+  const priceOf = (model: string) => (configured && baseModel(model) === baseModel(configured.model) ? configured.price : priceFor(model));
   const iterations = message.usage.iterations ?? [];
-  if (!iterations.length) return costUsd(message.model, toUsage(message.usage));
+  if (!iterations.length) return costFor(priceOf(message.model), toUsage(message.usage));
   let total = 0;
   for (const iteration of iterations) {
     const model = "model" in iteration && typeof iteration.model === "string" ? iteration.model : message.model;
-    total += costUsd(model, {
+    total += costFor(priceOf(model), {
       inputTokens: iteration.input_tokens ?? 0,
       outputTokens: iteration.output_tokens ?? 0,
       cacheReadTokens: iteration.cache_read_input_tokens ?? 0,
@@ -150,15 +157,18 @@ export class AnthropicProvider implements AiProvider {
   readonly unavailableReason = null;
   readonly model: string;
   private readonly client: Anthropic;
+  private readonly configured: { model: string; price: ModelPrice };
 
   constructor(options: AnthropicProviderOptions) {
     this.model = options.model;
+    this.configured = { model: options.model, price: options.price ?? priceFor(options.model) };
     // Timeouts and retries (429, 5xx, connection errors) are the SDK's own.
     this.client =
       options.client ??
       new Anthropic({
         apiKey: options.apiKey,
         ...(options.baseUrl ? { baseURL: options.baseUrl } : {}),
+        ...(options.fetch ? { fetch: options.fetch } : {}),
         timeout: options.timeoutMs ?? 60_000,
         maxRetries: options.maxRetries ?? 2,
       });
@@ -183,7 +193,7 @@ export class AnthropicProvider implements AiProvider {
    */
   private settle<T>(message: BetaMessage, read: (text: string) => T | null): ProviderResult<T> {
     const usage = toUsage(message.usage);
-    const cost = messageCost(message);
+    const cost = messageCost(message, this.configured);
     const base = { usage, model: message.model, costUsd: cost };
     if (message.stop_reason === "refusal") {
       return {
@@ -328,7 +338,7 @@ export class AnthropicProvider implements AiProvider {
         output_config: { effort: input.effort ?? "medium" },
       });
       usage = addUsage(usage, toUsage(message.usage));
-      cost += messageCost(message);
+      cost += messageCost(message, this.configured);
       model = message.model;
       const totals = {
         usage,

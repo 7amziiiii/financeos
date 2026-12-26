@@ -45,6 +45,8 @@ export type BudgetView = BudgetRow & {
   categoryName: string | null;
   categoryIcon: string | null;
   categoryColor: string | null;
+  /** The category's parent: a budget on it already covers this budget's spending. */
+  categoryParentId: string | null;
   projectName: string | null;
   /** Whether the budget applies on the measured day. */
   inEffect: boolean;
@@ -180,7 +182,14 @@ export class BudgetsService {
 
   private async view(
     ctx: WorkspaceContext,
-    row: { budget: BudgetRow; categoryName: string | null; categoryIcon: string | null; categoryColor: string | null; projectName: string | null },
+    row: {
+      budget: BudgetRow;
+      categoryName: string | null;
+      categoryIcon: string | null;
+      categoryColor: string | null;
+      categoryParentId: string | null;
+      projectName: string | null;
+    },
     date: Day,
     exec: Executor = db,
   ): Promise<BudgetView> {
@@ -194,6 +203,7 @@ export class BudgetsService {
       categoryName: row.categoryName,
       categoryIcon: row.categoryIcon,
       categoryColor: row.categoryColor,
+      categoryParentId: row.categoryParentId,
       projectName: row.projectName,
       inEffect: budget.active && date >= budget.startDate && (!budget.endDate || date <= budget.endDate),
       range,
@@ -210,6 +220,7 @@ export class BudgetsService {
         categoryName: categories.name,
         categoryIcon: categories.icon,
         categoryColor: categories.color,
+        categoryParentId: categories.parentId,
         projectName: projects.name,
       })
       .from(budgets)

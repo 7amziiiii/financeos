@@ -19,16 +19,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { clientApi, errorMessage } from "@/lib/api/client";
+import { reloadInto } from "@/lib/api/open-workspace";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
-import { invalidateApiCache } from "@/lib/use-api";
 import { isPlanLimit, PlanLimitNotice, ROLE_LABEL_KEYS, type TeamMember } from "./shared";
 
 /** After leaving or deleting a workspace: a full reload into whichever workspace the API made active. */
-function reloadIntoApp() {
-  invalidateApiCache();
-  window.location.assign("/");
-}
+const reloadIntoApp = () => reloadInto("/");
 
 /**
  * The irreversible part of workspace settings. Owners can hand the workspace

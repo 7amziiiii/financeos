@@ -4,7 +4,7 @@ import { formatDay, formatMonth, minorToInput, today } from "@financeos/core";
 import { Briefcase, CalendarDays, Check, CircleAlert, Pencil, Plus, Send, Trash2, Undo2, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
 import { useApp } from "@/components/app/app-context";
 import { type Attachment, AttachmentField, discardNewAttachments } from "@/components/app/attachment-field";
 import { EmptyNote, EmptyState, Section, StatCard, StatusBadge } from "@/components/app/blocks";
@@ -32,6 +32,7 @@ import { cn } from "@/lib/cn";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { useApi } from "@/lib/use-api";
+import { currencyLock, itemEdits, markRow } from "./payroll-edits";
 
 type Translate = ReturnType<typeof useLocale>["t"];
 
@@ -280,6 +281,8 @@ export function EmployeeFormDialog({
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const detail = useApi<EmployeeDetail>(open && employee ? `/payroll/employees/${employee.id}` : null);
+  const currencyState = currencyLock(employee?.id ?? null, detail);
 
   useEffect(() => {
     if (!open) return;
@@ -403,8 +406,12 @@ export function EmployeeFormDialog({
               <Field label={t("businessUi.payroll.monthlyGrossSalary")} htmlFor={`${id}-salary`}>
                 <MoneyInput id={`${id}-salary`} value={salary} onChange={setSalary} currency={currency} required />
               </Field>
-              <Field label={t("businessUi.payroll.currency")} htmlFor={`${id}-currency`}>
-                <CurrencySelect id={`${id}-currency`} value={currency} onChange={setCurrency} />
+              <Field
+                label={t("businessUi.payroll.currency")}
+                htmlFor={`${id}-currency`}
+                hint={currencyState.hasSalaries ? t("businessUi.payroll.currencyFixedHint") : undefined}
+              >
+                <CurrencySelect id={`${id}-currency`} value={currency} onChange={setCurrency} disabled={currencyState.locked} />
               </Field>
             </div>
             {employee && (
@@ -636,6 +643,10 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
   const [confirm, setConfirm] = useState<"post" | "unpost" | "delete" | null>(null);
   const draft = run.status === "draft";
   const missingAccount = run.items.filter((item) => item.net > 0 && !item.accountId);
+  const [unsavedRows, setUnsavedRows] = useState<ReadonlySet<string>>(new Set());
+  const onUnsaved = useCallback((id: string, dirty: boolean) => setUnsavedRows((rows) => markRow(rows, id, dirty)), []);
+  // Posting pays what is saved, so typed changes must be saved first.
+  const unsaved = run.items.filter((item) => unsavedRows.has(item.id));
 
   const act = async (action: "post" | "unpost" | "delete") => {
     try {
@@ -685,7 +696,7 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
           <div className="flex flex-wrap gap-2">
             {draft ? (
               <>
-                <Button size="sm" onClick={() => setConfirm("post")} disabled={missingAccount.length > 0}>
+                <Button size="sm" onClick={() => setConfirm("post")} disabled={missingAccount.length > 0 || unsaved.length > 0}>
                   <Send className="size-3.5" /> {t("businessUi.payroll.postPayroll")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setConfirm("delete")}>
@@ -722,6 +733,12 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
           {t("businessUi.payroll.chooseAccountBeforePosting", { names: missingAccount.map((i) => i.employeeName).join(locale === "ar-PS" ? "، " : ", ") })}
         </p>
       )}
+      {draft && unsaved.length > 0 && (
+        <p role="status" className="flex items-center gap-1.5 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+          <CircleAlert className="size-3.5 shrink-0" />{" "}
+          {t("businessUi.payroll.saveBeforePosting", { names: unsaved.map((i) => i.employeeName).join(locale === "ar-PS" ? "، " : ", ") })}
+        </p>
+      )}
       <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs text-muted-foreground">
@@ -736,7 +753,15 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
           </thead>
           <tbody className="divide-y divide-border">
             {run.items.map((item) => (
-              <ItemRow key={item.id} runId={run.id} item={item} editable={draft && canWrite} />
+              // A row with a payment cannot be saved, so typing in it would block posting for good.
+              <ItemRow
+                key={item.id}
+                runId={run.id}
+                item={item}
+                editable={draft && canWrite && !item.transactionId}
+                saveColumn={draft && canWrite}
+                onUnsaved={onUnsaved}
+              />
             ))}
           </tbody>
         </table>
@@ -775,7 +800,20 @@ function RunEditor({ run }: { run: PayrollRunDetail }) {
   );
 }
 
-function ItemRow({ runId, item, editable }: { runId: string; item: PayrollItem; editable: boolean }) {
+function ItemRow({
+  runId,
+  item,
+  editable,
+  saveColumn,
+  onUnsaved,
+}: {
+  runId: string;
+  item: PayrollItem;
+  editable: boolean;
+  /** The table has a column for the Save button, also for rows that cannot be edited. */
+  saveColumn: boolean;
+  onUnsaved: (id: string, dirty: boolean) => void;
+}) {
   const { money } = useApp();
   const { t } = useLocale();
   const refresh = useRefresh();
@@ -793,11 +831,13 @@ function ItemRow({ runId, item, editable }: { runId: string; item: PayrollItem; 
     // By value: saving one row refreshes them all, and must not discard what is typed in another.
   }, [item.gross, item.deductions, item.currency, item.projectId, item.accountId]);
 
-  const grossMinor = toMinor(gross, item.currency);
-  const deductionsMinor = deductions.trim() ? toMinor(deductions, item.currency) : 0;
-  const dirty = grossMinor !== item.gross || deductionsMinor !== item.deductions || projectId !== item.projectId || accountId !== item.accountId;
-  const invalid = grossMinor === null || grossMinor <= 0 || deductionsMinor === null || deductionsMinor > (grossMinor ?? 0);
-  const net = !invalid ? (grossMinor as number) - (deductionsMinor as number) : null;
+  const { gross: grossMinor, deductions: deductionsMinor, dirty, invalid, net } = itemEdits(item, { gross, deductions, projectId, accountId });
+  const unsaved = editable && dirty;
+
+  useEffect(() => {
+    onUnsaved(item.id, unsaved);
+    return () => onUnsaved(item.id, false);
+  }, [item.id, unsaved, onUnsaved]);
 
   const save = async () => {
     if (invalid) return toast.error(t("businessUi.payroll.grossMustBePositive"));
@@ -888,9 +928,9 @@ function ItemRow({ runId, item, editable }: { runId: string; item: PayrollItem; 
           </span>
         )}
       </td>
-      {editable && (
+      {saveColumn && (
         <td className="text-end">
-          {dirty && (
+          {unsaved && (
             <Button size="xs" loading={saving} disabled={invalid} onClick={() => void save()}>
               {t("common.actions.save")}
             </Button>

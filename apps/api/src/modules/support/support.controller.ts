@@ -4,6 +4,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import { z } from "zod";
 import { auth } from "../../auth/auth.js";
 import type { AppRequest, SessionUser } from "../../common/context.js";
+import { forbidden } from "../../common/errors.js";
 import { AdminGuard, CurrentUser, Public, readCookie, resolveWorkspace, WORKSPACE_COOKIE } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
 import { localeFromCookieHeader } from "../../i18n/locale.js";
@@ -29,7 +30,11 @@ export class SupportController {
     let userId: string | null = null;
     let workspaceId: string | null = null;
     if (request.headers.cookie) {
-      const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) }).catch(() => null);
+      const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers), query: { disableRefresh: true } }).catch(() => null);
+      // Public, so the session guard did not run: the message would be stored as the customer's own.
+      if ((session?.session as { impersonatedBy?: string | null } | undefined)?.impersonatedBy) {
+        throw forbidden("You opened someone else's account to look at it. You can't change anything in it.", "impersonating");
+      }
       if (session) {
         userId = session.user.id;
         const user: SessionUser = { id: session.user.id, name: session.user.name, email: session.user.email, role: "user", image: session.user.image };

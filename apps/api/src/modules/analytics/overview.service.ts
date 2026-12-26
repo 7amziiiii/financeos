@@ -1,9 +1,9 @@
-import { addDays, diffDays, previousRange, receivableState, startOfMonth } from "@financeos/core";
+import { addDays, diffDays, previousRange, startOfMonth } from "@financeos/core";
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { db } from "../../db/index.js";
-import { goalContributions, goals, inboxItems, integrationConnections, liabilities, projects, receivables, transactions } from "../../db/schema/index.js";
+import { goalContributions, goals, inboxItems, integrationConnections, projects, transactions } from "../../db/schema/index.js";
 import { AccountsService } from "../ledger/accounts.service.js";
 import { FxService } from "../ledger/fx.service.js";
 import { PlanningCalendarService } from "../planning/calendar.service.js";
@@ -83,36 +83,18 @@ export class OverviewService {
       }));
 
     // Receivables and payables outstanding.
-    const openReceivables = await db
-      .select({
-        receivable: receivables,
-        paid: sql<string>`coalesce((select sum(t.amount) from ${transactions} t where t.receivable_id = "receivable"."id" and t.status = 'posted' and t.direction = 'in'), 0)`,
-      })
-      .from(receivables)
-      .where(and(eq(receivables.workspaceId, ctx.workspaceId), ne(receivables.status, "cancelled")));
     let receivableOutstanding = 0;
     let receivableOverdue = 0;
     let receivableCount = 0;
-    for (const { receivable, paid } of openReceivables) {
-      const state = receivableState({ amount: receivable.amount, paid: Number(paid), dueDate: receivable.dueDate, today });
-      if (state.remaining <= 0) continue;
-      const base = (await this.toBase(ctx, state.remaining, receivable.currency)) ?? 0;
+    for (const { receivable, remaining, overdue } of await this.analytics.openReceivables(ctx)) {
+      const base = (await this.toBase(ctx, remaining, receivable.currency)) ?? 0;
       receivableOutstanding += base;
       receivableCount++;
-      if (state.state === "overdue") receivableOverdue += base;
+      if (overdue) receivableOverdue += base;
     }
-    const openPayables = await db
-      .select({
-        liability: liabilities,
-        moved: sql<string>`coalesce((select sum(case when t.direction = 'out' then t.amount when t.type = 'loan' then -t.amount else 0 end) from ${transactions} t where t.liability_id = "liability"."id" and t.status = 'posted'), 0)`,
-      })
-      .from(liabilities)
-      .where(and(eq(liabilities.workspaceId, ctx.workspaceId), eq(liabilities.status, "active")));
     let payableOutstanding = 0;
     let payableCount = 0;
-    for (const { liability, moved } of openPayables) {
-      const outstanding = liability.openingOutstanding - Number(moved);
-      if (outstanding <= 0) continue;
+    for (const { liability, outstanding } of await this.analytics.openLiabilities(ctx)) {
       payableOutstanding += (await this.toBase(ctx, outstanding, liability.currency)) ?? 0;
       payableCount++;
     }

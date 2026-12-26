@@ -44,7 +44,7 @@ import {
 import type { AiConfidence } from "../../db/schema/types.js";
 import { AuditService } from "../system/audit.service.js";
 import { EventsService } from "../system/events.service.js";
-import { CategoriesService, CounterpartiesService } from "./catalog.service.js";
+import { CategoriesService, CounterpartiesService, counterpartyKindFor } from "./catalog.service.js";
 import { FxService } from "./fx.service.js";
 import { assertInWorkspace, lockRow } from "./references.js";
 
@@ -98,6 +98,12 @@ function rowToInput(row: TransactionRow): Parsed {
   };
 }
 
+/** Nothing the base amount is worked out from differs. */
+const sameMoney = (a: Pick<TransactionRow, "amount" | "currency" | "date" | "accountAmount">, b: typeof a) =>
+  a.amount === b.amount && a.currency === b.currency && a.date === b.date && a.accountAmount === b.accountAmount;
+
+const ABOVE_THRESHOLD = "Above your review threshold";
+
 /** original → base rate implied by two amounts, to 10 decimals. */
 function impliedRate(amount: number, currency: string, converted: number, target: string): string {
   const original = amount / 10 ** currencyDecimals(currency);
@@ -130,9 +136,11 @@ export class TransactionsService {
 
   /**
    * Validates references and resolves amounts. Returns the columns to store
-   * and, for posted transactions, the ledger entries.
+   * and, for posted transactions, the ledger entries. `booked` is a posted row
+   * from before the base currency changed: it keeps its base amount unless the
+   * money itself changes.
    */
-  private async prepare(tx: Executor, ctx: WorkspaceContext, input: Parsed) {
+  private async prepare(tx: Executor, ctx: WorkspaceContext, input: Parsed, booked?: TransactionRow) {
     const ws = ctx.workspaceId;
     const direction = input.direction ?? TYPE_RULES[input.type].defaultDirection;
     if (!isDirectionAllowed(input.type, direction)) {
@@ -179,19 +187,28 @@ export class TransactionsService {
     const account = await loadAccount(input.accountId);
     const toAccount = input.type === "transfer" ? await loadAccount(input.toAccountId) : null;
 
+    // Anything posted needs its rate; a draft is saved without one and asks when it is confirmed.
+    const convert = async (to: string) =>
+      posted
+        ? (await this.fx.convert(input.amount, input.currency, to, input.date, ws, tx)).amount
+        : this.fx.tryConvert(input.amount, input.currency, to, input.date, ws, tx);
+
     // Amount in the account's currency.
     let accountAmount: number | null = input.accountAmount ?? null;
     if (account) {
       if (account.currency === input.currency) accountAmount = input.amount;
-      else if (accountAmount === null) {
-        accountAmount = (await this.fx.convert(input.amount, input.currency, account.currency, input.date, ws, tx)).amount;
-      }
+      else if (accountAmount === null) accountAmount = await convert(account.currency);
     }
 
     // Amount in the workspace base currency, and the rate behind it.
     let baseAmount: number | null = null;
     let fxRate: string | null = null;
-    if (input.currency === ctx.baseCurrency) {
+    let baseCurrency = ctx.baseCurrency;
+    if (booked && sameMoney(booked, { ...input, accountAmount })) {
+      baseAmount = booked.baseAmount;
+      fxRate = booked.fxRate;
+      baseCurrency = booked.baseCurrency ?? ctx.baseCurrency;
+    } else if (input.currency === ctx.baseCurrency) {
       baseAmount = input.amount;
       fxRate = "1";
     } else if (input.fxRate) {
@@ -218,13 +235,12 @@ export class TransactionsService {
     if (toAccount && toAccountAmount === null) {
       if (account && toAccount.currency === account.currency) toAccountAmount = accountAmount;
       else if (toAccount.currency === input.currency) toAccountAmount = input.amount;
-      else toAccountAmount = (await this.fx.convert(input.amount, input.currency, toAccount.currency, input.date, ws, tx)).amount;
+      else toAccountAmount = await convert(toAccount.currency);
     }
 
     let counterpartyId = input.counterpartyId ?? null;
     if (!counterpartyId && input.merchant && input.type !== "transfer") {
-      const kind = input.type === "income" ? "customer" : "merchant";
-      counterpartyId = (await this.counterparties.findOrCreate(tx, ws, input.merchant, kind))?.id ?? null;
+      counterpartyId = (await this.counterparties.findOrCreate(tx, ws, input.merchant, counterpartyKindFor(input.type, direction)))?.id ?? null;
     }
 
     const entries =
@@ -256,7 +272,7 @@ export class TransactionsService {
         toAccountAmount: input.type === "transfer" ? toAccountAmount : null,
         fxRate,
         baseAmount,
-        baseCurrency: ctx.baseCurrency,
+        baseCurrency,
         date: input.date,
         occurredAt: input.occurredAt ? new Date(input.occurredAt) : null,
         merchant: input.merchant ?? null,
@@ -310,7 +326,7 @@ export class TransactionsService {
       // above the review threshold waits for one.
       if (status === "posted" && ctx.actorType !== "user" && threshold && (prepared.values.baseAmount ?? 0) >= threshold) {
         status = "pending";
-        reviewReason ??= "Above your review threshold";
+        reviewReason ??= ABOVE_THRESHOLD;
       }
       const entries = status === "posted" ? prepared.entries : [];
 
@@ -385,15 +401,30 @@ export class TransactionsService {
         if (fields.toAccountAmount === undefined) merged.toAccountAmount = null;
         if (fields.fxRate === undefined) merged.fxRate = null;
       }
+      // A rate into the previous base currency says nothing about the new one.
+      const rebased = before.baseCurrency !== null && before.baseCurrency !== ctx.baseCurrency;
+      if (rebased && fields.fxRate === undefined) merged.fxRate = null;
       const input = transactionInput.parse(merged);
-      const prepared = await this.prepare(tx, ctx, input);
+      const booked = rebased && !input.fxRate && before.status === "posted" && input.status === "posted" ? before : undefined;
+      const prepared = await this.prepare(tx, ctx, input, booked);
+
+      // As when creating: only a person posts an amount above the threshold. One already in the books counts when it grows.
+      const { values } = prepared;
+      const threshold = ctx.settings.reviewThreshold;
+      const grew =
+        before.status !== "posted" ||
+        before.baseCurrency !== values.baseCurrency ||
+        ((values.baseAmount ?? 0) > (before.baseAmount ?? 0) && !(sameMoney(before, values) && before.fxRate === values.fxRate));
+      const held = input.status === "posted" && ctx.actorType !== "user" && Boolean(threshold) && (values.baseAmount ?? 0) >= Number(threshold) && grew;
+      const status = held ? "pending" : input.status;
 
       const [row] = await tx
         .update(transactions)
         .set({
-          ...prepared.values,
-          reviewReason: input.status === "posted" ? null : before.reviewReason,
-          postedAt: input.status === "posted" ? (before.postedAt ?? new Date()) : null,
+          ...values,
+          status,
+          reviewReason: status === "posted" ? null : (before.reviewReason ?? (held ? ABOVE_THRESHOLD : null)),
+          postedAt: status === "posted" ? (before.postedAt ?? new Date()) : null,
           // The first attachment is the one lists show (the paperclip); keep it in step with the set.
           ...(fields.attachmentFileIds ? { attachmentFileId: fields.attachmentFileIds[0] ?? null } : {}),
         })
@@ -401,15 +432,15 @@ export class TransactionsService {
         .returning();
 
       await tx.delete(ledgerEntries).where(eq(ledgerEntries.transactionId, id));
-      if (input.status === "posted") await this.writeEntries(tx, ctx, id, prepared.entries);
+      if (status === "posted") await this.writeEntries(tx, ctx, id, prepared.entries);
       if (fields.attachmentFileIds) {
         await tx.delete(transactionAttachments).where(eq(transactionAttachments.transactionId, id));
         if (fields.attachmentFileIds.length) {
           await tx.insert(transactionAttachments).values(fields.attachmentFileIds.map((fileId) => ({ transactionId: id, fileId })));
         }
       }
-      const confirmed = before.status !== "posted" && input.status === "posted";
-      if (ctx.actorType === "user" && input.status === "posted" && row?.counterpartyId && row.categoryId) {
+      const confirmed = before.status !== "posted" && status === "posted";
+      if (ctx.actorType === "user" && status === "posted" && row?.counterpartyId && row.categoryId) {
         await this.counterparties.learn(tx, row.counterpartyId, row.categoryId, row.projectId);
       }
 

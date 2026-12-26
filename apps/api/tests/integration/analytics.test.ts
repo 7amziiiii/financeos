@@ -1,16 +1,18 @@
 import { addDays, startOfMonth, today } from "@financeos/core";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../../src/db/index.js";
-import { categories } from "../../src/db/schema/index.js";
+import { categories, commitmentOccurrences, employees, exchangeRates, liabilities } from "../../src/db/schema/index.js";
 import { AdminService } from "../../src/modules/admin/admin.service.js";
 import { AnalyticsService } from "../../src/modules/analytics/analytics.service.js";
 import { OverviewService } from "../../src/modules/analytics/overview.service.js";
 import { ReportsService } from "../../src/modules/analytics/reports.service.js";
+import { PayrollService } from "../../src/modules/business/payroll.service.js";
 import { AccountsService } from "../../src/modules/ledger/accounts.service.js";
 import { TransactionsService } from "../../src/modules/ledger/transactions.service.js";
 import { CommitmentsService } from "../../src/modules/planning/commitments.service.js";
 import { GoalsService } from "../../src/modules/planning/goals.service.js";
+import { OccurrencesService } from "../../src/modules/planning/occurrences.service.js";
 import { LiabilitiesService } from "../../src/modules/wealth/liabilities.service.js";
 import { ReceivablesService } from "../../src/modules/wealth/receivables.service.js";
 import { createUser, resetDatabase, service, shutdown, type TestUser } from "./harness.js";
@@ -110,6 +112,27 @@ describe("cash flow", () => {
     expect(flow.statement.closing).toBe(10_000_000 + 2_000_000 - 500_000 - 100_000);
     expect(flow.closingByBalances).toBe(flow.statement.closing);
   });
+
+  it("counts the opening balance of an account added inside the period", async () => {
+    const added = await accounts.create(user.personal, {
+      name: "New bank",
+      kind: "bank",
+      currency: "BDT",
+      openingBalance: 1_000_000,
+      openingDate: monthStart,
+    });
+    await transactions.create(user.personal, { type: "expense", accountId: added.id, amount: 50_000, currency: "BDT", date: monthStart });
+
+    const flow = await analytics.cashFlow(user.personal, { from: monthStart, to: day }, [added.id]);
+    expect(flow.statement).toMatchObject({ opening: 0, accountsAdded: 1_000_000, expenses: 50_000, closing: 950_000 });
+    expect(flow.fxDifference).toBe(0);
+
+    // The bank from the setup (opened two months back) plus the new one.
+    const series = await analytics.cashFlowSeries(user.personal, 6);
+    expect(series.at(-1)).toMatchObject({ moneyIn: 0, moneyOut: 50_000, net: -50_000, closing: 10_950_000 });
+    expect(series.at(-2)?.closing).toBe(10_000_000);
+    expect(series[0]?.closing).toBe(0);
+  });
 });
 
 describe("forecast", () => {
@@ -129,6 +152,73 @@ describe("forecast", () => {
     expect(forecast.events.some((e) => e.label === "Flat rent" && e.amount === -3_500_000 && e.date === addDays(day, 5))).toBe(true);
     expect(forecast.windows.map((w) => w.days)).toEqual([30]);
     expect(forecast.days).toHaveLength(30);
+  });
+
+  it("subtracts late commitments and late bills today, and does not count late income as received", async () => {
+    const once = { currency: "BDT", frequency: "once" as const, accountId: bank };
+    await commitments.create(user.personal, { ...once, kind: "rent", name: "Late rent", amount: 9_000_000, startDate: addDays(day, -3) });
+    await commitments.create(user.personal, { ...once, kind: "salary", direction: "in", name: "Late salary", amount: 5_000_000, startDate: addDays(day, -3) });
+    await (await service(LiabilitiesService)).create(user.personal, {
+      kind: "payable",
+      name: "Supplier",
+      principal: 500_000,
+      currency: "BDT",
+      openingOutstanding: 500_000,
+      dueDate: addDays(day, -1),
+    });
+    const forecast = await analytics.forecast(user.personal, 30);
+    expect(forecast.scheduledOut).toBe(9_500_000);
+    expect(forecast.lowest).toEqual({ date: day, balance: 500_000 });
+    expect(forecast.windows[0]?.lowest).toEqual({ date: day, balance: 500_000 });
+    expect(forecast.endBalance).toBe(10_000_000 - 9_500_000 + 5_000_000);
+  });
+
+  it("does not repeat a linked bill payment in the daily spending", async () => {
+    const occurrences = await service(OccurrencesService);
+    const rent = await commitments.create(user.personal, {
+      kind: "rent",
+      name: "Rent",
+      amount: 900_000,
+      currency: "BDT",
+      frequency: "monthly",
+      startDate: addDays(day, -5),
+      nextDueDate: addDays(day, -5),
+      accountId: bank,
+    });
+    const { transaction } = await transactions.create(user.personal, {
+      type: "expense",
+      accountId: bank,
+      amount: 900_000,
+      currency: "BDT",
+      date: addDays(day, -5),
+    });
+    expect((await analytics.forecast(user.personal, 30)).discretionaryOut).toBeGreaterThan(0);
+    const [due] = await db
+      .select()
+      .from(commitmentOccurrences)
+      .where(and(eq(commitmentOccurrences.commitmentId, rent.id), eq(commitmentOccurrences.status, "scheduled")));
+    await occurrences.markPaid(user.personal, due?.id as string, { paidOn: addDays(day, -5), existingTransactionId: transaction.id });
+    expect((await analytics.forecast(user.personal, 30)).discretionaryOut).toBe(0);
+  });
+
+  it("leaves salaries out of the daily spending only when a salary commitment already plans them", async () => {
+    const payroll = await service(PayrollService);
+    const ctx = user.business;
+    const account = (
+      await accounts.create(ctx, { name: "Business bank", kind: "bank", currency: "BDT", openingBalance: 90_000_000, openingDate: addDays(monthStart, -90) })
+    ).id;
+    const payDate = addDays(day, -10);
+    const planned = await payroll.createEmployee(ctx, { name: "Rahim", salary: 9_000_000, currency: "BDT", accountId: account, createSalaryCommitment: true });
+    const run = async (period: string) => payroll.post(ctx, (await payroll.createRun(ctx, { period, payDate })).id);
+    await run("2020-01");
+    expect((await analytics.forecast(ctx, 30)).discretionaryOut).toBe(0);
+    // Employees from before the link was stored are matched by their counterparty.
+    await db.update(employees).set({ commitmentId: null }).where(eq(employees.id, planned.id));
+    expect((await analytics.forecast(ctx, 30)).discretionaryOut).toBe(0);
+
+    await payroll.createEmployee(ctx, { name: "Karim", salary: 900_000, currency: "BDT", accountId: account });
+    await run("2020-02");
+    expect((await analytics.forecast(ctx, 30)).discretionaryOut).toBe(300_000);
   });
 });
 
@@ -185,6 +275,73 @@ describe("overview and reports", () => {
     expect(data.payables.outstanding).toBe(200_000);
     const goals = Object.fromEntries(data.goals.map((g) => [g.name, g.current]));
     expect(goals).toEqual({ Trip: 250_000, Laptop: 0 });
+  });
+
+  it("keeps a debt in what you owe once it is late", async () => {
+    const liabilitiesService = await service(LiabilitiesService);
+    const bill = await liabilitiesService.create(user.personal, {
+      kind: "payable",
+      name: "Supplier",
+      principal: 500_000,
+      currency: "BDT",
+      openingOutstanding: 500_000,
+      dueDate: addDays(day, -1),
+    });
+    await liabilitiesService.syncStatuses(user.personal);
+    const [stored] = await db.select().from(liabilities).where(eq(liabilities.id, bill.id));
+    expect(stored?.status).toBe("overdue");
+
+    expect((await overview.overview(user.personal)).payables).toMatchObject({ outstanding: 500_000, count: 1 });
+    const report = await reports.generate(user.personal, { kind: "custom", from: monthStart, to: day, withNarrative: false });
+    expect((report?.data as { payables?: unknown } | undefined)?.payables).toMatchObject({ outstanding: 500_000, count: 1 });
+    const forecast = await analytics.forecast(user.personal, 30);
+    expect(forecast.events).toContainEqual(expect.objectContaining({ label: "Supplier", kind: "payable", date: day, amount: -500_000 }));
+
+    await liabilitiesService.pay(user.personal, bill.id, { amount: 500_000, interest: 0, accountId: bank, date: day });
+    expect((await overview.overview(user.personal)).payables).toMatchObject({ outstanding: 0, count: 0 });
+  });
+
+  it("restates payments made in another currency before subtracting them from a debt or receivable", async () => {
+    await db.delete(exchangeRates).where(eq(exchangeRates.workspaceId, user.personal.workspaceId));
+    await db.insert(exchangeRates).values({
+      workspaceId: user.personal.workspaceId,
+      fromCurrency: "USD",
+      toCurrency: "BDT",
+      rate: "100",
+      date: addDays(monthStart, -60),
+      source: "manual",
+    });
+    const liabilitiesService = await service(LiabilitiesService);
+    const receivablesService = await service(ReceivablesService);
+    const debt = await liabilitiesService.create(user.personal, {
+      kind: "personal_debt",
+      name: "Dollar debt",
+      principal: 10_000,
+      currency: "USD",
+      openingOutstanding: 10_000,
+      dueDate: addDays(day, 10),
+    });
+    const lent = await receivablesService.create(user.personal, {
+      kind: "loan",
+      counterpartyName: "Rahim",
+      title: "Dollar loan",
+      amount: 10_000,
+      currency: "USD",
+      issueDate: monthStart,
+      dueDate: addDays(day, -2),
+    });
+    // 4,000 taka is 40 dollars.
+    const taka = { accountId: bank, amount: 400_000, currency: "BDT", date: day };
+    await transactions.create(user.personal, { ...taka, type: "debt_payment", direction: "out", liabilityId: debt.id });
+    await transactions.create(user.personal, { ...taka, type: "debt_payment", direction: "in", receivableId: lent.id });
+
+    const data = await overview.overview(user.personal);
+    expect(data.payables).toMatchObject({ outstanding: 600_000, count: 1 });
+    expect(data.receivables).toMatchObject({ outstanding: 600_000, overdue: 600_000, count: 1 });
+    expect(data.attention.overdueReceivables).toBe(1);
+    const events = (await analytics.forecast(user.personal, 30)).events;
+    expect(events.find((e) => e.kind === "payable")?.amount).toBe(-600_000);
+    expect(events.find((e) => e.kind === "receivable")?.amount).toBe(600_000);
   });
 
   it("generates a report whose template narrative restates computed figures", async () => {

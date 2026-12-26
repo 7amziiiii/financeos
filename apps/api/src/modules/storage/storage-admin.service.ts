@@ -51,6 +51,12 @@ function savedLabel(stored: StoredStorageConfig) {
     : { label: "S3-compatible bucket", location: `${stored.bucket}${stored.prefix ? `/${stored.prefix}` : ""} · ${host(stored.endpoint)}` };
 }
 
+/** Which bucket a configuration points at, whatever key opens it. */
+function bucketOf(stored: StoredStorageConfig) {
+  const { endpoint, bucket } = s3SettingsFor(stored, "");
+  return `${(endpoint ?? "").replace(/\/+$/, "").toLowerCase()} ${bucket}`;
+}
+
 function envLabel() {
   const settings = envS3Settings();
   return env.STORAGE_DRIVER === "s3" && settings
@@ -264,6 +270,18 @@ export class StorageAdminService {
 
   async update(raw: StorageConfigInput, userId: string): Promise<StorageConfigView> {
     const { stored, secret } = await this.toStored(storageConfigInput.parse(raw));
+    // Files remember only that they are in "the saved bucket", so they would be looked for in the new one.
+    const existing = await loadStorageConfig({ fresh: true });
+    if (existing && bucketOf(existing.stored) !== bucketOf(stored)) {
+      const [stranded] = await db.select({ value: count() }).from(files).where(eq(files.storageBackend, "admin"));
+      if (stranded?.value) {
+        throw conflict(
+          `${stranded.value} files are in the bucket you use now and won't open from a different one. Keep this bucket. If you already copied them to the new bucket yourself, remove these settings first, then save the new ones.`,
+          "storage_files_stranded",
+          { files: stranded.value },
+        );
+      }
+    }
     // Never save a bucket uploads would fail against.
     const result = await this.probeS3(s3SettingsFor(stored, secret), stored.prefix, stored.provider);
     if (!result.ok) throw unprocessable(result.message, "storage_test_failed", result);

@@ -192,6 +192,7 @@ export const settingsDetail = {
     newEmail: "البريد الإلكتروني الجديد",
     emailApprovalDescription: "لحماية حسابك، نرسل أولًا رسالة إلى {email} لتوافق على التغيير، ثم رسالة إلى البريد الجديد لتأكيده.",
     emailConfirmationDescription: "سنرسل رابط تأكيد إلى البريد الجديد.",
+    usernameToEmailDescription: "أنت تدخل الآن باسم مستخدم. سنرسل رابطًا إلى هذا البريد. بعد أن تفتحه، ادخل بالبريد بدل اسم المستخدم.",
     sendConfirmation: "إرسال رابط التأكيد",
     verificationSendFailed: "لم نتمكن من إرسال رسالة التأكيد. حاول مرة أخرى",
     verificationSent: "أرسلنا رابط التأكيد إلى {email}",

@@ -60,9 +60,10 @@ export function agingBucket(state: ReceivableState, daysOverdue: number): AgingB
   return "90+";
 }
 
-/** What was still owed on a past day; null before it was issued. */
+/** What was still owed on a past day; null before it was issued. The source does not say when it was settled, so that counts for every day. */
 export function receivableRemainingAsOf(item: ReceivableWithPayments, asOf: Day): number | null {
   if (item.row.issueDate > asOf) return null;
+  if (item.row.settledExternally) return 0;
   const paid = item.payments.filter((payment) => payment.date <= asOf).reduce((acc, payment) => acc + payment.amount, 0);
   return Math.max(0, item.row.amount - paid);
 }
@@ -155,7 +156,14 @@ export class ReceivablesService {
     const categoryNames = new Map(categoryRows.map((row) => [row.id, row.name]));
     return mapSeries(loaded, async ({ row, payments, unconverted }) => {
       const paid = payments.reduce((acc, payment) => acc + payment.amount, 0);
-      const state = receivableState({ amount: row.amount, paid, dueDate: row.dueDate, cancelled: row.status === "cancelled", today: day });
+      const state = receivableState({
+        amount: row.amount,
+        // `paid` below stays what was received here; nothing is left to collect either way.
+        paid: row.settledExternally ? Math.max(paid, row.amount) : paid,
+        dueDate: row.dueDate,
+        cancelled: row.status === "cancelled",
+        today: day,
+      });
       return {
         ...row,
         storedStatus: row.status,

@@ -1,3 +1,4 @@
+import { constants, inflateSync } from "node:zlib";
 import sharp from "sharp";
 
 export const MAX_IMAGE_EDGE = 2000;
@@ -63,11 +64,68 @@ export async function prepareImage(buffer: Buffer): Promise<PreparedImage> {
   }
 }
 
-/** A cheap page count from the PDF structure; null when it cannot be told. */
-export function countPdfPages(buffer: Buffer): number | null {
-  if (buffer.subarray(0, 5).toString("latin1") !== "%PDF-") return null;
+/** Unpacked object streams larger than this together are not a normal document. */
+const MAX_UNPACKED_BYTES = 64 * 1024 * 1024;
+
+/** The text of every object in the PDF, in file order, those packed in compressed object streams included; `whole` is false when some could not be read. */
+function pdfObjects(buffer: Buffer): { objects: string[]; whole: boolean } {
   const text = buffer.toString("latin1");
-  const pages = text.match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length ?? 0;
+  const objects: string[] = [];
+  let whole = true;
+  let room = MAX_UNPACKED_BYTES;
+  let opened: number | null = null;
+  for (const match of text.matchAll(/\d\s+obj\b|endobj|stream\r?\n/g)) {
+    if (/^\d/.test(match[0])) {
+      opened = match.index + match[0].length;
+      continue;
+    }
+    if (opened === null) continue;
+    const body = text.slice(opened, match.index);
+    opened = null;
+    if (!/\/Type\s*\/ObjStm(?![a-zA-Z])/.test(body)) {
+      objects.push(body);
+      continue;
+    }
+    const start = match.index + match[0].length;
+    const end = text.indexOf("endstream", start);
+    const first = Number(/\/First\s+(\d+)/.exec(body)?.[1]);
+    if (match[0] === "endobj" || end < 0 || room <= 0 || !first) {
+      whole = false;
+      continue;
+    }
+    try {
+      const unpacked = inflateSync(buffer.subarray(start, end), { finishFlush: constants.Z_SYNC_FLUSH, maxOutputLength: room }).toString("latin1");
+      room -= unpacked.length;
+      // It opens with "number offset" pairs, then the objects themselves.
+      const offsets = (unpacked.slice(0, first).match(/\d+/g) ?? []).filter((_, i) => i % 2 === 1).map(Number);
+      let read = 0;
+      offsets.forEach((offset, i) => {
+        // The offsets always go up; one that goes back would have the same bytes read over and over.
+        if (offset < read) return;
+        read = Math.max(offset, offsets[i + 1] ?? unpacked.length);
+        objects.push(unpacked.slice(first + offset, first + read));
+      });
+    } catch (error) {
+      whole = false;
+      // Too big: do not unpack the next one either. Otherwise encrypted, damaged or packed another way: its objects stay unknown.
+      if ((error as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE") room = 0;
+    }
+  }
+  return { objects, whole };
+}
+
+/**
+ * The page count from the PDF structure; null when it cannot be told. The root
+ * of the page tree states it. A file saved again keeps its old objects, so the
+ * last root counts; without one, the page objects themselves are counted when
+ * all of them can be seen.
+ */
+export function countPdfPages(buffer: Buffer): number | null {
+  if (!looksLikePdf(buffer)) return null;
+  const { objects, whole } = pdfObjects(buffer);
+  const roots = objects.filter((object) => /\/Type\s*\/Pages(?![a-zA-Z])/.test(object) && !/\/Parent(?![a-zA-Z])/.test(object));
+  const stated = Number(/\/Count\s+(\d+)(?!\d|\s+\d+\s+R)/.exec(roots.at(-1) ?? "")?.[1] ?? 0);
+  const pages = stated || (whole ? objects.filter((object) => /\/Type\s*\/Page(?![a-zA-Z])/.test(object)).length : 0);
   return pages > 0 ? pages : null;
 }
 

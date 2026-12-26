@@ -6,7 +6,7 @@ import { localeForUser, pick } from "../../i18n/locale.js";
 import { SchedulerService } from "../jobs/scheduler.service.js";
 import { appLink, sendEmail } from "../system/email.service.js";
 import { JobsService } from "../system/jobs.service.js";
-import { loadBillingConfig } from "./billing-config.js";
+import { loadBillingConfig, readyProviders } from "./billing-config.js";
 import { CreditsService } from "./credits.service.js";
 import { EntitlementsService } from "./entitlements.service.js";
 import { PaymentsService } from "./payments.service.js";
@@ -101,6 +101,9 @@ export class BillingJobs implements OnModuleInit {
 
   async prepaidEnding(now: Date): Promise<number> {
     const config = await loadBillingConfig();
+    // A card plan can only start once the prepaid time is over; the other ways to pay add to it.
+    const ready = readyProviders(config);
+    const cardOnly = ready.stripe && !ready.sslcommerz && !ready.manual;
     const rows = await db
       .select()
       .from(billingSubscriptions)
@@ -130,19 +133,29 @@ export class BillingJobs implements OnModuleInit {
           en: `Your ${planName} plan ends in ${days} day${days === 1 ? "" : "s"}`,
           ar: `تنتهي باقتك ${planName} بعد ${days === 1 ? "يوم واحد" : days === 2 ? "يومين" : `${days} أيام`}`,
         }),
-        heading: pick(locale, { en: `Renew ${planName} before ${endDate}`, ar: `جدّد باقة ${planName} قبل ${endDate}` }),
+        heading: cardOnly
+          ? pick(locale, { en: `Your ${planName} plan ends on ${endDate}`, ar: `تنتهي باقتك ${planName} في ${endDate}` })
+          : pick(locale, { en: `Renew ${planName} before ${endDate}`, ar: `جدّد باقة ${planName} قبل ${endDate}` }),
         paragraphs: [
           row.cancelAtPeriodEnd
             ? pick(locale, {
                 en: `You chose not to renew. After ${endDate} your account moves to the Free plan.`,
                 ar: `اخترت عدم التجديد. بعد ${endDate} ينتقل حسابك إلى الباقة المجانية.`,
               })
-            : pick(locale, {
-                en: `Your prepaid ${planName} period ends on ${endDate}. Pay for another month or year to keep it; a new payment adds to the time you have left.`,
-                ar: `تنتهي باقتك ${planName} في ${endDate}. ادفع لشهر أو سنة أخرى لتستمر، وسنضيف المدة الجديدة إلى المدة المتبقية لك.`,
-              }),
+            : cardOnly
+              ? pick(locale, {
+                  en: `It doesn't renew by itself. To keep ${planName}, pay by card after ${endDate}. Nothing is deleted in the meantime.`,
+                  ar: `باقتك لا تتجدد وحدها. لتستمر باقة ${planName}، ادفع بالبطاقة بعد ${endDate}. لن يُحذف شيء حتى ذلك الوقت.`,
+                })
+              : pick(locale, {
+                  en: `Your prepaid ${planName} period ends on ${endDate}. Pay for another month or year to keep it; a new payment adds to the time you have left.`,
+                  ar: `تنتهي باقتك ${planName} في ${endDate}. ادفع لشهر أو سنة أخرى لتستمر، وسنضيف المدة الجديدة إلى المدة المتبقية لك.`,
+                }),
         ],
-        action: { label: pick(locale, { en: "Renew now", ar: "جدّد الآن" }), url: appLink("/settings/billing") },
+        action: {
+          label: cardOnly ? pick(locale, { en: "Plan & billing", ar: "الباقة والدفع" }) : pick(locale, { en: "Renew now", ar: "جدّد الآن" }),
+          url: appLink("/settings/billing"),
+        },
       });
       await this.payments.upsertSubscription(row.userId, { metadataPatch: { expiringNotifiedFor: end.toISOString() } });
       sent += 1;

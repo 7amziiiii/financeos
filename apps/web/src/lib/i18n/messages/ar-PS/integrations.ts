@@ -546,7 +546,7 @@ const integrations = {
     matches: "متطابق",
     differencesUsuallyMeanDraftsStillWaiting: "سبب الفرق عادةً مسودات لم تراجعها بعد، أو معاملات قديمة قبل الربط. راجع الرصيد من صفحة الحساب.",
     open: "فتح",
-    retryingFromWhereItStopped: "نكمل من حيث توقف",
+    retryingFromWhereItStopped: "نحاول جلب البيانات مرة أخرى",
     aSyncIsAlreadyRunning: "جارٍ جلب البيانات الآن",
     syncRun: "جلب البيانات",
     startedDetail: "· بدأ",

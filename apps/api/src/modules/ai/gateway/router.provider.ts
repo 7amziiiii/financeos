@@ -9,7 +9,7 @@ import { AnthropicProvider } from "./anthropic.provider.js";
 import { NoopProvider } from "./noop.provider.js";
 import { OpenAiCompatibleProvider } from "./openai-compatible.provider.js";
 import { capabilitiesFor, presetFor } from "./presets.js";
-import { type PriceSource, resolvePrice } from "./pricing.js";
+import { type ModelPrice, type PriceSource, resolvePrice } from "./pricing.js";
 import type { ClassificationOutput, ExtractionOutput } from "./schemas.js";
 import {
   type AiProvider,
@@ -46,7 +46,7 @@ export type ResolvedModel = {
   apiKey: string | null;
   apiKeySource: "admin" | "env" | null;
   capabilities: AiCapabilities;
-  price: { input: number; output: number; cacheRead: number; cacheWrite?: number; source: PriceSource };
+  price: ModelPrice & { cacheRead: number; source: PriceSource };
   overrides: { vision: boolean | null; tools: boolean | null; structured: AiStructuredMode | null; prices: boolean };
 };
 
@@ -154,6 +154,8 @@ export function buildProvider(resolved: ResolvedModel, deps: ProviderDeps = {}):
       apiKey: resolved.apiKey ?? undefined,
       model: resolved.model,
       baseUrl: resolved.baseUrl ?? undefined,
+      price: resolved.price,
+      fetch: deps.fetch,
       timeoutMs: 60_000,
       maxRetries: 2,
     });

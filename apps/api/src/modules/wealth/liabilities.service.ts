@@ -18,19 +18,32 @@ import {
   type PayablesQuery,
   payablesQuery,
 } from "@financeos/core/contracts/wealth-extra";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { assertFound, conflict, unprocessable } from "../../common/errors.js";
 import { db, type Executor } from "../../db/index.js";
-import { categories, commitments, counterparties, financialAccounts, liabilities, projects, transactions } from "../../db/schema/index.js";
+import {
+  auditLogs,
+  categories,
+  commitmentOccurrences,
+  commitments,
+  counterparties,
+  financialAccounts,
+  liabilities,
+  projects,
+  transactions,
+} from "../../db/schema/index.js";
 import { CounterpartiesService, type CounterpartyRow } from "../ledger/catalog.service.js";
 import { FxService } from "../ledger/fx.service.js";
 import { assertInWorkspace, lockRow } from "../ledger/references.js";
 import { TransactionsService } from "../ledger/transactions.service.js";
 import { CommitmentsService } from "../planning/commitments.service.js";
+import { systemContext } from "../planning/planning.shared.js";
 import { AuditService } from "../system/audit.service.js";
+import { type DomainEvent, EventsService } from "../system/events.service.js";
+import { InboxService } from "../system/notify.service.js";
 import { linkedTransactionColumns } from "./assets.service.js";
 import { dayOf, ensureCategory, mapSeries, RateBook, restate } from "./support.js";
 
@@ -98,15 +111,26 @@ export function liabilityOutstandingAsOf(item: LiabilityWithFlows, asOf: Day, ti
   return liabilityOutstanding(start <= asOf ? item.row.openingOutstanding : 0, flows).outstanding;
 }
 
+/** Audit mark on a schedule ended because its debt was paid off, not by a person. */
+const ENDED_BY_PAYOFF = "liability_paid_off";
+
 @Injectable()
-export class LiabilitiesService {
+export class LiabilitiesService implements OnModuleInit {
   constructor(
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(TransactionsService) private readonly transactions: TransactionsService,
     @Inject(CounterpartiesService) private readonly counterparties: CounterpartiesService,
     @Inject(CommitmentsService) private readonly commitments: CommitmentsService,
     @Inject(FxService) private readonly fx: FxService,
+    @Inject(EventsService) private readonly events: EventsService,
+    @Inject(InboxService) private readonly inbox: InboxService,
   ) {}
+
+  onModuleInit() {
+    this.events.on("commitment.paid", (event) => this.onInstallmentPaid(event));
+    this.events.on("transaction.voided", (event) => this.onPaymentChanged(event));
+    this.events.on("transaction.updated", (event) => this.onPaymentChanged(event));
+  }
 
   async get(ctx: WorkspaceContext, id: string, exec: Executor = db): Promise<LiabilityRow> {
     const [row] = await exec
@@ -406,17 +430,125 @@ export class LiabilitiesService {
     return view;
   }
 
+  /**
+   * Ends the liability's installment schedules: nothing is left to pay on it.
+   * One ended because the debt was paid off is marked in the audit log with
+   * the installments it cancelled, so it can start again if that is undone.
+   */
+  private async endSchedules(tx: Executor, ctx: WorkspaceContext, id: string, cause: "paid_off" | "closed") {
+    const schedules = await tx
+      .select()
+      .from(commitments)
+      .where(and(eq(commitments.workspaceId, ctx.workspaceId), eq(commitments.liabilityId, id), ne(commitments.status, "ended")));
+    for (const before of schedules) {
+      const open = await tx
+        .select({ id: commitmentOccurrences.id })
+        .from(commitmentOccurrences)
+        .where(and(eq(commitmentOccurrences.commitmentId, before.id), eq(commitmentOccurrences.status, "scheduled")));
+      const after = await this.commitments.setStatus(tx, ctx, before, "ended");
+      const mark = cause === "paid_off" ? { endedBy: ENDED_BY_PAYOFF, cancelledOccurrenceIds: open.map((row) => row.id) } : {};
+      await this.audit.record(tx, ctx, { action: "commitment.ended", entityType: "commitment", entityId: before.id, before, after: { ...after, ...mark } });
+    }
+  }
+
+  /**
+   * Starts again the schedules that ended when the debt was paid off, now that
+   * something is owed again. Each returns as it was, late installments
+   * included; one a person ended (or a cancelled debt ended) stays ended.
+   */
+  private async restartSchedules(tx: Executor, ctx: WorkspaceContext, id: string) {
+    const ended = await tx
+      .select()
+      .from(commitments)
+      .where(and(eq(commitments.workspaceId, ctx.workspaceId), eq(commitments.liabilityId, id), eq(commitments.status, "ended")));
+    for (const before of ended) {
+      const [change] = await tx
+        .select({ before: auditLogs.before, after: auditLogs.after })
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.workspaceId, ctx.workspaceId),
+            eq(auditLogs.entityType, "commitment"),
+            eq(auditLogs.entityId, before.id),
+            sql`${auditLogs.before}->>'status' is distinct from ${auditLogs.after}->>'status'`,
+          ),
+        )
+        .orderBy(desc(auditLogs.createdAt))
+        .limit(1);
+      const mark = change?.after as { endedBy?: string; cancelledOccurrenceIds?: string[] } | null | undefined;
+      if (mark?.endedBy !== ENDED_BY_PAYOFF) continue;
+      const previous = change?.before as { status: "active" | "paused"; nextDueDate: Day | null };
+      if (mark.cancelledOccurrenceIds?.length) {
+        await tx
+          .update(commitmentOccurrences)
+          .set({ status: "scheduled" })
+          .where(
+            and(
+              eq(commitmentOccurrences.commitmentId, before.id),
+              inArray(commitmentOccurrences.id, mark.cancelledOccurrenceIds),
+              eq(commitmentOccurrences.status, "cancelled"),
+            ),
+          );
+      }
+      await tx.update(commitments).set({ status: previous.status, nextDueDate: previous.nextDueDate }).where(eq(commitments.id, before.id));
+      const after = await this.commitments.syncNext(tx, ctx, before.id);
+      await this.audit.record(tx, ctx, { action: "commitment.resumed", entityType: "commitment", entityId: before.id, before, after });
+    }
+  }
+
+  /** An installment recorded from its commitment may have paid the liability off. */
+  private async onInstallmentPaid(event: DomainEvent) {
+    const commitmentId = typeof event.payload.commitmentId === "string" ? event.payload.commitmentId : null;
+    if (!commitmentId || !event.workspaceId) return;
+    const ctx = await systemContext(event.workspaceId);
+    if (!ctx) return;
+    const [commitment] = await db
+      .select({ liabilityId: commitments.liabilityId })
+      .from(commitments)
+      .where(and(eq(commitments.id, commitmentId), eq(commitments.workspaceId, ctx.workspaceId)));
+    const id = commitment?.liabilityId;
+    if (!id) return;
+    await db.transaction(async (tx) => {
+      await lockRow(tx, liabilities, ctx.workspaceId, id);
+      const view = await this.persistStatus(tx, ctx, id);
+      if (view?.status === "paid_off") await this.endSchedules(tx, ctx, id, "paid_off");
+    });
+  }
+
+  /** A payment voided or corrected may leave a paid-off liability owed again. */
+  private async onPaymentChanged(event: DomainEvent) {
+    const transactionId = typeof event.payload.transactionId === "string" ? event.payload.transactionId : null;
+    if (!transactionId || !event.workspaceId) return;
+    const [transaction] = await db
+      .select({ liabilityId: transactions.liabilityId, direction: transactions.direction })
+      .from(transactions)
+      .where(and(eq(transactions.id, transactionId), eq(transactions.workspaceId, event.workspaceId)));
+    const id = transaction?.liabilityId;
+    if (!id || transaction.direction !== "out") return;
+    const ctx = await systemContext(event.workspaceId);
+    if (!ctx) return;
+    await db.transaction(async (tx) => {
+      await lockRow(tx, liabilities, ctx.workspaceId, id);
+      const view = await this.persistStatus(tx, ctx, id);
+      if (view?.status === "paid_off" && view.storedStatus !== "paid_off") await this.endSchedules(tx, ctx, id, "paid_off");
+      if (view?.status === "active" || view?.status === "overdue") await this.restartSchedules(tx, ctx, id);
+    });
+  }
+
   /** Stores computed statuses for the whole workspace (daily job). Returns how many changed. */
-  async syncStatuses(ctx: WorkspaceContext, exec: Executor = db): Promise<number> {
-    const views = await this.find(ctx, {}, exec);
+  async syncStatuses(ctx: WorkspaceContext): Promise<number> {
+    const views = await this.find(ctx);
     let changed = 0;
     for (const view of views) {
       if (view.status === view.storedStatus) continue;
-      await exec
-        .update(liabilities)
-        .set({ status: view.status })
-        .where(and(eq(liabilities.id, view.id), eq(liabilities.workspaceId, ctx.workspaceId)));
-      changed += 1;
+      await db.transaction(async (tx) => {
+        // Read again under the lock: a payment may have been recorded or voided meanwhile.
+        await lockRow(tx, liabilities, ctx.workspaceId, view.id);
+        const now = await this.persistStatus(tx, ctx, view.id);
+        if (!now || now.status === now.storedStatus) return;
+        if (now.status === "paid_off") await this.endSchedules(tx, ctx, view.id, "paid_off");
+        changed += 1;
+      });
     }
     return changed;
   }
@@ -424,12 +556,20 @@ export class LiabilitiesService {
   /**
    * Adds a liability. `receivedIntoAccountId` records the borrowed principal
    * as a `loan` in; the stored opening outstanding is then reduced by the
-   * principal (never below zero) so the outstanding is what was stated, not
-   * twice it. `schedule` creates a loan-payment commitment.
+   * principal so the outstanding is what was stated, not twice it. A stated
+   * outstanding below the principal is refused: part of it was already repaid,
+   * and those repayments have to be recorded for the figures to add up. `schedule` creates a loan-payment commitment.
    */
   async create(ctx: WorkspaceContext, raw: z.input<typeof liabilityInput>) {
     const input = liabilityInput.parse(raw);
     const day = todayFor(ctx);
+    if (input.receivedIntoAccountId && input.openingOutstanding < input.principal) {
+      const received = formatMoney(input.principal, input.currency);
+      throw unprocessable(
+        `The money received (${received}) is more than what is still owed (${formatMoney(input.openingOutstanding, input.currency)}). Enter ${received} as still owed, then record what was already paid back.`,
+        "outstanding_below_received",
+      );
+    }
     const id = await db.transaction(async (tx) => {
       await assertInWorkspace(tx, counterparties, ctx.workspaceId, [input.counterpartyId], "Counterparty");
       await assertInWorkspace(tx, projects, ctx.workspaceId, [input.projectId], "Project");
@@ -444,7 +584,7 @@ export class LiabilitiesService {
       } else if (!counterpartyId && counterpartyName) {
         counterpartyId = (await this.counterparties.findOrCreate(tx, ctx.workspaceId, counterpartyName, COUNTERPARTY_KIND[fields.kind]))?.id ?? null;
       }
-      const openingOutstanding = receivedIntoAccountId ? Math.max(0, fields.openingOutstanding - fields.principal) : fields.openingOutstanding;
+      const openingOutstanding = receivedIntoAccountId ? fields.openingOutstanding - fields.principal : fields.openingOutstanding;
       const [row] = await tx
         .insert(liabilities)
         .values({ workspaceId: ctx.workspaceId, ...fields, counterpartyId, counterpartyName, openingOutstanding })
@@ -535,7 +675,13 @@ export class LiabilitiesService {
       const changes = { ...fields, ...(status ? { status: status === "cancelled" ? ("cancelled" as const) : ("active" as const) } : {}) };
       if (Object.keys(changes).length) await tx.update(liabilities).set(changes).where(eq(liabilities.id, id));
       await this.persistStatus(tx, ctx, id);
-      await this.audit.record(tx, ctx, { action: "liability.updated", entityType: "liability", entityId: id, before, after: await this.get(ctx, id, tx) });
+      const after = await this.get(ctx, id, tx);
+      if (after.status !== before.status) {
+        if (after.status === "paid_off") await this.endSchedules(tx, ctx, id, "paid_off");
+        else if (after.status === "cancelled") await this.endSchedules(tx, ctx, id, "closed");
+        else if (before.status === "paid_off") await this.restartSchedules(tx, ctx, id);
+      }
+      await this.audit.record(tx, ctx, { action: "liability.updated", entityType: "liability", entityId: id, before, after });
     });
     return this.detail(ctx, id);
   }
@@ -552,6 +698,13 @@ export class LiabilitiesService {
           linked.map((row) => ({ path: "transactionId", message: row.id })),
         );
       }
+      await this.endSchedules(tx, ctx, id, "closed");
+      await this.unsettleInstallments(
+        tx,
+        ctx,
+        id,
+        linked.map((row) => row.id),
+      );
       for (const row of linked) await this.transactions.void(ctx, row.id, `Liability ${before.name} deleted`, { exec: tx });
       await tx.delete(liabilities).where(eq(liabilities.id, id));
       await this.audit.record(tx, ctx, {
@@ -563,6 +716,35 @@ export class LiabilitiesService {
       });
       return { deleted: true, voidedTransactionIds: linked.map((row) => row.id) };
     });
+  }
+
+  /**
+   * Cancels the installments these transactions settled, before they are
+   * voided with their liability. Left as paid, the voided payment would make
+   * planning owe the installment again and restart the ended schedule.
+   */
+  private async unsettleInstallments(tx: Executor, ctx: WorkspaceContext, id: string, transactionIds: string[]) {
+    if (!transactionIds.length) return;
+    const settled = await tx
+      .select()
+      .from(commitmentOccurrences)
+      .innerJoin(commitments, eq(commitments.id, commitmentOccurrences.commitmentId))
+      .where(
+        and(
+          eq(commitmentOccurrences.workspaceId, ctx.workspaceId),
+          inArray(commitmentOccurrences.transactionId, transactionIds),
+          eq(commitments.liabilityId, id),
+        ),
+      );
+    for (const { commitment_occurrence: before } of settled) {
+      const [after] = await tx
+        .update(commitmentOccurrences)
+        .set({ status: "cancelled", paidOn: null, paidAmount: null, transactionId: null })
+        .where(eq(commitmentOccurrences.id, before.id))
+        .returning();
+      await this.inbox.resolveForEntity(ctx.workspaceId, before.commitmentId, ["price_change"], ctx.userId, tx);
+      await this.audit.record(tx, ctx, { action: "commitment.payment_reverted", entityType: "commitment_occurrence", entityId: before.id, before, after });
+    }
   }
 
   /**
@@ -637,6 +819,7 @@ export class LiabilitiesService {
         interestTransactionId = transaction.id;
       }
       const after = await this.persistStatus(tx, ctx, id);
+      if (after?.status === "paid_off") await this.endSchedules(tx, ctx, id, "paid_off");
       await this.audit.record(tx, ctx, {
         action: "liability.payment_recorded",
         entityType: "liability",

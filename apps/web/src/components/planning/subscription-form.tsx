@@ -116,7 +116,7 @@ export function SubscriptionFormDialog({ open, onOpenChange, subscription, onSav
     setAccountId(s?.accountId ?? null);
     setCategoryId(s?.categoryId ?? null);
     setProjectId(s?.projectId ?? null);
-    setReminderOffsets(s?.reminderOffsets?.length ? s.reminderOffsets : null);
+    setReminderOffsets(s?.reminderOffsets ?? null);
     setNotes(s?.notes ?? "");
     setRecordPurchase(false);
     setPurchaseAccountId(null);

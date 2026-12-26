@@ -8,6 +8,7 @@ import {
   investmentMetrics,
   investmentUpdate,
   valuationInput,
+  valueAfterFlows,
 } from "@financeos/core";
 import { type InvestmentQuery, investmentQuery } from "@financeos/core/contracts/wealth-extra";
 import { Inject, Injectable } from "@nestjs/common";
@@ -26,7 +27,7 @@ import { dayOf, mapSeries, RateBook, restate } from "./support.js";
 
 export type InvestmentRow = typeof investments.$inferSelect;
 export type InvestmentValuationRow = typeof investmentValuations.$inferSelect;
-export type DatedInvestmentFlow = InvestmentFlow & { date: Day; transactionId: string };
+export type DatedInvestmentFlow = InvestmentFlow & { date: Day; transactionId: string; recordedAt: Date };
 export type InvestmentWithFlows = {
   row: InvestmentRow;
   /** Posted `investment` transactions, restated in the investment's currency, oldest first. */
@@ -47,7 +48,7 @@ type BaseFigures = {
 export type InvestmentView = InvestmentRow & {
   /** In the investment's currency, from core `investmentMetrics`. */
   metrics: InvestmentMetrics;
-  /** What net worth counts: the latest valuation, or the cost basis when there is none. */
+  /** What net worth counts: the latest valuation with money moved since, or the cost basis when there is none. */
   value: number;
   valueSource: "valuation" | "cost_basis";
   /** The same figures in the base currency at today's rate; null when no rate exists. */
@@ -80,16 +81,35 @@ export function investmentStart(row: InvestmentRow, timezone: string): Day {
 }
 
 /**
- * An investment's value on a past day: the latest valuation on or before it,
- * else the cost basis invested by then. Null when it did not exist yet or had
- * been closed.
+ * The value on a day from the latest valuation by then: money added or taken
+ * out since is added or subtracted, because the other side of it already
+ * changed an account. On the valuation's own day, what was recorded after it
+ * counts as moved since.
+ */
+export function valuedAsOf(
+  item: InvestmentWithFlows,
+  valuations: InvestmentValuationRow[],
+  asOf: Day,
+): { value: number; valuedAt: Day; movedSince: boolean } | null {
+  const latest = valuations.filter((valuation) => valuation.date <= asOf).at(-1);
+  if (!latest) return null;
+  const since = item.flows.filter(
+    (flow) => flow.date <= asOf && (flow.date > latest.date || (flow.date === latest.date && flow.recordedAt.getTime() > latest.createdAt.getTime())),
+  );
+  return { value: valueAfterFlows(latest.value, since), valuedAt: latest.date, movedSince: since.length > 0 };
+}
+
+/**
+ * An investment's value on a past day: from the latest valuation on or before
+ * it, else the cost basis invested by then. Null when it did not exist yet or
+ * had been closed.
  */
 export function investmentValueAsOf(
   item: InvestmentWithFlows,
   valuations: InvestmentValuationRow[],
   asOf: Day,
   timezone: string,
-): { value: number; source: "valuation" | "cost_basis"; valuedAt: Day | null } | null {
+): { value: number; source: "valuation" | "cost_basis"; valuedAt: Day | null; movedSince: boolean } | null {
   const start = investmentStart(item.row, timezone);
   const flows = item.flows.filter((flow) => flow.date <= asOf);
   const known = valuations.filter((valuation) => valuation.date <= asOf);
@@ -98,10 +118,10 @@ export function investmentValueAsOf(
     const closedOn = item.flows.at(-1)?.date ?? dayOf(item.row.updatedAt, timezone);
     if (closedOn <= asOf) return null;
   }
-  const latest = known.at(-1);
-  if (latest) return { value: latest.value, source: "valuation", valuedAt: latest.date };
+  const valued = valuedAsOf(item, known, asOf);
+  if (valued) return { ...valued, source: "valuation" };
   const metrics = investmentMetrics({ openingCostBasis: start <= asOf ? item.row.openingCostBasis : 0, flows, currentValue: null });
-  return { value: metrics.costBasis, source: "cost_basis", valuedAt: null };
+  return { value: metrics.costBasis, source: "cost_basis", valuedAt: null, movedSince: false };
 }
 
 function portfolio(items: InvestmentView[]): PortfolioTotals {
@@ -168,6 +188,7 @@ export class InvestmentsService {
         baseCurrency: transactions.baseCurrency,
         date: transactions.date,
         costBasis: transactions.costBasis,
+        createdAt: transactions.createdAt,
       })
       .from(transactions)
       .where(
@@ -192,7 +213,14 @@ export class InvestmentsService {
           unconverted += 1;
           continue;
         }
-        flows.push({ direction: tx.direction, amount: restated.amount, costBasis: restated.costBasis, date: tx.date, transactionId: tx.id });
+        flows.push({
+          direction: tx.direction,
+          amount: restated.amount,
+          costBasis: restated.costBasis,
+          date: tx.date,
+          transactionId: tx.id,
+          recordedAt: tx.createdAt,
+        });
       }
       return { row, flows, unconverted };
     });
@@ -202,10 +230,20 @@ export class InvestmentsService {
     const day = todayFor(ctx);
     const rates = new RateBook(this.fx, ctx.workspaceId);
     const loaded = await this.withFlows(ctx, rows);
+    const valuations = await this.allValuations(
+      ctx,
+      rows.map((row) => row.id),
+    );
     return Promise.all(
-      loaded.map(async ({ row, flows, unconverted }) => {
-        const metrics = investmentMetrics({ openingCostBasis: row.openingCostBasis, flows, currentValue: row.currentValue });
-        const value = row.currentValue ?? metrics.costBasis;
+      loaded.map(async (item) => {
+        const { row, flows, unconverted } = item;
+        const valued = valuedAsOf(
+          item,
+          valuations.filter((valuation) => valuation.investmentId === row.id),
+          day,
+        );
+        const metrics = investmentMetrics({ openingCostBasis: row.openingCostBasis, flows, currentValue: valued?.value ?? null });
+        const value = valued?.value ?? metrics.costBasis;
         const convert = (amount: number) => rates.convert(amount, row.currency, ctx.baseCurrency, day);
         const baseValue = await convert(value);
         const base: BaseFigures | null =
@@ -224,9 +262,9 @@ export class InvestmentsService {
           ...row,
           metrics,
           value,
-          valueSource: row.currentValue === null ? ("cost_basis" as const) : ("valuation" as const),
+          valueSource: valued ? ("valuation" as const) : ("cost_basis" as const),
           base,
-          valuationOutdated: Boolean(row.valuedAt && lastFlowDate && lastFlowDate > row.valuedAt),
+          valuationOutdated: valued?.movedSince ?? false,
           lastFlowDate,
           flowCount: flows.length,
           unconvertedFlows: unconverted,
@@ -327,12 +365,18 @@ export class InvestmentsService {
         const value = currentValue ?? before.currentValue;
         if (value !== null) await this.recordValuation(tx, ctx, after, value, valuedAt ?? todayFor(ctx), "Currency changed");
         else await tx.update(investments).set({ currentValue: null, valuedAt: null }).where(eq(investments.id, id));
-      } else if (typeof currentValue === "number" && (currentValue !== before.currentValue || valuedAt)) {
+      } else if (typeof currentValue === "number" && (currentValue !== before.currentValue || valuedAt || (await this.movedSinceValued(tx, ctx, before)))) {
         await this.recordValuation(tx, ctx, after, currentValue, valuedAt ?? todayFor(ctx), null);
       }
       await this.audit.record(tx, ctx, { action: "investment.updated", entityType: "investment", entityId: id, before, after: await this.get(ctx, id, tx) });
     });
     return this.detail(ctx, id);
+  }
+
+  /** Whether the value shown is no longer the last valuation itself, so stating that figure again is new. */
+  private async movedSinceValued(tx: Executor, ctx: WorkspaceContext, row: InvestmentRow): Promise<boolean> {
+    const [item] = await this.withFlows(ctx, [row], tx);
+    return Boolean(item && valuedAsOf(item, await this.allValuations(ctx, [row.id], tx), todayFor(ctx))?.movedSince);
   }
 
   async remove(ctx: WorkspaceContext, id: string, options: { voidLinked?: boolean } = {}) {
@@ -364,7 +408,7 @@ export class InvestmentsService {
    * A contribution (`out` of the account into the holding) or a withdrawal
    * (`in`), recorded as an `investment` transaction — never an expense or
    * income. A withdrawal may state the cost basis it releases; without one it
-   * is treated as a return of capital.
+   * returns the capital still invested, and anything above that is gain.
    */
   async recordFlow(ctx: WorkspaceContext, id: string, raw: z.input<typeof investmentFlowInput>) {
     const input = investmentFlowInput.parse(raw);

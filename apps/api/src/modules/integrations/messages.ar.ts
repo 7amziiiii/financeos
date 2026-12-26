@@ -13,6 +13,8 @@ const EXACT: Record<string, string> = {
   "This integration is disconnected. Reconnect it with new credentials.": "هذا التطبيق غير مربوط. أعد ربطه ببيانات دخول جديدة.",
   "The sync was interrupted before it finished": "توقف جلب البيانات قبل أن يكتمل",
   "The last sync was interrupted; it will retry": "توقف جلب البيانات قبل أن يكتمل، وسنحاول مرة أخرى",
+  "The plan doesn't include connections, so syncing is paused. Upgrade to Pro to start it again.":
+    "باقتك لا تشمل ربط التطبيقات، لذلك توقف جلب البيانات. انتقل إلى باقة Pro ليعود.",
   "Another sync of this integration was already running": "كنا نجلب البيانات من هذا التطبيق في الوقت نفسه",
   "The sync failed": "لم ننجح في جلب البيانات",
   "The stored credentials cannot be decrypted (was ENCRYPTION_KEY changed?). Reconnect this integration.":

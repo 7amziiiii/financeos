@@ -77,6 +77,52 @@ describe("recurring detection", () => {
     const tx = ["2025-01-05", "2025-02-05", "2025-03-05"].map((date, i) => ({ id: String(i), date, amount: 1000, merchant: "Gym" }));
     expect(detectRecurring(tx, "2026-09-26")).toHaveLength(0);
   });
+
+  const monthlyFrom = (merchant: string, day: string, amount: number) =>
+    ["05", "06", "07", "08", "09"].map((month) => ({ id: `${merchant}-${month}`, date: `2026-${month}-${day}`, amount, merchant }));
+
+  it("keeps two companies apart when their names start with the same word", () => {
+    for (const [first, second] of [
+      ["شركة الكهرباء", "شركة المياه"],
+      ["شركة الاتصالات الفلسطينية", "شركة الكهرباء الفلسطينية"],
+      ["City Power", "City Water"],
+    ] as const) {
+      for (const secondDay of ["20", "05"]) {
+        const found = detectRecurring([...monthlyFrom(first, "05", 20_000), ...monthlyFrom(second, secondDay, 8_000)], "2026-09-26");
+        expect(found.map((c) => [c.merchant, c.cadence, c.typicalAmount, c.occurrences]).sort()).toEqual(
+          [
+            [first, "monthly", 20_000, 5],
+            [second, "monthly", 8_000, 5],
+          ].sort(),
+        );
+        expect(new Set(found.map((c) => c.key)).size).toBe(2);
+      }
+    }
+  });
+
+  it("does not let a bare first word join two companies", () => {
+    const stray = { id: "stray", date: "2026-08-11", amount: 5_000, merchant: "شركة" };
+    const found = detectRecurring([...monthlyFrom("شركة الكهرباء", "05", 20_000), ...monthlyFrom("شركة المياه", "20", 8_000), stray], "2026-09-26");
+    expect(found.map((c) => c.typicalAmount).sort()).toEqual([20_000, 8_000]);
+  });
+
+  it("still finds one steady payment whose text is worded differently each time, but not a mix of companies", () => {
+    const worded = (names: string[], amounts: number[]) =>
+      monthlyFrom("x", "05", 0).map((row, index) => ({ ...row, merchant: names[index] as string, amount: amounts[index] as number }));
+    const rent = worded(["Rent May", "Rent June", "Rent July", "Rent August", "Rent September"], [50_000, 50_000, 50_000, 50_000, 50_000]);
+    expect(detectRecurring(rent, "2026-09-26")).toMatchObject([{ key: "rent", cadence: "monthly", typicalAmount: 50_000, occurrences: 5 }]);
+    const mix = worded(["شركة الكهرباء", "شركة المياه", "شركة النور", "شركة التأمين", "شركة الاتصالات"], [20_000, 8_000, 35_000, 3_000, 12_000]);
+    expect(detectRecurring(mix, "2026-09-26")).toEqual([]);
+    // Two companies paid on the same days, too few times each to be a pattern.
+    const sameDays = [...monthlyFrom("شركة الكهرباء", "05", 10_000).slice(-2), ...monthlyFrom("شركة المياه", "05", 11_000).slice(-2)];
+    expect(detectRecurring(sameDays, "2026-09-26")).toEqual([]);
+  });
+
+  it("still groups one merchant whose bank text changes with every charge, under its old key", () => {
+    const codes = ["P1A2B3C4", "P9X8Y7Z6", "P5Q4R3S2", "P7T6U5V4", "P2W3E4R5"];
+    const tx = monthlyFrom("SPOTIFY", "05", 2_000).map((row, index) => ({ ...row, merchant: `SPOTIFY ${codes[index]}` }));
+    expect(detectRecurring(tx, "2026-09-26")).toMatchObject([{ key: "spotify", cadence: "monthly", occurrences: 5 }]);
+  });
 });
 
 describe("anomalies", () => {
@@ -147,6 +193,38 @@ describe("cash forecast", () => {
     expect(forecast.events).toHaveLength(2);
     const last = forecast.days[9];
     expect(last && last.high - last.low).toBeGreaterThan(forecast.days[0] ? forecast.days[0].high - forecast.days[0].low : 0);
+  });
+
+  it("counts what is due today, and late payments placed on today, before the first projected day", () => {
+    const forecast = forecastCash({
+      startBalance: 100_000,
+      today: "2026-09-26",
+      horizonDays: 5,
+      dailyDiscretionary: 0,
+      dailyDeviation: 0,
+      events: [
+        { date: "2026-09-26", amount: -90_000, label: "Late rent", kind: "commitment", certainty: "confirmed" },
+        { date: "2026-09-27", amount: 200_000, label: "Salary", kind: "income", certainty: "expected" },
+      ],
+    });
+    expect(forecast).toMatchObject({ startBalance: 100_000, endBalance: 210_000, scheduledIn: 200_000, scheduledOut: 90_000 });
+    // Tomorrow's salary must not hide today's low point.
+    expect(forecast.lowest).toEqual({ date: "2026-09-26", balance: 10_000 });
+    expect(forecast.days).toHaveLength(5);
+    expect(forecast.days[0]?.balance).toBe(210_000);
+  });
+
+  it("does not let income expected today hide a balance that is low now", () => {
+    const forecast = forecastCash({
+      startBalance: 1_000,
+      today: "2026-09-26",
+      horizonDays: 5,
+      dailyDiscretionary: 0,
+      dailyDeviation: 0,
+      events: [{ date: "2026-09-26", amount: 50_000, label: "Salary", kind: "income", certainty: "expected" }],
+    });
+    expect(forecast.endBalance).toBe(51_000);
+    expect(forecast.lowest).toEqual({ date: "2026-09-26", balance: 1_000 });
   });
 });
 

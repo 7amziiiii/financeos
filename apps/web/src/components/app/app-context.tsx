@@ -2,11 +2,16 @@
 
 import type { MoneyFormatOptions } from "@financeos/core";
 import { useRouter } from "next/navigation";
-import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { clientApi } from "@/lib/api/client";
 import type { CurrentWorkspace, Me } from "@/lib/api/types";
+import { claimWorkspaceCookie, showWorkspace } from "@/lib/api/workspace";
+import { authClient } from "@/lib/auth-client";
 import { formatMoney } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
+import { invalidateApiCache } from "@/lib/use-api";
+
+const RENEW_SESSION_MS = 60 * 60 * 1000;
 
 type AppContextValue = {
   me: Me;
@@ -23,7 +28,58 @@ type AppContextValue = {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+/** Keeps this tab on the workspace it shows while other tabs open different ones. */
+function useShownWorkspace(id: string) {
+  // While rendering, before the forms inside: they read the cached lists as they open, sooner than
+  // the clean-up of the previous workspace runs. The app shell mounts anew for each workspace.
+  useState(() => invalidateApiCache());
+  // A layout effect: children fetch in their own effects, which run after it.
+  useLayoutEffect(() => {
+    const hide = showWorkspace(id);
+    return () => {
+      hide();
+      // The cached lists are this workspace's.
+      invalidateApiCache();
+    };
+  }, [id]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: claims again when the workspace on screen changes
+  useEffect(() => {
+    claimWorkspaceCookie();
+    window.addEventListener("focus", claimWorkspaceCookie);
+    document.addEventListener("visibilitychange", claimWorkspaceCookie);
+    return () => {
+      window.removeEventListener("focus", claimWorkspaceCookie);
+      document.removeEventListener("visibilitychange", claimWorkspaceCookie);
+    };
+  }, [id]);
+}
+
+/**
+ * Extends the session of someone who uses the app. Only a call from the
+ * browser can: the renewed cookie has to come back to it, and pages are
+ * rendered on the server.
+ */
+function useSessionRenewal() {
+  useEffect(() => {
+    let last = 0;
+    const renew = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < RENEW_SESSION_MS) return;
+      last = Date.now();
+      void authClient.getSession({ query: { disableCookieCache: true } }).catch(() => undefined);
+    };
+    renew();
+    window.addEventListener("focus", renew);
+    document.addEventListener("visibilitychange", renew);
+    return () => {
+      window.removeEventListener("focus", renew);
+      document.removeEventListener("visibilitychange", renew);
+    };
+  }, []);
+}
+
 export function AppProvider({ me, workspace, children }: { me: Me; workspace: CurrentWorkspace; children: ReactNode }) {
+  useShownWorkspace(workspace.id);
+  useSessionRenewal();
   const { locale: activeLocale, setLocale } = useLocale();
   const router = useRouter();
   // Only a change of the saved preference re-applies it: depending on the active language would undo an unsaved choice.

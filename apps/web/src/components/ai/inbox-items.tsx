@@ -331,6 +331,9 @@ function DuplicateCompare({ item, canWrite }: { item: InboxItemView; canWrite: b
   const { data, loading } = useApi<TransactionPage>("/transactions", { ids: ids.join(","), status: "draft,pending,posted,void", pageSize: 2 });
   const [busy, setBusy] = useState<string | null>(null);
   const rows = ids.map((id) => data?.items.find((t) => t.id === id) ?? null);
+  // A deleted transaction cannot be the one to keep. A deleted draft is gone from the list altogether.
+  const gone = (index: number) => Boolean(data) && (!rows[index] || rows[index]?.status === "void");
+  const canKeep = (which: "keep_first" | "keep_second" | "keep_both") => item.actions.includes(which);
 
   const keep = async (keepWhich: "both" | "first" | "second") => {
     setBusy(keepWhich);
@@ -352,7 +355,10 @@ function DuplicateCompare({ item, canWrite }: { item: InboxItemView; canWrite: b
           tx ? (
             <div key={tx.id} className="space-y-1 rounded-lg border border-border bg-background p-3 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-muted-foreground">{index === 0 ? t("ai.inboxItems.first") : t("ai.inboxItems.second")}</span>
+                <span className="font-medium text-muted-foreground">
+                  {index === 0 ? t("ai.inboxItems.first") : t("ai.inboxItems.second")}
+                  {gone(index) && ` · ${t("ai.inboxItems.alreadyDeleted")}`}
+                </span>
                 <span className={cn("text-sm font-semibold tabular-nums", tx.direction === "in" && "text-money-in")}>{money(tx.amount, tx.currency)}</span>
               </div>
               <p className="truncate text-sm">{tx.counterpartyName ?? tx.merchant ?? tx.description ?? "—"}</p>
@@ -368,6 +374,10 @@ function DuplicateCompare({ item, canWrite }: { item: InboxItemView; canWrite: b
                 <ExternalLink className="size-3" />
               </Link>
             </div>
+          ) : gone(index) ? (
+            <p key={ids[index] ?? index} className="rounded-lg border border-border bg-background p-3 text-xs text-muted-foreground">
+              {index === 0 ? t("ai.inboxItems.first") : t("ai.inboxItems.second")} · {t("ai.inboxItems.alreadyDeleted")}
+            </p>
           ) : (
             <Skeleton key={ids[index] ?? index} className={cn("h-28 rounded-lg", !loading && "animate-none")} />
           ),
@@ -380,15 +390,21 @@ function DuplicateCompare({ item, canWrite }: { item: InboxItemView; canWrite: b
       )}
       {canWrite && (
         <div className="flex flex-wrap gap-1.5">
-          <Button size="xs" variant="outline" loading={busy === "first"} disabled={busy !== null} onClick={() => void keep("first")}>
-            {t("ai.inboxItems.keepFirst")}
-          </Button>
-          <Button size="xs" variant="outline" loading={busy === "second"} disabled={busy !== null} onClick={() => void keep("second")}>
-            {t("ai.inboxItems.keepSecond")}
-          </Button>
-          <Button size="xs" variant="ghost" loading={busy === "both"} disabled={busy !== null} onClick={() => void keep("both")}>
-            {t("ai.inboxItems.keepBothTheyreDifferent")}
-          </Button>
+          {canKeep("keep_first") && (
+            <Button size="xs" variant="outline" loading={busy === "first"} disabled={busy !== null || gone(0)} onClick={() => void keep("first")}>
+              {t("ai.inboxItems.keepFirst")}
+            </Button>
+          )}
+          {canKeep("keep_second") && (
+            <Button size="xs" variant="outline" loading={busy === "second"} disabled={busy !== null || gone(1)} onClick={() => void keep("second")}>
+              {t("ai.inboxItems.keepSecond")}
+            </Button>
+          )}
+          {canKeep("keep_both") && (
+            <Button size="xs" variant="ghost" loading={busy === "both"} disabled={busy !== null} onClick={() => void keep("both")}>
+              {t("ai.inboxItems.keepBothTheyreDifferent")}
+            </Button>
+          )}
         </div>
       )}
     </div>

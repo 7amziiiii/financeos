@@ -89,6 +89,7 @@ export const planningUi = {
     cashAccountMany: "الحسابات: {count}",
     cashHint: "من {from} إلى {to} · {status} · {accounts}",
     openingCash: "المال في البداية",
+    rowAccountsAdded: "+ حسابات أضفتها",
     rowIncome: "+ الدخل",
     rowExpenses: "− المصروفات",
     rowRefunds: "± مبالغ رجعت",

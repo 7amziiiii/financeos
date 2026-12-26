@@ -37,9 +37,9 @@ export function firstDueDate(schedule: Schedule, today: Day): Day | null {
   return nextDueOnOrAfter(schedule, maxDay(schedule.startDate, today));
 }
 
-/** Per-commitment offsets override the workspace defaults. */
+/** Per-commitment offsets override the workspace defaults; an empty list means no reminders. */
 export function reminderOffsetsFor(ctx: Pick<WorkspaceContext, "settings">, row: { reminderOffsets: number[] | null }): number[] {
-  if (row.reminderOffsets?.length) return row.reminderOffsets;
+  if (row.reminderOffsets) return row.reminderOffsets;
   if (ctx.settings.reminderOffsets?.length) return ctx.settings.reminderOffsets;
   return DEFAULT_REMINDER_OFFSETS;
 }

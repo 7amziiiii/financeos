@@ -550,7 +550,7 @@ const integrations = {
     differencesUsuallyMeanDraftsStillWaiting:
       "Differences usually mean drafts still waiting for review, or history before the connection started. Reconcile from the account page.",
     open: "Open",
-    retryingFromWhereItStopped: "Retrying from where it stopped",
+    retryingFromWhereItStopped: "Trying this sync again",
     aSyncIsAlreadyRunning: "A sync is already running",
     syncRun: "Sync run",
     startedDetail: "· started",

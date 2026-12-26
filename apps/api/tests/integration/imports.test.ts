@@ -238,6 +238,61 @@ describe("CSV statements", () => {
     expect(usd).toMatchObject({ amount: 1_299, accountAmount: 158_478, baseCurrency: "BDT" });
   });
 
+  it("follows the amount's sign and the debit and credit columns, not a Type that only says payment", async () => {
+    const types = async (csv: string[]) => {
+      const uploaded = await upload("card.csv", csv.join("\n"));
+      const previewed = await preview(uploaded.batch.id, uploaded.suggestedMapping, uploaded.suggestedOptions);
+      expect(previewed.counts).toMatchObject({ invalid: 0 });
+      const { items } = await imports.rows(user.personal, uploaded.batch.id, { page: 1, pageSize: 10 });
+      return items.map((r) => [r.normalized?.type, r.normalized?.signedAmount]);
+    };
+    // A card export: the header row maps Type by itself.
+    expect(
+      await types([
+        "Transaction Date,Description,Category,Type,Amount",
+        "09/05/2026,Payment Thank You,,Payment,500.00",
+        "09/06/2026,SHOP,,Sale,-20.00",
+        "09/07/2026,Invoice 7,,Paid,75.00",
+      ]),
+    ).toEqual([
+      ["income", 50_000],
+      ["expense", -2_000],
+      ["income", 7_500],
+    ]);
+    expect(await types(["Date,Description,Type,Amount", "2026-09-05,Customer A,payment,300.00"])).toEqual([["income", 30_000]]);
+    expect(
+      await types([
+        "Date,Description,Type,Debit,Credit",
+        "2026-09-05,Customer B,Payment,,410.00",
+        "2026-09-06,Refund,Expense,,15.00",
+        "2026-09-07,Fee,Credit,9.00,",
+        "2026-09-08,Laptop returned,Asset purchase,,60.00",
+      ]),
+    ).toEqual([
+      ["income", 41_000],
+      ["income", 1_500],
+      ["expense", -900],
+      ["income", 6_000],
+    ]);
+  });
+
+  it("still reads the direction from DR/CR and income/expense words beside plain amounts", async () => {
+    const uploaded = await upload(
+      "drcr.csv",
+      [
+        "Date,Description,Type,Amount",
+        "2026-09-05,Rent,DR,900.00",
+        "2026-09-06,Salary,CR,1200.00",
+        "2026-09-07,Reversal,DR,-20.00",
+        "2026-09-08,Food,Expense,30.00",
+        "2026-09-09,كهرباء,مدين,40.00",
+      ].join("\n"),
+    );
+    await preview(uploaded.batch.id, uploaded.suggestedMapping, uploaded.suggestedOptions);
+    const { items } = await imports.rows(user.personal, uploaded.batch.id, { page: 1, pageSize: 10 });
+    expect(items.map((r) => r.normalized?.direction)).toEqual(["out", "in", "out", "out", "out"]);
+  });
+
   it("explains that PDFs go to AI capture and rejects old Excel files", async () => {
     await expect(upload("statement.pdf", Buffer.from("%PDF-1.7 fake"), "application/pdf")).rejects.toMatchObject({
       status: 422,

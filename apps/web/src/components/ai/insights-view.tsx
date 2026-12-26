@@ -15,6 +15,7 @@ import { percentText } from "@/lib/format";
 import { formatMonth } from "@/lib/format-client";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
+import { handOff } from "./hand-off";
 import { transactionsHref, usd } from "./shared";
 
 type Period = { range: { from: string; to: string }; statement: Statement; categories: CategoryShare[] };
@@ -58,7 +59,7 @@ export function InsightsView({
     income: point.income,
     expenses: point.expenses,
   }));
-  const question = encodeURIComponent(isBusiness ? t("ai.insightsView.costsPrompt") : t("ai.insightsView.spendingPrompt"));
+  const question = isBusiness ? t("ai.insightsView.costsPrompt") : t("ai.insightsView.spendingPrompt");
 
   return (
     <div className="flex flex-col gap-4">
@@ -67,7 +68,7 @@ export function InsightsView({
           <h1 className="text-xl font-semibold">{t("ai.insightsView.insights")}</h1>
           <p className="text-sm text-muted-foreground">{t("ai.insightsView.comparison", { current: span, previous: priorSpan })}</p>
         </div>
-        <Button size="sm" variant="outline" render={<Link href={`/ai/copilot?q=${question}`} />}>
+        <Button size="sm" variant="outline" render={<Link href={`/ai/copilot?q=${encodeURIComponent(question)}`} onClick={() => handOff("ask", question)} />}>
           <Bot className="size-3.5" />
           {t("ai.insightsView.askTheCopilot")}
         </Button>

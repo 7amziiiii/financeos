@@ -1,8 +1,8 @@
-import { type BillingInterval, type BillingStatus, PLAN_IDS, type PlanId, uuidv7 } from "@financeos/core";
+import { type BillingInterval, type BillingStatus, PLAN_IDS, type PlanId, type PublicPlan, uuidv7 } from "@financeos/core";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { and, eq, or } from "drizzle-orm";
-import { badRequest, unprocessable } from "../../common/errors.js";
-import { db } from "../../db/index.js";
+import { badRequest, DomainError, unprocessable } from "../../common/errors.js";
+import { db, type Executor } from "../../db/index.js";
 import { billingPayments, billingSubscriptions, users } from "../../db/schema/index.js";
 import { env } from "../../env.js";
 import { localeForUser, pick } from "../../i18n/locale.js";
@@ -11,13 +11,14 @@ import { appLink, sendEmail } from "../system/email.service.js";
 import { type BillingConfig, loadBillingConfig } from "./billing-config.js";
 import type { SubscriptionRow } from "./entitlements.service.js";
 import { BILLING_FETCH, type BillingFetch, formEncode } from "./http.js";
-import { PaymentsService } from "./payments.service.js";
+import { type PaymentRow, PaymentsService } from "./payments.service.js";
 import { addInterval, fromUnix } from "./periods.js";
+import { holdsCardSubscription, holdsPrepaidPeriod } from "./subscription-state.js";
 
 const STRIPE_API = "https://api.stripe.com/v1";
 
 type StripeObject = Record<string, unknown> & { id: string };
-type StripeEvent = { id: string; type: string; created: number; data: { object: StripeObject } };
+type StripeEvent = { id: string; type: string; created: number; data: { object: StripeObject; previous_attributes?: Record<string, unknown> } };
 
 const str = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
 const num = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
@@ -27,6 +28,26 @@ const obj = (value: unknown): Record<string, unknown> =>
 const idOf = (value: unknown): string | null => str(value) ?? str(obj(value).id);
 const planOf = (value: unknown): PlanId | null => (PLAN_IDS.includes(value as PlanId) ? (value as PlanId) : null);
 const intervalOf = (value: unknown): BillingInterval | null => (value === "month" || value === "year" ? value : null);
+
+/** The price of a subscription's only item. */
+const priceOf = (subscription: Record<string, unknown>) => obj(obj((obj(subscription.items).data as unknown[] | undefined)?.[0]).price);
+
+/** The plan a price is marked with in Stripe: metadata `plan`, or a lookup key such as "pro" or "business_yearly". */
+const taggedPlan = (price: Record<string, unknown>) => planOf(obj(price.metadata).plan) ?? planOf(str(price.lookup_key)?.split(/[^a-z]/)[0]);
+
+/** The one plan offered at this price, if exactly one is. */
+export function planAtPrice(plans: Record<PlanId, PublicPlan>, price: Record<string, unknown>): PlanId | null {
+  const { interval, interval_count: every } = obj(price.recurring);
+  if (every !== undefined && every !== 1) return null;
+  const currency = str(price.currency)?.toUpperCase();
+  const matches = Object.values(plans).filter((plan) =>
+    plan.prices.some((p) => p.amount > 0 && p.amount === price.unit_amount && p.currency === currency && p.interval === interval),
+  );
+  return matches.length === 1 ? (matches[0]?.id ?? null) : null;
+}
+
+/** Subscriptions that can never be charged again. */
+const ENDED = ["canceled", "incomplete_expired"];
 
 export const successUrl = () => appLink("/settings/billing?checkout=success");
 export const cancelUrl = () => appLink("/settings/billing?checkout=canceled");
@@ -62,7 +83,9 @@ export class StripeService {
     if (!response.ok) {
       const message = str(obj(json.error).message) ?? `HTTP ${response.status}`;
       this.logger.warn(`Stripe ${method} ${path} failed: ${message}`);
-      throw unprocessable(`Stripe: ${message}`, "stripe_error");
+      // 404 when the missing id is in the path, 400 with this code when it is a parameter.
+      const missing = response.status === 404 || obj(json.error).code === "resource_missing";
+      throw unprocessable(`Stripe: ${message}`, missing ? "stripe_not_found" : "stripe_error");
     }
     return json as T;
   }
@@ -165,10 +188,40 @@ export class StripeService {
     return { url };
   }
 
-  /** Ends the card subscription straight away, with no further charges (the account is being deleted). */
-  async cancelNow(config: BillingConfig, row: SubscriptionRow) {
-    if (!row.providerSubscriptionId) return;
-    await this.call(config.stripe.secretKey, "DELETE", `/subscriptions/${encodeURIComponent(row.providerSubscriptionId)}`);
+  /** Ends the card subscription straight away, with no further charges (the account is being deleted). One that already ended is fine. */
+  async cancelNow(config: BillingConfig, subscriptionId: string) {
+    const path = `/subscriptions/${encodeURIComponent(subscriptionId)}`;
+    try {
+      await this.call(config.stripe.secretKey, "DELETE", path);
+    } catch (error) {
+      const current = await this.call(config.stripe.secretKey, "GET", path).catch(() => null);
+      if (!ENDED.includes(str(current?.status) ?? "")) throw error;
+    }
+  }
+
+  /** Every subscription of a customer that Stripe may still charge, whether or not it is the one saved here. */
+  async runningSubscriptions(config: BillingConfig, customerId: string): Promise<string[]> {
+    try {
+      const list = await this.call<{ data?: StripeObject[] }>(config.stripe.secretKey, "GET", "/subscriptions", { customer: customerId, limit: 100 });
+      return (list.data ?? []).filter((s) => !ENDED.includes(str(s.status) ?? "")).map((s) => s.id);
+    } catch (error) {
+      if (error instanceof DomainError && error.code === "stripe_not_found") return [];
+      throw error;
+    }
+  }
+
+  /**
+   * Whether a saved card subscription can still be charged. Its last event may
+   * have been lost, so Stripe is asked; without an answer it counts as running.
+   */
+  async stillRunning(config: BillingConfig, row: SubscriptionRow): Promise<boolean> {
+    if (!holdsCardSubscription(row)) return false;
+    try {
+      const subscription = await this.call(config.stripe.secretKey, "GET", `/subscriptions/${encodeURIComponent(row.providerSubscriptionId)}`);
+      return !ENDED.includes(str(subscription.status) ?? "");
+    } catch (error) {
+      return !(error instanceof DomainError && error.code === "stripe_not_found");
+    }
   }
 
   /** Cancels at the end of the period (or takes that back). */
@@ -214,13 +267,13 @@ export class StripeService {
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted":
-        await this.onSubscription(object, event, now);
+        await this.onSubscription(config, object, event, now);
         return { received: true, handled: true };
       case "invoice.paid":
-        await this.onInvoicePaid(object, now);
+        await this.onInvoicePaid(object, event, now);
         return { received: true, handled: true };
       case "invoice.payment_failed":
-        await this.onInvoiceFailed(config, object, now);
+        await this.onInvoiceFailed(config, object, event, now);
         return { received: true, handled: true };
       default:
         return { received: true, handled: false };
@@ -262,28 +315,44 @@ export class StripeService {
       return;
     }
     const invoiceId = idOf(session.invoice);
-    await this.payments.markPaid(payment.id, { providerPaymentId: invoiceId, amount, paidAt: now });
+    await this.payments.markPaid(payment.id, { providerPaymentId: invoiceId, amount, paidAt: now }, (paid, tx) => this.activate(session, paid, now, tx));
+  }
+
+  /** Puts the user on the plan a checkout session paid for. */
+  private async activate(session: StripeObject, payment: PaymentRow, now: Date, tx: Executor) {
+    const metadata = obj(session.metadata);
     const plan = payment.plan ?? planOf(metadata.plan);
     const interval = payment.interval ?? intervalOf(metadata.interval) ?? "month";
     if (!plan) return;
     const subscriptionId = idOf(session.subscription);
-    const row = await this.payments.subscriptionOf(payment.userId);
-    // A subscription event may already have set the exact period; keep it.
-    const known =
-      row && subscriptionId && row.providerSubscriptionId === subscriptionId && row.status === "active" && row.currentPeriodEnd && row.currentPeriodEnd > now;
-    await this.payments.upsertSubscription(payment.userId, {
-      plan,
-      status: "active",
-      provider: "stripe",
-      interval,
-      providerCustomerId: idOf(session.customer) ?? row?.providerCustomerId ?? null,
-      providerSubscriptionId: subscriptionId ?? row?.providerSubscriptionId ?? null,
-      ...(known ? {} : { currentPeriodStart: now, currentPeriodEnd: addInterval(now, interval) }),
-      trialEndsAt: null,
-      cancelAtPeriodEnd: false,
-      canceledAt: null,
-      metadataPatch: { pastDueAt: undefined },
-    });
+    const row = await this.payments.subscriptionOf(payment.userId, tx);
+    // The subscription's own events came first and say more (exact period, canceled, ended); keep what they set.
+    if (row?.provider === "stripe" && row.plan !== "free" && subscriptionId && row.providerSubscriptionId === subscriptionId) return;
+    if (holdsCardSubscription(row) || holdsPrepaidPeriod(row, now)) {
+      // Checkout refuses this; it takes a payment page opened earlier. Leave a trace of what was replaced.
+      this.logger.warn(
+        `Subscription ${subscriptionId} of user ${payment.userId} replaces ${row.provider} plan ${row.plan} (${row.providerSubscriptionId ?? "prepaid"}, until ${row.currentPeriodEnd?.toISOString() ?? "changed"})`,
+      );
+    }
+    await this.payments.upsertSubscription(
+      payment.userId,
+      {
+        plan,
+        status: "active",
+        provider: "stripe",
+        interval,
+        providerCustomerId: idOf(session.customer) ?? row?.providerCustomerId ?? null,
+        providerSubscriptionId: subscriptionId ?? row?.providerSubscriptionId ?? null,
+        currentPeriodStart: now,
+        currentPeriodEnd: addInterval(now, interval),
+        trialEndsAt: null,
+        cancelAtPeriodEnd: false,
+        canceledAt: null,
+        // What was remembered about an earlier subscription says nothing about this one.
+        metadataPatch: { pastDueAt: undefined, stripeEventAt: undefined, stripePriceId: undefined, planFromPrice: undefined },
+      },
+      tx,
+    );
   }
 
   /** The subscription row a Stripe object belongs to: by subscription id, then customer, then the user in its metadata. */
@@ -307,7 +376,7 @@ export class StripeService {
     );
   }
 
-  private async onSubscription(subscription: StripeObject, event: StripeEvent, now: Date) {
+  private async onSubscription(config: BillingConfig, subscription: StripeObject, event: StripeEvent, now: Date) {
     const metadata = obj(subscription.metadata);
     const customerId = idOf(subscription.customer);
     const row = await this.rowFor({ subscriptionId: subscription.id, customerId, userId: str(metadata.userId) });
@@ -324,17 +393,37 @@ export class StripeService {
       this.logger.warn(`${event.type} for ${subscription.id}: no matching user`);
       return;
     }
+    const stripeStatus = str(subscription.status);
+    const own = row?.providerSubscriptionId === subscription.id;
+    if (!own) {
+      // Another subscription of the same customer: its end says nothing about the saved plan, nor does anything else while that plan is running.
+      const ended = event.type === "customer.subscription.deleted" || ENDED.includes(stripeStatus ?? "");
+      if (ended || holdsCardSubscription(row) || holdsPrepaidPeriod(row, now)) {
+        const message = `${event.type} for ${subscription.id} ignored: not the saved subscription of user ${userId}`;
+        if (ended) this.logger.log(message);
+        else this.logger.warn(`${message}, who may be charged twice`);
+        return;
+      }
+    }
     // Events can arrive out of order: never let an older one undo a newer one.
     const lastEventAt = num(row?.metadata?.stripeEventAt);
     if (lastEventAt !== null && event.created < lastEventAt) return;
 
     const item = obj((obj(subscription.items).data as unknown[] | undefined)?.[0]);
-    const price = obj(item.price);
-    const plan = planOf(metadata.plan) ?? row?.plan ?? null;
+    const price = priceOf(subscription);
+    // The portal changes the price but not our metadata, which goes on naming the plan first bought.
+    const priceId = str(price.id);
+    const lastPriceId = own ? str(row?.metadata?.stripePriceId) : null;
+    const previousPriceId = str(priceOf(event.data.previous_attributes ?? {}).id);
+    const repriced = priceId !== null && [lastPriceId, previousPriceId].some((id) => id !== null && id !== priceId);
+    const pricedPlan = taggedPlan(price) ?? (repriced ? planAtPrice(config.plans, price) : null);
+    if (repriced && !pricedPlan) this.logger.warn(`${subscription.id} moved to price ${priceId}, which matches no plan; its plan is unchanged`);
+    const planFromPrice = pricedPlan !== null || (own && row?.metadata?.planFromPrice === true);
+    const plan = pricedPlan ?? (own && (repriced || planFromPrice) ? row.plan : (planOf(metadata.plan) ?? row?.plan ?? null));
+    const remembered = { stripeEventAt: event.created, planFromPrice: planFromPrice || undefined, stripePriceId: priceId ?? lastPriceId ?? undefined };
     const interval = intervalOf(obj(price.recurring).interval) ?? intervalOf(metadata.interval) ?? row?.interval ?? null;
     const periodStart = fromUnix(subscription.current_period_start ?? item.current_period_start);
     const periodEnd = fromUnix(subscription.current_period_end ?? item.current_period_end);
-    const stripeStatus = str(subscription.status);
 
     if (event.type === "customer.subscription.deleted") {
       await this.payments.upsertSubscription(userId, {
@@ -346,7 +435,7 @@ export class StripeService {
         currentPeriodEnd: fromUnix(subscription.ended_at) ?? periodEnd ?? now,
         cancelAtPeriodEnd: false,
         canceledAt: fromUnix(subscription.canceled_at) ?? now,
-        metadataPatch: { stripeEventAt: event.created },
+        metadataPatch: remembered,
       });
       return;
     }
@@ -384,7 +473,7 @@ export class StripeService {
       canceledAt:
         status === "canceled" ? (fromUnix(subscription.canceled_at) ?? now) : subscription.cancel_at_period_end === true ? (row?.canceledAt ?? now) : null,
       metadataPatch: {
-        stripeEventAt: event.created,
+        ...remembered,
         pastDueAt: status === "past_due" ? (str(row?.metadata?.pastDueAt) ?? now.toISOString()) : undefined,
       },
     });
@@ -393,14 +482,23 @@ export class StripeService {
   private invoiceIds(invoice: StripeObject) {
     const parent = obj(obj(invoice.parent).subscription_details);
     const legacy = obj(invoice.subscription_details);
+    const metadata = { ...obj(legacy.metadata), ...obj(parent.metadata) };
     return {
       subscriptionId: idOf(invoice.subscription) ?? idOf(parent.subscription),
       customerId: idOf(invoice.customer),
-      userId: str(obj(parent.metadata).userId) ?? str(obj(legacy.metadata).userId),
+      userId: str(metadata.userId),
+      plan: planOf(metadata.plan),
+      interval: intervalOf(metadata.interval),
     };
   }
 
-  private async onInvoicePaid(invoice: StripeObject, now: Date) {
+  /** A subscription event created after `event` was already handled: the saved status is newer. */
+  private outdated(row: SubscriptionRow, event: StripeEvent) {
+    const lastEventAt = num(row.metadata?.stripeEventAt);
+    return lastEventAt !== null && event.created < lastEventAt;
+  }
+
+  private async onInvoicePaid(invoice: StripeObject, event: StripeEvent, now: Date) {
     const ids = this.invoiceIds(invoice);
     if (!ids.subscriptionId) return;
     const row = await this.rowFor(ids);
@@ -410,6 +508,7 @@ export class StripeService {
     const periodStart = fromUnix(period.start);
     const periodEnd = fromUnix(period.end);
     const receiptUrl = str(invoice.hosted_invoice_url);
+    const own = row.providerSubscriptionId === ids.subscriptionId;
 
     if (invoice.billing_reason === "subscription_create") {
       // The first payment is recorded from its checkout session; add the invoice link to it.
@@ -428,8 +527,8 @@ export class StripeService {
           providerRef: invoice.id,
           providerPaymentId: idOf(invoice.payment_intent) ?? idOf(invoice.charge),
           purpose: "plan",
-          plan: row.plan,
-          interval: row.interval,
+          plan: own ? row.plan : (ids.plan ?? row.plan),
+          interval: own ? row.interval : (ids.interval ?? row.interval),
           amount,
           currency: str(invoice.currency) ?? "usd",
           status: "paid",
@@ -440,19 +539,31 @@ export class StripeService {
         if (payment) await this.payments.sendReceipt(payment);
       }
     }
+    // The money is recorded either way, but only the saved subscription, while it runs, decides the plan.
+    if (!own || row.status === "canceled" || this.outdated(row, event)) return;
     const extend = periodEnd && (!row.currentPeriodEnd || periodEnd > row.currentPeriodEnd);
     await this.payments.upsertSubscription(row.userId, {
-      status: row.status === "canceled" && !row.cancelAtPeriodEnd ? row.status : "active",
-      providerSubscriptionId: ids.subscriptionId,
+      status: "active",
       ...(extend ? { currentPeriodEnd: periodEnd, ...(periodStart ? { currentPeriodStart: periodStart } : {}) } : {}),
       metadataPatch: { pastDueAt: undefined, failedInvoiceNotified: undefined },
     });
   }
 
-  private async onInvoiceFailed(config: BillingConfig, invoice: StripeObject, now: Date) {
+  private async onInvoiceFailed(config: BillingConfig, invoice: StripeObject, event: StripeEvent, now: Date) {
     const ids = this.invoiceIds(invoice);
     const row = await this.rowFor(ids);
-    if (!row) return;
+    if (!row || !ids.subscriptionId || row.providerSubscriptionId !== ids.subscriptionId || row.status === "canceled") return;
+    // Stripe retries deliveries for days: the invoice may have been paid, or the subscription settled, since this was sent.
+    if (row.status !== "past_due" && this.outdated(row, event)) return;
+    const paid = await db.$count(
+      billingPayments,
+      and(
+        eq(billingPayments.provider, "stripe"),
+        eq(billingPayments.status, "paid"),
+        or(eq(billingPayments.providerRef, invoice.id), eq(billingPayments.providerPaymentId, invoice.id)),
+      ),
+    );
+    if (paid > 0) return;
     const alreadyNotified = row.metadata?.failedInvoiceNotified === invoice.id;
     await this.payments.upsertSubscription(row.userId, {
       status: "past_due",

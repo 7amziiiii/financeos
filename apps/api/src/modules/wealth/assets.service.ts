@@ -49,6 +49,9 @@ export const linkedTransactionColumns = {
   metadata: transactions.metadata,
 };
 
+/** The note on the valuation a sale or disposal records. */
+const SALE_NOTES = { sold: "Sold", disposed: "Disposed" } as const;
+
 @Injectable()
 export class AssetsService {
   constructor(
@@ -222,17 +225,25 @@ export class AssetsService {
       if (fields.status === "owned") Object.assign(fields, { soldOn: null, soldAmount: null });
       if (fields.status && fields.status !== "owned" && !(fields.soldOn ?? before.soldOn)) fields.soldOn = todayFor(ctx);
       const [row] = Object.keys(fields).length ? await tx.update(assets).set(fields).where(eq(assets.id, id)).returning() : [before];
+      const undoneSale = fields.status === "owned" && before.status !== "owned" ? await this.removeSaleValuation(tx, before) : null;
+      const held = undoneSale ? await this.get(ctx, id, tx) : before;
       if (currencyChanged) {
         // Old valuations were in the old currency: the history restarts.
         await tx.delete(assetValuations).where(eq(assetValuations.assetId, id));
-        await this.recordValuation(tx, ctx, row as AssetRow, currentValue ?? before.currentValue, valuedAt ?? todayFor(ctx), "Currency changed");
-      } else if (currentValue !== undefined && (currentValue !== before.currentValue || valuedAt)) {
+        await this.recordValuation(tx, ctx, row as AssetRow, currentValue ?? held.currentValue, valuedAt ?? todayFor(ctx), "Currency changed");
+      } else if (currentValue !== undefined && (currentValue !== held.currentValue || valuedAt)) {
         await this.recordValuation(tx, ctx, row as AssetRow, currentValue, valuedAt ?? todayFor(ctx), null);
-      } else if (valuedAt && valuedAt !== before.valuedAt) {
-        await this.recordValuation(tx, ctx, row as AssetRow, before.currentValue, valuedAt, null);
+      } else if (valuedAt && valuedAt !== held.valuedAt) {
+        await this.recordValuation(tx, ctx, row as AssetRow, held.currentValue, valuedAt, null);
       }
       const after = await this.get(ctx, id, tx);
-      await this.audit.record(tx, ctx, { action: "asset.updated", entityType: "asset", entityId: id, before, after });
+      await this.audit.record(tx, ctx, {
+        action: "asset.updated",
+        entityType: "asset",
+        entityId: id,
+        before: undoneSale ? { ...before, valuation: undoneSale } : before,
+        after,
+      });
     });
     return this.detail(ctx, id);
   }
@@ -299,6 +310,31 @@ export class AssetsService {
       .limit(1);
     if (latest) await tx.update(assets).set({ currentValue: latest.value, valuedAt: latest.date }).where(eq(assets.id, assetId));
     else await tx.update(assets).set({ valuedAt: null }).where(eq(assets.id, assetId));
+  }
+
+  /**
+   * Undoing a sale takes back the valuation the sale recorded, so the asset
+   * returns to the value it had before.
+   */
+  private async removeSaleValuation(tx: Executor, sold: AssetRow): Promise<AssetValuationRow | null> {
+    if (sold.status === "owned" || !sold.soldOn || sold.soldAmount === null) return null;
+    const [recorded] = await tx
+      .select()
+      .from(assetValuations)
+      .where(
+        and(
+          eq(assetValuations.assetId, sold.id),
+          eq(assetValuations.date, sold.soldOn),
+          eq(assetValuations.value, sold.soldAmount),
+          eq(assetValuations.note, SALE_NOTES[sold.status]),
+        ),
+      )
+      .orderBy(desc(assetValuations.createdAt))
+      .limit(1);
+    if (!recorded) return null;
+    await tx.delete(assetValuations).where(eq(assetValuations.id, recorded.id));
+    await this.refreshCurrent(tx, sold.id);
+    return recorded;
   }
 
   async addValuation(ctx: WorkspaceContext, id: string, raw: z.input<typeof valuationInput>) {
@@ -373,7 +409,7 @@ export class AssetsService {
         proceedsTransactionId = transaction.id;
       }
       await tx.update(assets).set({ status: input.status, soldOn: input.date, soldAmount: input.amount }).where(eq(assets.id, id));
-      await this.recordValuation(tx, ctx, before, input.amount, input.date, input.status === "sold" ? "Sold" : "Disposed");
+      await this.recordValuation(tx, ctx, before, input.amount, input.date, SALE_NOTES[input.status]);
       const after = await this.get(ctx, id, tx);
       await this.audit.record(tx, ctx, {
         action: input.status === "sold" ? "asset.sold" : "asset.disposed",

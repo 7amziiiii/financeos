@@ -129,7 +129,10 @@ export class RemindersService {
         reminderOffsets: offsets,
       },
       today,
-    ).map((alert) => (subscription ? alert : reword(alert, commitment, amountLabel)));
+    )
+      // No reminder days: nothing is sent. A missed payment is still listed in the inbox.
+      .filter((alert) => offsets.length > 0 || alert.kind === "unconfirmed")
+      .map((alert) => (subscription ? alert : reword(alert, commitment, amountLabel)));
 
     const href = subscription ? links.subscription(subscription.id) : links.commitment(commitment.id);
     let notifications = 0;
@@ -145,17 +148,19 @@ export class RemindersService {
       });
     for (const alert of alerts) {
       const ar = copyFor(alert);
-      notifications += await this.notifications.notify({
-        workspaceId: ctx.workspaceId,
-        kind: alert.kind === "renewal" ? (subscription ? "renewal" : "payment_due") : alert.kind,
-        severity: alert.severity,
-        title: (locale) => pick(locale, { en: alert.title, ar: ar.title }),
-        body: (locale) => pick(locale, { en: alert.body, ar: ar.body }),
-        link: href,
-        entityType: subscription ? "subscription" : "commitment",
-        entityId: subscription?.id ?? commitment.id,
-        dedupeKey: `renewal:${occurrence.id}:${alert.kind}:${alert.offset}`,
-      });
+      if (offsets.length) {
+        notifications += await this.notifications.notify({
+          workspaceId: ctx.workspaceId,
+          kind: alert.kind === "renewal" ? (subscription ? "renewal" : "payment_due") : alert.kind,
+          severity: alert.severity,
+          title: (locale) => pick(locale, { en: alert.title, ar: ar.title }),
+          body: (locale) => pick(locale, { en: alert.body, ar: ar.body }),
+          link: href,
+          entityType: subscription ? "subscription" : "commitment",
+          entityId: subscription?.id ?? commitment.id,
+          dedupeKey: `renewal:${occurrence.id}:${alert.kind}:${alert.offset}`,
+        });
+      }
       if (alert.kind === "unconfirmed") {
         const id = await this.inbox.upsert({
           workspaceId: ctx.workspaceId,
@@ -186,6 +191,7 @@ export class RemindersService {
 
   /** A cancelled subscription still gets its access-ends notice, nothing else. */
   private async remindExpiry(ctx: WorkspaceContext, commitment: CommitmentRow, subscription: SubscriptionRow, offsets: number[], today: Day) {
+    if (!offsets.length) return 0;
     const expiry = subscription.expiryDate as Day;
     const alerts = renewalAlerts(
       {

@@ -9,6 +9,7 @@ import { db, type Executor } from "../../db/index.js";
 import { userSettings, users, workspaceInvitations, workspaceMembers, workspaces } from "../../db/schema/index.js";
 import { localeForUser, localesForUsers, pick } from "../../i18n/locale.js";
 import { EntitlementsService } from "../billing/entitlements.service.js";
+import { revokeKeysOf } from "../integrations/public-api/api-keys.service.js";
 import { AuditService } from "../system/audit.service.js";
 import { appLink, EmailService } from "../system/email.service.js";
 import { NotificationsService } from "../system/notify.service.js";
@@ -140,6 +141,8 @@ export class TeamsService {
         before: { userId: target.userId, email: target.email, role: target.role },
         after: { userId: target.userId, email: target.email, role },
       });
+      // Only owners and admins hold API keys. Someone made an admin starts without the ones from before.
+      await revokeKeysOf(tx, this.audit, ctx, target.userId);
       return { ...target, role: row.role };
     });
   }
@@ -162,6 +165,7 @@ export class TeamsService {
         entityId: target.id,
         before: { userId: target.userId, email: target.email, role: target.role },
       });
+      await revokeKeysOf(tx, this.audit, ctx, target.userId);
     });
     return { removed: true };
   }
@@ -174,10 +178,12 @@ export class TeamsService {
     return db.transaction(async (tx) => {
       const [row] = await tx
         .delete(workspaceMembers)
-        .where(and(eq(workspaceMembers.workspaceId, ctx.workspaceId), eq(workspaceMembers.userId, userId)))
+        // Someone who was made the owner a moment ago must stay: nobody else would own the workspace.
+        .where(and(eq(workspaceMembers.workspaceId, ctx.workspaceId), eq(workspaceMembers.userId, userId), ne(workspaceMembers.role, "owner")))
         .returning();
-      if (!row) throw notFound("Membership");
+      if (!row) throw conflict("Your role in this workspace changed meanwhile. Reload and try again.", "member_changed");
       await this.audit.record(tx, ctx, { action: "member.left", entityType: "member", entityId: row.id, before: { userId, role: row.role } });
+      await revokeKeysOf(tx, this.audit, ctx, userId);
       return { left: true, workspaceId: await fallbackWorkspace(userId, tx) };
     });
   }
@@ -209,7 +215,15 @@ export class TeamsService {
         .where(and(eq(workspaceMembers.workspaceId, ctx.workspaceId), eq(workspaceMembers.userId, ownerId), eq(workspaceMembers.role, "owner")))
         .returning({ id: workspaceMembers.id });
       if (!previous) throw conflict("Ownership changed meanwhile. Reload and try again.", "ownership_changed");
-      await tx.update(workspaceMembers).set({ role: "owner" }).where(eq(workspaceMembers.id, target.memberId));
+      const [next] = await tx
+        .update(workspaceMembers)
+        .set({ role: "owner" })
+        .where(eq(workspaceMembers.id, target.memberId))
+        .returning({ id: workspaceMembers.id });
+      // They left or were removed meanwhile: the owner stays the owner.
+      if (!next) throw conflict("This person is no longer in the workspace. Reload and try again.", "member_changed");
+      // As when someone is made an admin: keys from an earlier role don't come back. An admin's own keep working.
+      if (target.role !== "admin") await revokeKeysOf(tx, this.audit, ctx, targetUserId);
       await this.audit.record(tx, ctx, {
         action: "workspace.ownership_transferred",
         entityType: "workspace",
@@ -543,6 +557,8 @@ export class TeamsService {
       }
       await rememberActiveWorkspace(user.id, found.id, tx);
       const ctx = contextFor(found, { userId: user.id, actorType: "user", role, ip });
+      // Joining again does not bring back a key from an earlier membership.
+      if (!existing) await revokeKeysOf(tx, this.audit, ctx, user.id);
       await this.audit.record(tx, ctx, {
         action: "member.joined",
         entityType: "member",

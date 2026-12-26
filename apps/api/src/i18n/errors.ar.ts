@@ -77,6 +77,12 @@ export const ERROR_MESSAGES_AR: Readonly<Record<string, string>> = {
   "This person's role changed meanwhile. Reload and try again.": "تغيّر نوع عضوية هذا الشخص قبل قليل. أعد فتح الصفحة وحاول مرة أخرى.",
   "Ownership changed meanwhile. Reload and try again.": "انتقل الدفتر إلى شخص آخر قبل قليل. أعد فتح الصفحة وحاول مرة أخرى.",
   "You already own this workspace": "أنت صاحب هذا الدفتر",
+  "Your role in this workspace changed meanwhile. Reload and try again.": "تغيّر نوع عضويتك في هذا الدفتر قبل قليل. أعد فتح الصفحة وحاول مرة أخرى.",
+  "This person is no longer in the workspace. Reload and try again.": "هذا الشخص لم يعد في الدفتر. أعد فتح الصفحة وحاول مرة أخرى.",
+  "You can't open this workspace any more, so nothing was changed. Reload the page.": "لم يعد بإمكانك فتح هذا الدفتر، ولم يتغيّر فيه شيء. أعد فتح الصفحة.",
+  "You are the only administrator of this service. Make someone else an administrator before you delete your account.":
+    "أنت المدير الوحيد للتطبيق. اجعل شخصاً آخر مديراً أولاً، ثم احذف حسابك.",
+  "You opened someone else's account to look at it. You can't change anything in it.": "فتحت حساب شخص آخر لتراه فقط. لا يمكنك تغيير شيء فيه.",
   "You own workspaces other people still use. Transfer their ownership or delete them before deleting your account.":
     "لديك دفاتر يستخدمها آخرون. انقلها إلى شخص آخر أو احذفها قبل حذف حسابك.",
   "This person owns workspaces other people still use. Those need a new owner (or to be deleted) first.":
@@ -142,6 +148,10 @@ export const ERROR_MESSAGES_AR: Readonly<Record<string, string>> = {
   "A category cannot be its own parent": "لا يمكن وضع التصنيف داخل نفسه",
   "Posted captures cannot be discarded": "لا يمكن تجاهل هذه الإضافة لأن معاملاتها سُجّلت",
   "This duplicate is already settled": "اخترت من قبل أي المعاملتين تبقى",
+  "One of these two transactions is already deleted, so there is nothing left to choose": "إحدى المعاملتين محذوفة من قبل، فلم يبقَ ما تختاره",
+  "The transaction you want to keep was already deleted, so the other one was not touched": "المعاملة التي تريد إبقاءها محذوفة من قبل، لذلك لم نحذف الأخرى",
+  "You already track this payment": "أضفت هذه الدفعة من قبل، وهي ما زالت موجودة",
+  "This suggestion is already settled. Reopen it to track it.": "انتهيت من هذا الاقتراح من قبل. أعده إلى القائمة أولاً لتضيفه.",
   "This capture is still being read": "ما زلنا نقرأ ما أضفته. انتظر قليلاً",
   "This goal is archived": "هذا الهدف مخفي",
   "The currency of an account with transactions cannot change": "لا يمكن تغيير عملة حساب فيه معاملات",
@@ -185,6 +195,10 @@ export const ERROR_MESSAGES_AR: Readonly<Record<string, string>> = {
   "SSLCommerz isn't set up on this server": "الدفع عبر SSLCommerz غير جاهز بعد",
   "Card payments aren't available": "الدفع بالبطاقة غير متاح",
   "You already pay by card. Change or cancel the plan from Manage billing.": "أنت تدفع بالبطاقة الآن. غيّر الباقة أو ألغها من «إدارة الدفع».",
+  "Your last card payment didn't go through and may be tried again. Change your card in Manage billing, or cancel there first, so you don't pay twice.":
+    "لم تنجح آخر دفعة بالبطاقة، وقد نحاول أخذها مرة أخرى. غيّر البطاقة من «إدارة الدفع»، أو ألغِ الاشتراك من هناك أولًا، حتى لا تدفع مرتين.",
+  "This person pays by card, and the card would still be charged. Cancel their subscription in Stripe first.":
+    "هذا الشخص يدفع بالبطاقة، وسيستمر أخذ المال منها. ألغِ اشتراكه في Stripe أولًا.",
   "A cancelled subscription cannot be paused": "لا يمكن إيقاف اشتراك ملغى مؤقتاً",
   "This subscription is already cancelled": "هذا الاشتراك ملغى بالفعل",
   "This payment was cancelled": "أُلغيت هذه الدفعة",
@@ -309,6 +323,18 @@ export const ERROR_PATTERNS_AR: ReadonlyArray<readonly [RegExp, string]> = [
   [/^No yearly price in (\S+) is set for (.+)$/, "لا يوجد سعر سنوي بعملة $1 لباقة $2"],
   [/^Two credit packs are called "(.+)"$/, 'يوجد حزمتان باسم "$1"'],
   [
+    /^Your (.+) plan is already paid until (\S+)\. Pay by card after that day, so you don't lose the time you paid for\.$/,
+    "باقتك $1 مدفوعة حتى $2. ادفع بالبطاقة بعد هذا اليوم، حتى لا تضيع عليك المدة التي دفعت ثمنها.",
+  ],
+  [
+    /^Your (.+) plan is already paid until (\S+)\. Change to another plan after that day, so you don't lose the time you paid for\.$/,
+    "باقتك $1 مدفوعة حتى $2. غيّر الباقة بعد هذا اليوم، حتى لا تضيع عليك المدة التي دفعت ثمنها.",
+  ],
+  [
+    /^Your (.+) plan has no end date, so there is nothing to pay for\. Ask an admin if you want to change it\.$/,
+    "باقتك $1 ليس لها تاريخ انتهاء، فلا يوجد ما تدفعه. إذا أردت تغييرها، اطلب ذلك من مدير المنصة.",
+  ],
+  [
     /^Your card subscription couldn't be cancelled \((.+)\)\. Try again, or cancel it in Plan & billing first\.$/s,
     "لم نستطع إلغاء الاشتراك المدفوع بالبطاقة ($1). حاول مرة أخرى، أو ألغِه أولًا من «الباقة والدفع».",
   ],
@@ -321,6 +347,10 @@ export const ERROR_PATTERNS_AR: ReadonlyArray<readonly [RegExp, string]> = [
   [
     /^([\d,]+) files are stored in this bucket and won't open without these settings\..+$/,
     "يوجد $1 ملف في مكان التخزين هذا، ولن تفتح بدون هذه الإعدادات. انسخها إلى تخزين الخادم أولًا، أو احذف الإعدادات على أي حال.",
+  ],
+  [
+    /^([\d,]+) files are in the bucket you use now and won't open from a different one\..+$/,
+    "يوجد $1 ملف في مكان التخزين الحالي، ولن تفتح من مكان آخر. أبقِ المكان الحالي. إذا نسختها بنفسك إلى المكان الجديد، فاحذف هذه الإعدادات أولًا ثم احفظ الجديدة.",
   ],
   [/^Invalid credentials: (.+)$/s, "بيانات الدخول غير صحيحة: $1"],
   [/^Invalid config: (.+)$/s, "الإعدادات غير صحيحة: $1"],
@@ -352,6 +382,10 @@ export const ERROR_PATTERNS_AR: ReadonlyArray<readonly [RegExp, string]> = [
   [
     /^The principal part \((.+)\) is more than the outstanding (.+)\. Record the difference as interest or pay less\.$/,
     "ما ستدفعه من الدين ($1) أكبر من الباقي عليك $2. سجّل الفرق كفائدة أو ادفع أقل.",
+  ],
+  [
+    /^The money received \((.+)\) is more than what is still owed \((.+)\)\. Enter (.+) as still owed, then record what was already paid back\.$/,
+    "المال الذي استلمته ($1) أكبر من الباقي عليك ($2). اكتب أن الباقي عليك $3، ثم سجّل ما دفعته من قبل.",
   ],
   [
     /^The cost basis released \((.+)\) is more than what is still invested \((.+)\)$/,

@@ -88,7 +88,7 @@ export const holdingsUi = {
     amount: "المبلغ",
     date: "التاريخ",
     costOfTaken: "كم دفعت في الجزء الذي سحبته؟",
-    costHint: "اختياري. باقٍ في الاستثمار {amount}. إذا تركته فارغًا نعتبر المبلغ كله من مالك الذي وضعته، دون ربح.",
+    costHint: "اختياري. باقٍ في الاستثمار {amount}. إذا تركته فارغًا نحسب أولًا أن مالك رجع إليك، وما زاد عليه فهو ربح.",
     realisedGainLine: "الربح: {amount}",
     realisedLossLine: "الخسارة: {amount}",
     note: "ملاحظة",

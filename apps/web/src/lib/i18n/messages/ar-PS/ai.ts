@@ -389,6 +389,7 @@ const ai = {
     dismiss: "إخفاء",
     reopen: "إعادتها إلى القائمة",
     duplicateRemoved: "أُلغيت المعاملة المكررة",
+    alreadyDeleted: "محذوفة",
     keptBoth2: "بقيت الاثنتان",
     first: "الأولى",
     second: "الثانية",

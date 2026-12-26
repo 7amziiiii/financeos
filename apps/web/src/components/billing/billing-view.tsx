@@ -30,8 +30,8 @@ import { useLocale } from "@/lib/locale-context";
 import { serverCopy } from "@/lib/server-copy";
 import { toast } from "@/lib/toast";
 import { dateText, intlLocale, paymentStatusLabel } from "./labels";
+import { type CheckoutProvider, cardLapsed, firstProvider, isPrepaid, prepaidBlock } from "./plan-choice";
 
-type CheckoutProvider = "stripe" | "sslcommerz";
 type T = ReturnType<typeof useLocale>["t"];
 
 const STATUS_VARIANT: Record<string, "success" | "info" | "warning" | "error" | "secondary"> = {
@@ -136,13 +136,13 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
   const { money } = useApp();
   const { t, locale } = useLocale();
   const ready: CheckoutProvider[] = (["stripe", "sslcommerz"] as const).filter((p) => overview.providers[p]);
-  const [provider, setProvider] = useState<CheckoutProvider | null>(ready[0] ?? null);
+  const [provider, setProvider] = useState<CheckoutProvider | null>(() => firstProvider(ready, overview));
   const [interval, setBillingInterval] = useState<BillingInterval>(overview.interval ?? "month");
   const preferred = (p: CheckoutProvider | null) => {
     const wanted = p === "sslcommerz" ? "BDT" : "USD";
     return overview.currencies.includes(wanted) ? wanted : (overview.currencies[0] ?? wanted);
   };
-  const [currency, setCurrency] = useState(() => preferred(ready[0] ?? null));
+  const [currency, setCurrency] = useState(() => preferred(firstProvider(ready, overview)));
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const numbers = intlLocale(locale);
@@ -232,7 +232,10 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
   const status = overview.status;
   const credits = overview.usage.credits;
   const canCheckout = ready.length > 0 && provider !== null;
-  const prepaid = overview.provider === "sslcommerz" || overview.provider === "manual";
+  const prepaid = isPrepaid(overview);
+  const lapsed = cardLapsed(overview);
+  // Transfers and SSLCommerz add to prepaid time; a card plan can only start after it.
+  const canAddTime = overview.providers.sslcommerz || overview.providers.manual;
   // A live card subscription is changed or cancelled in Stripe's billing portal, not by a second checkout.
   const cardSubscription = overview.hasStripeSubscription && onPaidPlan && overview.status !== "canceled" && overview.status !== "trialing";
   const trialDays = overview.trial.daysLeft ?? 0;
@@ -260,6 +263,10 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
                 </Button>
               )}
             </>
+          ) : lapsed ? (
+            <Button size="sm" variant="outline" loading={busy === "portal"} onClick={() => void action("portal")}>
+              <ExternalLink aria-hidden /> {t("billingUi.view.manageBilling")}
+            </Button>
           ) : undefined
         }
       >
@@ -315,13 +322,28 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
             {t("billingUi.view.paymentFailedBody", { date: dateText(overview.graceEndsAt, locale) })}
           </Callout>
         )}
+        {lapsed && (
+          <Callout
+            tone="danger"
+            title={t("billingUi.view.paymentFailed")}
+            action={
+              <Button size="xs" variant="outline" loading={busy === "portal"} onClick={() => void action("portal")}>
+                {t("billingUi.view.updateCard")}
+              </Button>
+            }
+          >
+            {t("billingUi.view.cardLapsedBody")}
+          </Callout>
+        )}
         {overview.cancelAtPeriodEnd && onPaidPlan && (
           <Callout tone="warn" title={t("billingUi.view.endsOn", { date: dateText(overview.currentPeriodEnd, locale) })}>
             {t("billingUi.view.notRenewing")}
           </Callout>
         )}
         {onPaidPlan && prepaid && !overview.cancelAtPeriodEnd && overview.currentPeriodEnd && (
-          <p className="text-xs text-muted-foreground">{t("billingUi.view.prepaidNote", { date: dateText(overview.currentPeriodEnd, locale) })}</p>
+          <p className="text-xs text-muted-foreground">
+            {t(canAddTime ? "billingUi.view.prepaidNote" : "billingUi.view.prepaidCardNote", { date: dateText(overview.currentPeriodEnd, locale) })}
+          </p>
         )}
 
         <div className="grid gap-2 sm:grid-cols-2">
@@ -449,7 +471,7 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
                     <Button
                       size="sm"
                       variant={current ? "outline" : "default"}
-                      disabled={!canCheckout || !price}
+                      disabled={!canCheckout || !price || prepaidBlock(overview, plan.id, provider) !== null}
                       loading={busy === `plan-${plan.id}`}
                       onClick={() =>
                         provider && void start(`plan-${plan.id}`, { purpose: "plan", plan: plan.id as "pro" | "business", interval, provider, currency })
@@ -468,6 +490,15 @@ export function BillingView({ overview, checkout }: { overview: BillingOverview;
             );
           })}
         </div>
+        {canCheckout && prepaid && (
+          <p className="text-xs text-muted-foreground">
+            {prepaidBlock(overview, overview.plan, provider) === "open"
+              ? t("billingUi.view.prepaidOpen")
+              : t(provider === "stripe" ? "billingUi.view.prepaidCardWait" : "billingUi.view.prepaidSwitchWait", {
+                  date: dateText(overview.currentPeriodEnd, locale),
+                })}
+          </p>
+        )}
         {!canCheckout && (
           <p className="text-xs text-muted-foreground">
             {overview.manualInstructions ? t("billingUi.view.onlineUnavailableManual") : t("billingUi.view.onlineUnavailable")}

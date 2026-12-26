@@ -27,6 +27,15 @@ describe("first admin account", () => {
   beforeAll(resetDatabase);
   afterAll(closeDb);
 
+  it("refuses a name nobody could sign in with, and leaves the database empty for the next try", async () => {
+    for (const name of ["حمزة", "hamza ali", "hamza@"]) {
+      env.BOOTSTRAP_ADMIN_USER = name;
+      await expect(bootstrapAdmin(() => {})).rejects.toThrow(/can't be used to sign in/);
+    }
+    env.BOOTSTRAP_ADMIN_USER = "admin";
+    await expect(db.$count(users)).resolves.toBe(0);
+  });
+
   it("is created on an empty database, can sign in, and is not created twice", async () => {
     await expect(bootstrapAdmin(() => {})).resolves.toBe(true);
     const [user] = await db.select().from(users).where(eq(users.email, "admin@financeos.local"));
@@ -37,6 +46,10 @@ describe("first admin account", () => {
 
     await expect(bootstrapAdmin(() => {})).resolves.toBe(false);
     await expect(db.$count(users)).resolves.toBe(1);
+    // A name that would be refused today never stops an installation that already has users.
+    env.BOOTSTRAP_ADMIN_USER = "hamza ali";
+    await expect(bootstrapAdmin(() => {})).resolves.toBe(false);
+    env.BOOTSTRAP_ADMIN_USER = "admin";
   });
 
   it("cannot be claimed by signing up with a username address", async () => {

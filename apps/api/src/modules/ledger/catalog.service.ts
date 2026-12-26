@@ -4,6 +4,7 @@ import {
   categoryUpdate,
   counterpartyInput,
   counterpartyUpdate,
+  normalizeDigits,
   normalizeName,
   otherDefaultName,
   projectInput,
@@ -13,6 +14,7 @@ import {
   type RuleSubject,
   ruleInput,
   ruleUpdate,
+  type TransactionType,
   titleCase,
 } from "@financeos/core";
 import { Inject, Injectable } from "@nestjs/common";
@@ -26,6 +28,11 @@ import { AuditService } from "../system/audit.service.js";
 import { assertInWorkspace } from "./references.js";
 
 export type CategoryRow = typeof categories.$inferSelect;
+
+export const foldName = (name: string) => normalizeDigits(name).normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+const numbersIn = (name: string): string[] => normalizeDigits(name).match(/\d+/g) ?? [];
+/** `normalizeName` drops numbers, which are what tells "Audit 2025" from "Audit 2026". */
+export const hasNumbersOf = (name: string, wanted: string) => numbersIn(wanted).every((number) => numbersIn(name).includes(number));
 
 @Injectable()
 export class CategoriesService {
@@ -51,16 +58,20 @@ export class CategoriesService {
   /** Resolves a name hint from the parser or the model to a category id. */
   async resolveName(ctx: WorkspaceContext, name: string | null | undefined, kind: "expense" | "income", exec: Executor = db) {
     if (!name) return null;
-    const all = await this.list(ctx, {}, exec);
-    const wanted = normalizeName(name);
+    const sameKind = (await this.list(ctx, {}, exec)).filter((c) => c.kind === kind);
     const other = otherDefaultName(name);
-    const sameKind = all.filter((c) => c.kind === kind);
-    return (
-      sameKind.find((c) => normalizeName(c.name) === wanted) ??
-      sameKind.find((c) => other !== null && normalizeName(c.name) === normalizeName(other)) ??
-      sameKind.find((c) => normalizeName(c.name).includes(wanted) || wanted.includes(normalizeName(c.name))) ??
-      null
-    );
+    const exact = sameKind.find((c) => foldName(c.name) === foldName(name)) ?? sameKind.find((c) => other !== null && foldName(c.name) === foldName(other));
+    if (exact) return exact;
+    const wanted = normalizeName(name);
+    if (!wanted) return null;
+    const close = sameKind
+      .map((category) => ({ category, key: normalizeName(category.name) }))
+      .filter(({ category, key }) => key && (!numbersIn(category.name).length || hasNumbersOf(category.name, name)));
+    const same = close.filter(({ key }) => key === wanted);
+    if (same.length) return same.length === 1 ? (same[0]?.category ?? null) : null;
+    const [near, another] = close.filter(({ key }) => key.includes(wanted) || wanted.includes(key));
+    // "Phase" alone does not say which of "Phase 1" and "Phase 2" is meant.
+    return near && !(another && numbersIn(near.category.name).length) ? near.category : null;
   }
 
   async create(ctx: WorkspaceContext, raw: z.input<typeof categoryInput>) {
@@ -116,6 +127,13 @@ export class CategoriesService {
 
 export type CounterpartyRow = typeof counterparties.$inferSelect;
 
+/** Who is on the other side of a transaction: only a "merchant" is matched by the first word of its name. */
+export function counterpartyKindFor(type: TransactionType, direction: "in" | "out"): CounterpartyRow["kind"] {
+  if (type === "income" || (type === "refund" && direction === "out")) return "customer";
+  // Lenders, borrowers and owners are people as often as businesses.
+  return type === "loan" || type === "debt_payment" || type === "equity" ? "other" : "merchant";
+}
+
 @Injectable()
 export class CounterpartiesService {
   constructor(@Inject(AuditService) private readonly audit: AuditService) {}
@@ -124,7 +142,7 @@ export class CounterpartiesService {
   async findOrCreate(exec: Executor, workspaceId: string, name: string, kind: CounterpartyRow["kind"] = "merchant"): Promise<CounterpartyRow | null> {
     const normalized = normalizeName(name);
     if (!normalized) return null;
-    const existing = await this.match(exec, workspaceId, name);
+    const existing = await this.match(exec, workspaceId, name, kind);
     if (existing) {
       await exec.update(counterparties).set({ lastSeenAt: new Date() }).where(eq(counterparties.id, existing.id));
       return existing;
@@ -138,7 +156,7 @@ export class CounterpartiesService {
     return row ?? null;
   }
 
-  async match(exec: Executor, workspaceId: string, name: string): Promise<CounterpartyRow | null> {
+  async match(exec: Executor, workspaceId: string, name: string, kind: CounterpartyRow["kind"] = "merchant"): Promise<CounterpartyRow | null> {
     const normalized = normalizeName(name);
     if (!normalized) return null;
     const [row] = await exec
@@ -153,12 +171,14 @@ export class CounterpartiesService {
       .limit(1);
     if (row) return row;
     // "openai chatgpt subscr" should find "openai": match on the leading word.
+    // Only for shops: "Ahmed Khalil" is not the "Ahmed" already known.
+    if (kind !== "merchant") return null;
     const first = normalized.split(" ")[0] ?? "";
     if (first.length < 4) return null;
     const [prefix] = await exec
       .select()
       .from(counterparties)
-      .where(and(eq(counterparties.workspaceId, workspaceId), eq(counterparties.normalizedName, first)))
+      .where(and(eq(counterparties.workspaceId, workspaceId), eq(counterparties.normalizedName, first), eq(counterparties.kind, "merchant")))
       .limit(1);
     return prefix ?? null;
   }
@@ -260,9 +280,13 @@ export class ProjectsService {
 
   async resolveName(ctx: WorkspaceContext, name: string | null | undefined, exec: Executor = db) {
     if (!name) return null;
-    const wanted = normalizeName(name);
     const all = await this.list(ctx, {}, exec);
-    return all.find((p) => normalizeName(p.name) === wanted || (p.code && normalizeName(p.code) === wanted)) ?? null;
+    const exact = all.find((p) => foldName(p.name) === foldName(name)) ?? all.find((p) => p.code && foldName(p.code) === foldName(name));
+    if (exact) return exact;
+    const wanted = normalizeName(name);
+    if (!wanted) return null;
+    const same = all.filter((p) => [p.name, p.code].some((text) => text && normalizeName(text) === wanted && hasNumbersOf(text, name)));
+    return same.length === 1 ? (same[0] ?? null) : null;
   }
 
   async create(ctx: WorkspaceContext, raw: z.input<typeof projectInput>) {

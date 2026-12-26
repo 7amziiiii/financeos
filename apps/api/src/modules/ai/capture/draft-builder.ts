@@ -26,12 +26,6 @@ export type WorkspaceSnapshot = {
   accounts: AccountRow[];
   categories: CategoryRow[];
   projects: ProjectRow[];
-  /** The user's other workspaces, for "this looks like a business expense". */
-  otherWorkspaces: Array<{
-    id: string;
-    name: string;
-    kind: "personal" | "business";
-  }>;
 };
 
 export type ResolvedDraft = {
@@ -44,7 +38,8 @@ export type ResolvedDraft = {
   lowConfidence: ConfidenceField[];
   suggestions: CaptureDraftView["suggestions"];
   duplicates: DuplicateCandidateView[];
-  suggestedWorkspace: CaptureDraftView["suggestedWorkspace"];
+  /** Stored where every member can read it, so it never names the uploader's other workspace. */
+  suggestedWorkspace: Pick<NonNullable<CaptureDraftView["suggestedWorkspace"]>, "kind" | "confidence"> | null;
   ruleIds: string[];
   requireReview: boolean;
   reviewReason: string;
@@ -126,7 +121,7 @@ export class DraftBuilder {
   ) {}
 
   async snapshot(ctx: WorkspaceContext): Promise<WorkspaceSnapshot> {
-    const [accounts, categories, projects, others] = await Promise.all([
+    const [accounts, categories, projects] = await Promise.all([
       db
         .select()
         .from(financialAccounts)
@@ -134,20 +129,19 @@ export class DraftBuilder {
         .orderBy(asc(financialAccounts.sortOrder), asc(financialAccounts.createdAt)),
       this.categories.list(ctx),
       this.projects.list(ctx),
-      ctx.userId
-        ? db
-            .select({
-              id: workspaces.id,
-              name: workspaces.name,
-              kind: workspaces.kind,
-            })
-            .from(workspaceMembers)
-            .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
-            .where(and(eq(workspaceMembers.userId, ctx.userId), ne(workspaces.id, ctx.workspaceId), ne(workspaceMembers.role, "viewer")))
-            .orderBy(asc(workspaces.createdAt))
-        : Promise.resolve([]),
     ]);
-    return { accounts, categories, projects, otherWorkspaces: others };
+    return { accounts, categories, projects };
+  }
+
+  /** The user's other workspaces, for "this looks like a business expense". */
+  async otherWorkspaces(ctx: WorkspaceContext) {
+    if (!ctx.userId) return [];
+    return db
+      .select({ id: workspaces.id, name: workspaces.name, kind: workspaces.kind })
+      .from(workspaceMembers)
+      .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
+      .where(and(eq(workspaceMembers.userId, ctx.userId), ne(workspaces.id, ctx.workspaceId), ne(workspaceMembers.role, "viewer")))
+      .orderBy(asc(workspaces.createdAt));
   }
 
   async resolve(
@@ -322,13 +316,7 @@ export class DraftBuilder {
     // A business expense captured in the personal workspace stays here, flagged.
     let suggestedWorkspace: ResolvedDraft["suggestedWorkspace"] = null;
     if (candidate.workspaceHint && candidate.workspaceHint !== ctx.workspaceKind && candidate.confidence.workspace >= 0.5) {
-      const target = snapshot.otherWorkspaces.find((w) => w.kind === candidate.workspaceHint);
-      suggestedWorkspace = {
-        kind: candidate.workspaceHint,
-        confidence: round(candidate.confidence.workspace),
-        workspaceId: target?.id ?? null,
-        workspaceName: target?.name ?? null,
-      };
+      suggestedWorkspace = { kind: candidate.workspaceHint, confidence: round(candidate.confidence.workspace) };
       set("workspace", 1 - candidate.confidence.workspace, layer("workspace"));
     } else if (candidate.workspaceHint) {
       set("workspace", candidate.confidence.workspace, layer("workspace"));

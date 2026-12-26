@@ -7,11 +7,12 @@ import { db } from "../../db/index.js";
 import { billingPayments, billingSubscriptions } from "../../db/schema/index.js";
 import { type BillingConfig, currenciesOf, loadBillingConfig, priceFor, readyProviders } from "./billing-config.js";
 import { CreditsService } from "./credits.service.js";
-import { EntitlementsService } from "./entitlements.service.js";
+import { EntitlementsService, type SubscriptionRow } from "./entitlements.service.js";
 import { PaymentsService, paymentView } from "./payments.service.js";
 import { daysUntil } from "./periods.js";
 import { SslcommerzService } from "./sslcommerz.service.js";
 import { StripeService } from "./stripe.service.js";
+import { holdsCardSubscription, holdsPrepaidPeriod } from "./subscription-state.js";
 
 /** What the public pricing page and the plan chooser show. */
 export function plansView(config: BillingConfig): BillingPlansView {
@@ -133,14 +134,17 @@ export class BillingService {
       }
       const resolved = await this.entitlements.resolve(user.id);
       const row = resolved.row;
-      const liveCardSubscription =
-        row?.provider === "stripe" &&
-        row.providerSubscriptionId &&
-        (resolved.status === "active" || resolved.status === "past_due") &&
-        resolved.plan !== "free";
-      if (liveCardSubscription) {
-        throw conflict("You already pay by card. Change or cancel the plan from Manage billing.", "subscription_exists");
+      if (holdsCardSubscription(row)) {
+        if (resolved.plan !== "free") throw conflict("You already pay by card. Change or cancel the plan from Manage billing.", "subscription_exists");
+        // The grace period is over, but Stripe may still collect the failed payment: never let them pay twice.
+        if (await this.stripe.stillRunning(config, row)) {
+          throw conflict(
+            "Your last card payment didn't go through and may be tried again. Change your card in Manage billing, or cancel there first, so you don't pay twice.",
+            "subscription_exists",
+          );
+        }
       }
+      if (holdsPrepaidPeriod(row)) this.assertAddsToPrepaid(config, row, input);
       const item = { purpose: "plan" as const, plan: input.plan as PlanId, interval: input.interval, amount: price.amount, currency };
       return input.provider === "stripe" ? this.stripe.checkout(config, payer, item) : this.sslcommerz.checkout(config, payer, item);
     }
@@ -156,6 +160,27 @@ export class BillingService {
     return input.provider === "stripe" ? this.stripe.checkout(config, payer, item) : this.sslcommerz.checkout(config, payer, item);
   }
 
+  /** While time already paid for is running, only a payment that adds to it is taken; any other would replace it. */
+  private assertAddsToPrepaid(config: BillingConfig, row: SubscriptionRow, input: Extract<CheckoutInput, { purpose: "plan" }>) {
+    const name = config.plans[row.plan].name;
+    if (!row.currentPeriodEnd) {
+      throw conflict(`Your ${name} plan has no end date, so there is nothing to pay for. Ask an admin if you want to change it.`, "prepaid_running");
+    }
+    const until = row.currentPeriodEnd.toISOString().slice(0, 10);
+    if (input.plan !== row.plan) {
+      throw conflict(
+        `Your ${name} plan is already paid until ${until}. Change to another plan after that day, so you don't lose the time you paid for.`,
+        "prepaid_running",
+      );
+    }
+    if (input.provider === "stripe") {
+      throw conflict(
+        `Your ${name} plan is already paid until ${until}. Pay by card after that day, so you don't lose the time you paid for.`,
+        "prepaid_running",
+      );
+    }
+  }
+
   async portal(user: SessionUser): Promise<{ url: string }> {
     const config = await loadBillingConfig();
     if (!readyProviders(config).stripe) throw unprocessable("Card payments aren't available", "provider_unavailable");
@@ -168,25 +193,31 @@ export class BillingService {
   }
 
   /**
-   * Before an account is deleted: stops a running card subscription at once so
-   * a deleted person is never charged again. Prepaid plans (SSLCommerz,
+   * Before an account is deleted: stops every running card subscription at once
+   * so a deleted person is never charged again, also one the saved plan no
+   * longer mentions (an admin set the plan, or a second one was started). Prepaid plans (SSLCommerz,
    * manual) simply end with the account. Throws when Stripe can't be reached,
    * so the deletion waits rather than leaving a live subscription behind.
    */
   async closeForDeletion(userId: string) {
     const [row] = await db.select().from(billingSubscriptions).where(eq(billingSubscriptions.userId, userId)).limit(1);
-    if (row?.provider !== "stripe" || !row.providerSubscriptionId) return { canceled: false };
-    if (row.status === "expired" || (row.status === "canceled" && (!row.currentPeriodEnd || row.currentPeriodEnd <= new Date()))) return { canceled: false };
+    if (!row) return { canceled: false };
     const config = await loadBillingConfig();
+    const running = new Set<string>();
+    if (holdsCardSubscription(row)) running.add(row.providerSubscriptionId);
     try {
-      await this.stripe.cancelNow(config, row);
+      // Without a key nobody can be asked; only a subscription known to be running then holds the deletion up.
+      if (row.providerCustomerId?.startsWith("cus_") && config.stripe.secretKey) {
+        for (const id of await this.stripe.runningSubscriptions(config, row.providerCustomerId)) running.add(id);
+      }
+      for (const id of running) await this.stripe.cancelNow(config, id);
     } catch (error) {
       throw unprocessable(
         `Your card subscription couldn't be cancelled (${error instanceof Error ? error.message : "Stripe didn't answer"}). Try again, or cancel it in Plan & billing first.`,
         "subscription_cancel_failed",
       );
     }
-    return { canceled: true };
+    return { canceled: running.size > 0 };
   }
 
   async resume(user: SessionUser) {

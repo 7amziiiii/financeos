@@ -1,6 +1,7 @@
-import { type SupportRequestInput, type SupportStatus, supportRequestInput } from "@financeos/core";
+import { createHash } from "node:crypto";
+import { LOCAL_ACCOUNT_DOMAIN, type SupportRequestInput, type SupportStatus, supportRequestInput } from "@financeos/core";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { and, count, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray, notLike } from "drizzle-orm";
 import { assertFound } from "../../common/errors.js";
 import { db } from "../../db/index.js";
 import { supportRequests, users } from "../../db/schema/index.js";
@@ -8,6 +9,13 @@ import { env } from "../../env.js";
 import { type Locale, localeForUser, pick } from "../../i18n/locale.js";
 import { appLink, EmailService, isolateIn } from "../system/email.service.js";
 import { PlatformAuditService } from "../system/platform-audit.service.js";
+import { hit } from "../system/rate-limit.js";
+
+/**
+ * Confirmations per address per hour. Anyone can type any address into the
+ * public form, so it must not become a way to flood someone's inbox.
+ */
+const CONFIRMATIONS = { limit: 3, windowSeconds: 3600 };
 
 type Requester = { userId: string | null; workspaceId: string | null; ip: string | null; locale?: Locale };
 
@@ -28,7 +36,12 @@ export class SupportService {
   private async recipients(): Promise<string[]> {
     if (env.SUPPORT_EMAIL) return [env.SUPPORT_EMAIL];
     if (env.ADMIN_EMAILS.length) return env.ADMIN_EMAILS;
-    const admins = await db.select({ email: users.email }).from(users).where(eq(users.role, "admin")).limit(5);
+    // An admin who signs in with a username has no inbox.
+    const admins = await db
+      .select({ email: users.email })
+      .from(users)
+      .where(and(eq(users.role, "admin"), notLike(users.email, `%@${LOCAL_ACCOUNT_DOMAIN}`)))
+      .limit(5);
     return admins.map((row) => row.email);
   }
 
@@ -69,14 +82,18 @@ export class SupportService {
     } else {
       this.logger.warn(`Support request ${request.id} saved, but no SUPPORT_EMAIL or admin address to notify`);
     }
+    const reference = request.id.slice(-8).toUpperCase();
+    const recipientKey = `support-to:${createHash("sha256").update(request.email).digest("hex")}`;
+    if (!(await hit(recipientKey, CONFIRMATIONS.limit, CONFIRMATIONS.windowSeconds))) return { id: request.id, reference };
     // The sender's own language when they are signed in, else the page's; the operator inbox above stays in English.
     const locale = requester.userId ? await localeForUser(requester.userId) : (requester.locale ?? "en");
     void this.email.send({
       to: request.email,
       locale,
+      // Never the text they typed: the address may belong to someone else.
       subject: pick(locale, {
-        en: `We got your message: ${request.subject}`,
-        ar: `وصلتنا رسالتك: ${request.subject}`,
+        en: `We got your message (${reference})`,
+        ar: `وصلتنا رسالتك (${reference})`,
       }),
       heading: pick(locale, { en: "Thanks — we got your message", ar: "شكراً، وصلتنا رسالتك" }),
       paragraphs: [
@@ -84,15 +101,20 @@ export class SupportService {
           en: `We'll reply to ${request.email}, usually within one working day.`,
           ar: `سنرد على ${isolateIn("ar-PS", request.email)}، عادةً خلال يوم عمل واحد.`,
         }),
-        pick(locale, {
-          en: "If you have more to add, just reply to this email.",
-          ar: "إذا أردت إضافة شيء، فاكتبه رداً على هذه الرسالة.",
-        }),
+        // Replies need the public support address; an admin's sign-in email is not for strangers.
+        ...(env.SUPPORT_EMAIL
+          ? [
+              pick(locale, {
+                en: "If you have more to add, just reply to this email.",
+                ar: "إذا أردت إضافة شيء، فاكتبه رداً على هذه الرسالة.",
+              }),
+            ]
+          : []),
       ],
-      details: [{ label: pick(locale, { en: "Reference", ar: "رقم رسالتك" }), value: request.id.slice(-8).toUpperCase() }],
-      replyTo: to[0],
+      details: [{ label: pick(locale, { en: "Reference", ar: "رقم رسالتك" }), value: reference }],
+      replyTo: env.SUPPORT_EMAIL || undefined,
     });
-    return { id: request.id, reference: request.id.slice(-8).toUpperCase() };
+    return { id: request.id, reference };
   }
 
   async list(query: { status?: SupportStatus; page: number; pageSize: number }) {

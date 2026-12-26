@@ -4,9 +4,9 @@ import { fromNodeHeaders } from "better-auth/node";
 import { and, asc, eq } from "drizzle-orm";
 import { auth } from "../auth/auth.js";
 import { db } from "../db/index.js";
-import { userSettings, workspaceMembers, workspaces } from "../db/schema/index.js";
+import { userSettings, users, workspaceMembers, workspaces } from "../db/schema/index.js";
 import { type AppRequest, contextFor, type SessionUser, type WorkspaceContext } from "./context.js";
-import { forbidden, notFound, unauthorized } from "./errors.js";
+import { conflict, forbidden, notFound, unauthorized } from "./errors.js";
 
 export const WORKSPACE_HEADER = "x-workspace-id";
 export const WORKSPACE_COOKIE = "ew_ws";
@@ -45,14 +45,31 @@ export class SessionGuard implements CanActivate {
     if (isPublic) return true;
     const request = context.switchToHttp().getRequest<AppRequest>();
     // Bypass the signed cookie cache: a ban or a role change must apply on the
-    // next request, not up to five minutes later.
-    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers), query: { disableCookieCache: true } });
+    // next request, not up to five minutes later. And never renew the session
+    // here: the new cookie would not reach the browser (the app shell renews it).
+    const session = await auth.api.getSession({
+      headers: fromNodeHeaders(request.headers),
+      query: { disableCookieCache: true, disableRefresh: true },
+    });
     if (!session) throw unauthorized();
     const user = session.user as typeof session.user & { role?: string; banned?: boolean };
     if (user.banned) throw forbidden("This account is suspended", "suspended");
+    const impersonatedBy = (session.session as { impersonatedBy?: string | null }).impersonatedBy;
+    if (impersonatedBy) await this.assertMayImpersonate(impersonatedBy, request.method);
     request.user = { id: user.id, name: user.name, email: user.email, role: user.role ?? "user", image: user.image };
     request.sessionId = session.session.id;
     return true;
+  }
+
+  /**
+   * A platform admin looking at someone's account. It ends with the admin's
+   * own role or access, and only looks: a change would be recorded as made by
+   * the person themselves.
+   */
+  private async assertMayImpersonate(adminId: string, method: string) {
+    const [admin] = await db.select({ role: users.role, banned: users.banned }).from(users).where(eq(users.id, adminId));
+    if (admin?.role !== "admin" || admin.banned) throw unauthorized();
+    if (!READ_METHODS.has(method)) throw forbidden("You opened someone else's account to look at it. You can't change anything in it.", "impersonating");
   }
 }
 
@@ -84,6 +101,10 @@ export async function resolveWorkspace(user: SessionUser, requested: string | un
  * Resolves the active workspace from the x-workspace-id header or the ew_ws
  * cookie, verifies membership, and attaches the WorkspaceContext. Viewers get
  * read-only access; @RequireManage() routes need owner or admin.
+ *
+ * The header is the workspace the page was showing, so it is exact: another
+ * one never takes its place. The cookie is shared by every tab and only says
+ * what to open next, so a stale one falls back to a workspace they belong to.
  */
 @Injectable()
 export class WorkspaceGuard implements CanActivate {
@@ -93,8 +114,11 @@ export class WorkspaceGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AppRequest>();
     if (!request.user) throw unauthorized();
     const header = request.headers[WORKSPACE_HEADER];
-    const requested = (Array.isArray(header) ? header[0] : header) ?? readCookie(request.headers.cookie, WORKSPACE_COOKIE);
-    const ctx = await resolveWorkspace(request.user, requested, request.ip);
+    const named = Array.isArray(header) ? header[0] : header;
+    const ctx = await resolveWorkspace(request.user, named ?? readCookie(request.headers.cookie, WORKSPACE_COOKIE), request.ip);
+    if (named && ctx.workspaceId !== named.toLowerCase()) {
+      throw conflict("You can't open this workspace any more, so nothing was changed. Reload the page.", "workspace_unavailable");
+    }
     const viewerAllowed = this.reflector.getAllAndOverride<boolean>(ALLOW_VIEWER, [context.getHandler(), context.getClass()]);
     if (!READ_METHODS.has(request.method) && ctx.role === "viewer" && !viewerAllowed) {
       throw forbidden("Viewers can look but not change anything");

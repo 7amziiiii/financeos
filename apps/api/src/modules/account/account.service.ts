@@ -1,7 +1,7 @@
 import type { onboardingInput } from "@financeos/core";
 import { arabicWorkspaceName } from "@financeos/core";
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { contextFor, type SessionUser } from "../../common/context.js";
 import { badRequest, conflict, notFound } from "../../common/errors.js";
@@ -11,6 +11,7 @@ import type { UserPreferences } from "../../db/schema/types.js";
 import { env } from "../../env.js";
 import { type Locale, localeForUser, pick } from "../../i18n/locale.js";
 import { BillingService } from "../billing/billing.service.js";
+import { revokeKeysOf } from "../integrations/public-api/api-keys.service.js";
 import { AuditService } from "../system/audit.service.js";
 import { appLink, EmailService, isolateIn } from "../system/email.service.js";
 import { PlatformAuditService } from "../system/platform-audit.service.js";
@@ -116,7 +117,24 @@ export class AccountService {
         workspaces: check.blocking,
       });
     }
+    await this.assertNotLastAdmin(sessionUser.id);
     return this.removeUser(sessionUser.id, check, { actorId: sessionUser.id, actorEmail: check.email, action: "account.deleted" }, ip);
+  }
+
+  /**
+   * Nobody could open Admin after the only platform admin left, and the app
+   * can't make a new one: the first admin is created only on an empty database.
+   */
+  private async assertNotLastAdmin(userId: string) {
+    const [user] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId));
+    if (user?.role !== "admin") return;
+    const others = await db
+      .select({ role: users.role, active: sql<boolean>`not ${users.banned} or coalesce(${users.banExpires} <= now(), false)` })
+      .from(users)
+      .where(ne(users.id, userId));
+    if (others.length && !others.some((other) => other.role === "admin" && other.active)) {
+      throw conflict("You are the only administrator of this service. Make someone else an administrator before you delete your account.", "last_admin");
+    }
   }
 
   /**
@@ -150,6 +168,12 @@ export class AccountService {
       });
     }
     await db.transaction(async (tx) => {
+      // Keys they made in other people's workspaces stop with them; the row stays so the owner sees which one.
+      const leaving = check.leaves.map((w) => w.id);
+      const left = leaving.length ? await tx.select().from(workspaces).where(inArray(workspaces.id, leaving)) : [];
+      for (const workspace of left) {
+        await revokeKeysOf(tx, this.audit, contextFor(workspace, { userId: actor.actorId, actorType: "user", ip: ip ?? undefined }), userId);
+      }
       // The user's rows cascade from here: sessions, sign-in methods, memberships, settings, notifications.
       await tx.delete(sessions).where(eq(sessions.userId, userId));
       await tx.delete(users).where(eq(users.id, userId));

@@ -76,6 +76,13 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
     }
   };
 
+  // The page stays mounted while the dates change (a payment, an edit): start from today's figures each time.
+  const openCancel = () => {
+    setEffectiveDate(s.expiryDate ?? s.nextRenewalDate ?? day);
+    setReason("");
+    setCancelOpen(true);
+  };
+
   const cancel = async () => {
     if (await act("cancel", `/subscriptions/${s.id}/cancel`, { effectiveDate: effectiveDate || null, reason: reason.trim() || null }, d("cancelledToast"))) {
       setCancelOpen(false);
@@ -98,7 +105,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
     }
   };
 
-  const reminders = s.reminderOffsets?.length ? s.reminderOffsets : (workspace.settings.reminderOffsets ?? DEFAULT_REMINDER_OFFSETS);
+  const reminders = s.reminderOffsets ?? workspace.settings.reminderOffsets ?? DEFAULT_REMINDER_OFFSETS;
   const reminderText = reminderList(reminders, t, locale);
 
   return (
@@ -143,7 +150,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
                       <Play className="size-3.5" /> {d("reactivate")}
                     </DropdownMenuItem>
                   ) : (
-                    <DropdownMenuItem onClick={() => setCancelOpen(true)}>
+                    <DropdownMenuItem onClick={openCancel}>
                       <Ban className="size-3.5" /> {d("cancel")}
                     </DropdownMenuItem>
                   )}
@@ -183,7 +190,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
                 <Pencil className="size-3.5" /> {d("edit")}
               </Button>
               {!stopped && (
-                <Button size="sm" variant="ghost" onClick={() => setCancelOpen(true)}>
+                <Button size="sm" variant="ghost" onClick={openCancel}>
                   <Ban className="size-3.5" /> {d("cancelShort")}
                 </Button>
               )}
@@ -215,7 +222,7 @@ export function SubscriptionDetailView({ subscription: s }: { subscription: Subs
               },
               {
                 label: d("facts.reminders"),
-                value: s.reminderOffsets?.length ? reminderText : d("defaultReminders", { reminders: reminderText }),
+                value: s.reminderOffsets ? reminderText || t("planning.commitmentDetail.none") : d("defaultReminders", { reminders: reminderText }),
               },
               {
                 label: d("facts.invoice"),

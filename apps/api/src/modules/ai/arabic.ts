@@ -1,4 +1,14 @@
-import { type AskIntent, COMMON_CURRENCIES, type Day, type Direction, type ParsedEntry, type ParsedQuestion, parseEntry, parseQuestion } from "@financeos/core";
+import {
+  type AskIntent,
+  COMMON_CURRENCIES,
+  type Day,
+  type Direction,
+  type ParsedEntry,
+  type ParsedQuestion,
+  parseEntry,
+  parseQuestion,
+  unreadParts,
+} from "@financeos/core";
 
 // The core parsers read English, Banglish and Bangla. This file reads Arabic notes and
 // questions with the same rules, so the built-in answers work without a model.
@@ -50,9 +60,10 @@ const EXPENSE = words("دفعت|دفعنا|اشتريت|اشترينا|صرفت|
 
 /** The currency a note names that the core parser does not know. */
 function namedCurrency(text: string, fallback: string): string | null {
-  if (/₪/.test(text) || /(?<![\p{L}\p{N}])(?:ILS|NIS)(?![\p{L}])/iu.test(text) || words("شيكل|شواكل|شيقل|شواقل").test(text)) return "ILS";
+  if (/₪/.test(text) || /(?<![\p{L}\p{N}])(?:ILS|NIS)(?![\p{L}])/iu.test(text) || words("شيكل|شيكلا|شواكل|شيقل|شيقلا|شواقل").test(text)) return "ILS";
   if (words("دولار|دولارا|دولارات").test(text)) return "USD";
   if (words("يورو").test(text)) return "EUR";
+  if (/(?<![\p{L}\p{N}])JOD(?![\p{L}])/iu.test(text)) return "JOD";
   // Several countries have a dinar: a workspace that keeps its books in one means that one.
   if (words("دينار|دينارا|دنانير").test(text)) return ["KWD", "IQD", "BHD", "LYD", "TND", "DZD"].includes(fallback) ? fallback : "JOD";
   return null;
@@ -60,14 +71,24 @@ function namedCurrency(text: string, fallback: string): string | null {
 
 const CURRENCY_CODES = new RegExp(`\\b(?:${[...COMMON_CURRENCIES, "NIS", "JOD"].join("|")})\\b`, "g");
 
+/** The note as the core parser reads it: "15 ألف" and "15 ألفاً" are 15 thousand. */
+const coreText = (plain: string) =>
+  plain.replace(/(\d)\s*(?:الفا?|الاف)(?![\p{L}])/gu, "$1 thousand").replace(/(\d)\s*(?:مليونا?|ملايين)(?![\p{L}])/gu, "$1 million");
+
+/** What the note mentions that `parsed` does not include: another amount, or a day in words. */
+export const unreadInNote = (text: string, parsed: ParsedEntry) => unreadParts(coreText(plainArabic(text)), parsed);
+
 /** `parseEntry`, for Arabic notes too. */
 export function parseEntryText(text: string, options: Parameters<typeof parseEntry>[1]): ParsedEntry {
   const plain = plainArabic(text);
   const fallback = options.defaultCurrency ?? "BDT";
   const arabic = hasArabic(text);
-  // "15 ألف" is 15,000.
-  const input = plain.replace(/(\d)\s*(?:الف|الاف)(?![\p{L}])/gu, "$1 thousand").replace(/(\d)\s*(?:مليون|ملايين)(?![\p{L}])/gu, "$1 million");
-  const parsed = parseEntry(input, { ...options, defaultCurrency: namedCurrency(plain, fallback) ?? fallback });
+  const input = coreText(plain);
+  const parsed = parseEntry(input, {
+    ...options,
+    defaultCurrency: namedCurrency(plain, fallback) ?? fallback,
+    currencyOf: (mark) => namedCurrency(mark, fallback),
+  });
   parsed.description = text.trim();
   // "4500 ILS": the code beside the amount is not who was paid.
   if (parsed.merchant && parsed.merchant.replace(CURRENCY_CODES, "").trim() !== parsed.merchant)

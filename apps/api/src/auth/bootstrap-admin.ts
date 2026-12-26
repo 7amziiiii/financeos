@@ -1,5 +1,6 @@
 import { accountEmail } from "@financeos/core";
 import { count, eq } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "../db/index.js";
 import { users } from "../db/schema/index.js";
 import { env } from "../env.js";
@@ -17,8 +18,15 @@ export async function bootstrapAdmin(log: (message: string) => void): Promise<bo
   const [{ value: existing } = { value: 0 }] = await db.select({ value: count() }).from(users);
   if (existing > 0) return false;
 
-  const context = await auth.$context;
   const email = accountEmail(login).toLowerCase();
+  // Sign-in refuses such a name before it looks at the password. Stopping here leaves the
+  // database empty, so correcting the variable is enough.
+  if (!z.email().safeParse(email).success) {
+    throw new Error(
+      `BOOTSTRAP_ADMIN_USER "${login}" can't be used to sign in. Use an email address, or a username of English letters and numbers without spaces, such as "admin".`,
+    );
+  }
+  const context = await auth.$context;
   // Past the sign-up endpoint on purpose: it may be closed, and its rules are for strangers.
   const hash = await context.password.hash(password);
   const user = await context.internalAdapter.createUser({ email, name: login.split("@")[0] ?? login, emailVerified: true }, { method: "admin" });

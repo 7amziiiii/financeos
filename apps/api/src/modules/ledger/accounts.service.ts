@@ -121,6 +121,16 @@ export class AccountsService {
       if (input.currency && input.currency !== before.currency) {
         const [used] = await tx.select({ id: ledgerEntries.id }).from(ledgerEntries).where(eq(ledgerEntries.accountId, id)).limit(1);
         if (used) throw conflict("The currency of an account with transactions cannot change", "currency_locked");
+        // Drafts hold amounts in the old currency; empty, they are converted again when confirmed.
+        const waiting = and(eq(transactions.workspaceId, ctx.workspaceId), inArray(transactions.status, ["draft", "pending"]));
+        await tx
+          .update(transactions)
+          .set({ accountAmount: null })
+          .where(and(waiting, eq(transactions.accountId, id)));
+        await tx
+          .update(transactions)
+          .set({ toAccountAmount: null })
+          .where(and(waiting, eq(transactions.toAccountId, id)));
       }
       const [row] = await tx
         .update(financialAccounts)

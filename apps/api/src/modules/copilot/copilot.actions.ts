@@ -17,6 +17,7 @@ import {
   LIABILITY_KINDS,
   liabilityInput,
   normalizeName,
+  otherDefaultName,
   projectInput,
   receivableInput,
   ruleInput,
@@ -34,6 +35,7 @@ import {
 import { Inject, Injectable } from "@nestjs/common";
 import { z } from "zod";
 import { todayFor, type WorkspaceContext } from "../../common/context.js";
+import { plainArabic } from "../ai/arabic.js";
 import type { ToolDefinition } from "../ai/gateway/types.js";
 import { AccountsService } from "../ledger/accounts.service.js";
 import { CategoriesService, ProjectsService, RulesService } from "../ledger/catalog.service.js";
@@ -62,6 +64,9 @@ export type Prepared = {
 };
 export type Applied = { id: string; label: string; href: string | null };
 type ApplyMeta = { actionId: string; via: "chat" | "mcp" };
+
+/** Words for a kind of account rather than one account's name, and the kinds they mean. */
+const KIND_WORDS: Record<string, string[]> = { cash: ["cash"], card: ["card"], bank: ["bank", "savings"] };
 
 const isRef = (value: unknown): value is Ref => typeof value === "object" && value !== null && "$ref" in value;
 // Stands in for a not-yet-created id when checking a payload against its contract.
@@ -359,6 +364,23 @@ export class CopilotActions {
 
   // ----------------------------------------------------------- name lookups
 
+  /**
+   * The account a typed note means. "bank" or "cash" is only a kind: when the
+   * note spells out one of the user's own accounts of that kind, that one wins.
+   */
+  async accountNamedIn(ctx: WorkspaceContext, message: string, hint: string | null): Promise<string | null> {
+    const kinds = hint ? KIND_WORDS[hint] : undefined;
+    if (!kinds) return hint;
+    const text = normalizeName(plainArabic(message));
+    const named = (await this.accounts.list(ctx))
+      .filter((a) => kinds.includes(a.kind))
+      .map((a) => ({ name: a.name, plain: normalizeName(plainArabic(a.name)) }))
+      // Arabic writes "and", "for" and "with" together with the next word.
+      .filter(({ plain }) => plain && new RegExp(`(?:^|\\s)[وفبل]?${plain}(?:\\s|$)`, "u").test(text))
+      .sort((a, b) => b.plain.length - a.plain.length);
+    return named[0] && named[0].plain.length !== named[1]?.plain.length ? named[0].name : hint;
+  }
+
   private async account(ctx: WorkspaceContext, name: string | null | undefined, book: ProposalBook, label = "account") {
     const all = await this.accounts.list(ctx);
     const names = all.map((a) => a.name).join(", ") || "none yet";
@@ -372,6 +394,14 @@ export class CopilotActions {
     const exact = all.filter((a) => normalizeName(a.name) === wanted || (a.provider && normalizeName(a.provider) === wanted));
     const loose = exact.length ? exact : all.filter((a) => normalizeName(a.name).includes(wanted) || wanted.includes(normalizeName(a.name)));
     if (loose.length === 1 && loose[0]) return { id: loose[0].id as Id, name: loose[0].name, currency: loose[0].currency };
+    if (!loose.length) {
+      // The starter account under its name in the other language ("Cash", "نقود"), or the only account of the kind named.
+      const other = otherDefaultName(name);
+      const same = other ? all.filter((a) => normalizeName(a.name) === normalizeName(other)) : [];
+      const kinds = KIND_WORDS[wanted] ?? [];
+      const meant = same.length ? same : all.filter((a) => kinds.includes(a.kind));
+      if (meant.length === 1 && meant[0]) return { id: meant[0].id as Id, name: meant[0].name, currency: meant[0].currency };
+    }
     if (loose.length > 1) throw new Error(`"${name}" matches several accounts (${loose.map((a) => a.name).join(", ")}). Ask which one.`);
     throw new Error(`No account called "${name}". The accounts are: ${names}. Propose create_account if the user wants a new one.`);
   }
@@ -1289,6 +1319,12 @@ export class CopilotActions {
         const code = this.currencyFor(ctx, input.currency, into?.currency);
         const principal = toMinor(input.principal, code);
         const outstanding = input.outstanding !== undefined && input.outstanding !== null ? toMinor(input.outstanding, code) : principal;
+        if (into && outstanding < principal) {
+          // Recording the money received makes all of it owed; what was paid back since must be recorded too, or it is lost.
+          throw new Error(
+            `Can't save ${formatMoney(principal, code)} arriving in ${into.name} with only ${formatMoney(outstanding, code)} still owed: the ${formatMoney(principal - outstanding, code)} already paid back would be lost. Either leave out receivedInto to save just the ${formatMoney(outstanding, code)} still owed, or leave out outstanding to record all the money received; the user then records what was paid back on the debt's page. Ask the user which.`,
+          );
+        }
         const dueDate = input.dueDate ? this.date(ctx, input.dueDate, "due date") : null;
         const ar = lang === "ar";
         return {

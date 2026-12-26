@@ -20,7 +20,4 @@ export const { signIn, signUp, signOut, useSession } = authClient;
 /** What the sign-in pages offer on this installation (GET /api/auth-options). */
 export type AuthOptions = { signUpEnabled: boolean; googleEnabled: boolean; emailVerificationRequired: boolean };
 
-/** A same-site path to continue to after signing in; anything else becomes "/". */
-export function safeNext(next: string | null | undefined): string {
-  return next?.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
-}
+export { safeNext } from "./api/safe-next";

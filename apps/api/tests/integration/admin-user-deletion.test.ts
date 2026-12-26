@@ -65,7 +65,10 @@ describe("deleting users", () => {
     const result = await account.adminDelete(customer.userId, adminUser);
 
     expect(result).toMatchObject({ deleted: true, workspacesDeleted: 2 });
-    expect(fetcher.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`DELETE https://api.stripe.com/v1/subscriptions/sub_${customer.userId.slice(0, 8)}`]);
+    // Stripe is asked for the customer's other subscriptions too; the known one is always cancelled.
+    expect(fetcher.calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.url}`)).toEqual([
+      `DELETE https://api.stripe.com/v1/subscriptions/sub_${customer.userId.slice(0, 8)}`,
+    ]);
     expect(await db.select().from(users).where(eq(users.id, customer.userId))).toHaveLength(0);
     const [entry] = await db.select().from(platformAuditLogs).where(eq(platformAuditLogs.action, "user.deleted_by_admin"));
     expect(entry).toMatchObject({ actorId: admin.userId, targetId: customer.userId });

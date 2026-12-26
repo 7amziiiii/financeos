@@ -228,11 +228,18 @@ export class BillingAdminService {
     return user;
   }
 
-  /** Puts a user on a plan: a manual payment, a gift, a correction. */
+  /**
+   * Puts a user on a plan: a manual payment, a gift, a correction. Refused
+   * while their card is still charged by Stripe: the saved plan is the only
+   * link to that subscription, and replacing it would leave it running unseen.
+   */
   async setPlan(userId: string, raw: AdminPlanInput, actor: Actor) {
     const input = adminPlanWithPaymentInput.parse(raw);
     const user = await this.requireUser(userId);
     const before = await this.payments.subscriptionOf(userId);
+    if (before && (await this.stripe.stillRunning(await loadBillingConfig(), before))) {
+      throw conflict("This person pays by card, and the card would still be charged. Cancel their subscription in Stripe first.", "card_subscription_running");
+    }
     const periodEnd = input.periodEnd ? new Date(input.periodEnd) : null;
     const now = new Date();
     const result = await db.transaction(async (tx) => {

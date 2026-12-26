@@ -31,12 +31,12 @@ import {
   uncategorizedQuery,
 } from "@financeos/core/contracts/ai-extra";
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, count, desc, eq, gte, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { todayFor, type WorkspaceContext } from "../../../common/context.js";
 import { assertFound, badRequest, conflict, unprocessable } from "../../../common/errors.js";
-import { db } from "../../../db/index.js";
-import { commitmentOccurrences, counterparties, inboxItems, transactions } from "../../../db/schema/index.js";
+import { db, type Executor } from "../../../db/index.js";
+import { commitmentOccurrences, commitments, counterparties, inboxItems, transactions } from "../../../db/schema/index.js";
 import type { InboxData } from "../../../db/schema/types.js";
 import { CategoriesService, ProjectsService, RulesService } from "../../ledger/catalog.service.js";
 import { type TransactionRow, TransactionsService } from "../../ledger/transactions.service.js";
@@ -61,8 +61,10 @@ const isOpen = sql`(${inboxItems.status} = 'open' or (${inboxItems.status} = 'sn
 function actionsFor(row: InboxRow): InboxItemView["actions"] {
   const data = row.data ?? {};
   const open = row.status === "open" || (row.status === "snoozed" && row.snoozedUntil !== null && row.snoozedUntil <= new Date());
-  const actions: InboxItemView["actions"] = open ? ["resolve", "dismiss", "snooze"] : ["reopen"];
-  if (open && row.kind === "duplicate" && (data.transactionIds?.length ?? 0) >= 2) actions.push("keep_both", "keep_first", "keep_second");
+  // One of the two is already deleted: there is nothing left to choose.
+  const settled = row.kind === "duplicate" && Boolean(data.voidedTransactionId);
+  const actions: InboxItemView["actions"] = open ? ["resolve", "dismiss", "snooze"] : settled ? [] : ["reopen"];
+  if (open && !settled && row.kind === "duplicate" && (data.transactionIds?.length ?? 0) >= 2) actions.push("keep_both", "keep_first", "keep_second");
   if (open && (row.kind === "recurring_candidate" || row.kind === "subscription_candidate")) actions.push("track_subscription", "track_commitment");
   if (data.href || data.transactionIds?.length) actions.push("view_transactions");
   if (typeof data.captureId === "string") actions.push("open_capture");
@@ -284,6 +286,12 @@ export class AiInboxService {
                 snoozedUntil: null,
               };
     const row = await db.transaction(async (tx) => {
+      if (input.action === "reopen") {
+        const { data } = await this.lock(tx, ctx, id);
+        if (data.voidedTransactionId)
+          throw conflict("One of these two transactions is already deleted, so there is nothing left to choose", "already_resolved");
+        await this.refuseTracked(tx, ctx, data);
+      }
       const [updated] = await tx.update(inboxItems).set(changes).where(eq(inboxItems.id, id)).returning();
       await this.audit.record(tx, ctx, {
         action: `inbox.${input.action}`,
@@ -297,6 +305,29 @@ export class AiInboxService {
     return inboxItemView(row);
   }
 
+  /** The item as it is now, held until the transaction ends: a second tab may have answered it meanwhile. */
+  private async lock(tx: Executor, ctx: WorkspaceContext, id: string) {
+    const [row] = await tx
+      .select({ status: inboxItems.status, data: inboxItems.data })
+      .from(inboxItems)
+      .where(and(eq(inboxItems.id, id), eq(inboxItems.workspaceId, ctx.workspaceId)))
+      .for("update");
+    const current = assertFound(row, "Inbox item");
+    return { status: current.status, data: (current.data ?? {}) as InboxData };
+  }
+
+  /** Tracking the same suggestion twice would count every payment twice. Once the first one ended or is gone, it may be tracked again. */
+  private async refuseTracked(tx: Executor, ctx: WorkspaceContext, data: InboxData) {
+    // Warnings about a payment name its commitment too; only `track` sets `trackedAs`.
+    if (!data.trackedAs || typeof data.commitmentId !== "string") return;
+    const [live] = await tx
+      .select({ id: commitments.id })
+      .from(commitments)
+      .where(and(eq(commitments.id, data.commitmentId), eq(commitments.workspaceId, ctx.workspaceId), ne(commitments.status, "ended")))
+      .limit(1);
+    if (live) throw conflict("You already track this payment", "already_tracked");
+  }
+
   /** Settles a possible duplicate: keep both, or void one of the two transactions. */
   async resolveDuplicate(ctx: WorkspaceContext, id: string, raw: z.input<typeof inboxDuplicateInput>) {
     const input = inboxDuplicateInput.parse(raw);
@@ -308,12 +339,23 @@ export class AiInboxService {
     const keptId = voidId === first ? second : voidId === second ? first : null;
     const row = await db.transaction(async (tx) => {
       // Two answers to the same question ("keep the first", "keep the second") would void both.
-      const [current] = await tx.select({ status: inboxItems.status }).from(inboxItems).where(eq(inboxItems.id, id)).for("update");
-      if (current?.status === "resolved") throw conflict("This duplicate is already settled", "already_resolved");
-      if (voidId)
+      const current = await this.lock(tx, ctx, id);
+      if (current.status === "resolved") throw conflict("This duplicate is already settled", "already_resolved");
+      if (voidId) {
+        // Voiding one is safe only while the other still stands: both rows are held, always in the same order.
+        const pair = await tx
+          .select({ id: transactions.id, status: transactions.status })
+          .from(transactions)
+          .where(and(eq(transactions.workspaceId, ctx.workspaceId), inArray(transactions.id, [first, second])))
+          .orderBy(asc(transactions.id))
+          .for("update");
+        const kept = pair.find((transaction) => transaction.id === keptId);
+        if (!kept || kept.status === "void")
+          throw conflict("The transaction you want to keep was already deleted, so the other one was not touched", "kept_transaction_void");
         await this.transactions.void(ctx, voidId, `Duplicate of ${keptId}`, {
           exec: tx,
         });
+      }
       const [updated] = await tx
         .update(inboxItems)
         .set({
@@ -321,7 +363,7 @@ export class AiInboxService {
           resolvedAt: new Date(),
           resolvedBy: ctx.userId,
           data: {
-            ...item.data,
+            ...current.data,
             resolution: input.keep,
             voidedTransactionId: voidId,
           },
@@ -362,16 +404,24 @@ export class AiInboxService {
       purchaseDate?: string | null;
       renewalAmount?: number | null;
       currency?: string | null;
+      transactionIndex?: number;
     };
 
     const ids = (data.transactionIds ?? []).filter(Boolean);
-    const rows = ids.length
+    const listed = ids.length
       ? await db
           .select()
           .from(transactions)
           .where(and(eq(transactions.workspaceId, ctx.workspaceId), inArray(transactions.id, ids)))
           .orderBy(asc(transactions.date))
       : [];
+    // A capture may hold other payments too: only the row the subscription was read from is its purchase.
+    const readFrom = typeof data.captureId === "string" ? suggestion.transactionIndex : undefined;
+    const rows = listed.filter((row) => {
+      if (typeof readFrom !== "number") return true;
+      const index = (row.metadata as { captureIndex?: number } | null)?.captureIndex;
+      return typeof index === "number" ? index === readFrom : row.id === data.purchaseTransactionId;
+    });
     const posted = rows.filter((row) => row.status === "posted");
     const latest: TransactionRow | null = posted[posted.length - 1] ?? rows[rows.length - 1] ?? null;
     const first = posted[0] ?? rows[0] ?? null;
@@ -386,7 +436,11 @@ export class AiInboxService {
 
     // Link the most recent posted charge as the purchase, unless it already settles something.
     let purchaseId: string | null =
-      typeof data.purchaseTransactionId === "string" ? data.purchaseTransactionId : latest?.status === "posted" ? latest.id : null;
+      typeof data.purchaseTransactionId === "string" && (typeof readFrom !== "number" || rows.some((row) => row.id === data.purchaseTransactionId))
+        ? data.purchaseTransactionId
+        : latest?.status === "posted"
+          ? latest.id
+          : null;
     if (purchaseId) {
       const [linked] = await db
         .select({ id: commitmentOccurrences.id })
@@ -401,6 +455,9 @@ export class AiInboxService {
     }
 
     const result = await db.transaction(async (tx) => {
+      const current = await this.lock(tx, ctx, id);
+      await this.refuseTracked(tx, ctx, current.data);
+      if (current.status === "resolved") throw conflict("This suggestion is already settled. Reopen it to track it.", "already_resolved");
       let tracked: {
         kind: "subscription" | "commitment";
         subscriptionId: string | null;
@@ -472,7 +529,7 @@ export class AiInboxService {
           resolvedAt: new Date(),
           resolvedBy: ctx.userId,
           data: {
-            ...item.data,
+            ...current.data,
             trackedAs: tracked.kind,
             subscriptionId: tracked.subscriptionId ?? undefined,
             commitmentId: tracked.commitmentId,

@@ -97,6 +97,12 @@ describe("budgets", () => {
     const behind = await transactions.list(user.personal, { ...detail.drilldown.query, pageSize: 200 });
     expect(behind.totals.expense).toBe(450_000);
 
+    const [listed] = (await budgets.list(user.personal, { categoryId: food })).items;
+    expect(listed?.categoryParentId).toBeNull();
+    const child = await budgets.create(user.personal, { name: "Groceries", amount: 600_000, categoryId: groceries, startDate: startOfMonth(T) });
+    expect((await budgets.detail(user.personal, child.id)).categoryParentId).toBe(food);
+    await budgets.remove(user.personal, child.id);
+
     const lastMonth = await budgets.list(user.personal, { date: addMonths(T, -1) });
     expect(lastMonth.items[0]?.metrics.actual).toBe(40_000);
     const withHistory = await budgets.list(user.personal, { history: 3 });

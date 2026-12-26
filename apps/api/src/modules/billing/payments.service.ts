@@ -17,6 +17,7 @@ import { loadBillingConfig } from "./billing-config.js";
 import { CreditsService } from "./credits.service.js";
 import type { SubscriptionRow } from "./entitlements.service.js";
 import { addInterval } from "./periods.js";
+import { holdsCardSubscription, holdsPrepaidPeriod } from "./subscription-state.js";
 
 export type PaymentRow = typeof billingPayments.$inferSelect;
 type SubscriptionPatch = Partial<Omit<typeof billingSubscriptions.$inferInsert, "id" | "userId" | "createdAt">>;
@@ -150,11 +151,13 @@ export class PaymentsService {
    * Marks a payment paid and applies it — once. A repeated webhook or callback
    * finds it already paid and changes nothing. Credits are granted here; a
    * prepaid plan period (SSLCommerz, manual) is extended here; a Stripe plan
-   * is activated by the caller from the subscription it belongs to.
+   * is activated by the caller's `activate`, in the same transaction: either
+   * both are saved or a retry does both, and a repeat does neither.
    */
   async markPaid(
     id: string,
     details: { providerPaymentId?: string | null; receiptUrl?: string | null; paidAt?: Date; amount?: number; metadata?: Record<string, unknown> } = {},
+    activate?: (payment: PaymentRow, tx: Executor) => Promise<void>,
   ): Promise<{ payment: PaymentRow | null; applied: boolean }> {
     const outcome = await db.transaction(async (tx) => {
       const [current] = await tx.select().from(billingPayments).where(eq(billingPayments.id, id)).for("update");
@@ -183,6 +186,7 @@ export class PaymentsService {
       if (paid.purpose === "plan" && paid.plan && paid.provider !== "stripe") {
         await this.extendPrepaid(paid.userId, paid.plan, paid.interval ?? "month", paid.provider, tx);
       }
+      await activate?.(paid, tx);
       return { payment: paid, applied: true };
     });
     if (outcome.applied && outcome.payment) await this.sendReceipt(outcome.payment);
@@ -192,11 +196,18 @@ export class PaymentsService {
   /**
    * One more month or year on a prepaid plan: from the end of the period
    * already paid for when it is the same plan and still running, else from now.
+   * A plan without an end date keeps none.
    */
   async extendPrepaid(userId: string, plan: PlanId, interval: BillingInterval, provider: BillingProvider, exec: Executor = db, now = new Date()) {
     const row = await this.subscriptionOf(userId, exec);
-    const running = row && row.plan === plan && row.status === "active" && row.currentPeriodEnd && row.currentPeriodEnd > now;
-    const from = running && row.currentPeriodEnd ? row.currentPeriodEnd : now;
+    const running = holdsPrepaidPeriod(row, now) && row.plan === plan ? row : null;
+    if (!running && (holdsPrepaidPeriod(row, now) || holdsCardSubscription(row))) {
+      // Checkout refuses this; it takes a payment page opened earlier. Leave a trace of what was replaced.
+      this.logger.warn(
+        `Prepaid ${plan} of user ${userId} replaces ${row.provider} plan ${row.plan} (${row.providerSubscriptionId ?? "prepaid"}, until ${row.currentPeriodEnd?.toISOString() ?? "changed"})`,
+      );
+    }
+    const openEnded = running !== null && !running.currentPeriodEnd;
     return this.upsertSubscription(
       userId,
       {
@@ -204,8 +215,8 @@ export class PaymentsService {
         status: "active",
         provider,
         interval,
-        currentPeriodStart: running && row.currentPeriodStart ? row.currentPeriodStart : now,
-        currentPeriodEnd: addInterval(from, interval),
+        currentPeriodStart: running?.currentPeriodStart ?? now,
+        currentPeriodEnd: openEnded ? null : addInterval(running?.currentPeriodEnd ?? now, interval),
         trialEndsAt: null,
         cancelAtPeriodEnd: false,
         canceledAt: null,

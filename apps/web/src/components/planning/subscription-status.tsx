@@ -84,6 +84,13 @@ export function StatusMenu({ subscription: s, today }: { subscription: StatusSub
     }
   };
 
+  // The pill stays mounted while the dates change (a payment, an edit): start from the current ones each time.
+  const openCancel = () => {
+    setEffectiveDate(s.expiryDate ?? s.nextRenewalDate ?? today);
+    setReason("");
+    setCancelOpen(true);
+  };
+
   const cancel = async () => {
     if (await act("cancel", t("planning.subscriptionStatus.cancelledToast"), { effectiveDate: effectiveDate || null, reason: reason.trim() || null })) {
       setCancelOpen(false);
@@ -135,7 +142,7 @@ export function StatusMenu({ subscription: s, today }: { subscription: StatusSub
             </DropdownMenuItem>
           )}
           {!stopped && (
-            <DropdownMenuItem onClick={() => setCancelOpen(true)}>
+            <DropdownMenuItem onClick={openCancel}>
               <Ban className="size-3.5" /> {t("planning.subscriptionStatus.cancel")}
             </DropdownMenuItem>
           )}

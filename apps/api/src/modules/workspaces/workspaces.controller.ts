@@ -5,7 +5,7 @@ import type { Response } from "express";
 import { z } from "zod";
 import { contextFor, type SessionUser, type WorkspaceContext } from "../../common/context.js";
 import { assertFound, forbidden } from "../../common/errors.js";
-import { Ctx, CurrentUser, RequireManage, resolveWorkspace, WorkspaceScoped } from "../../common/guards.js";
+import { AllowViewer, Ctx, CurrentUser, RequireManage, resolveWorkspace, WorkspaceScoped } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
 import { db } from "../../db/index.js";
 import { userSettings, workspaceMembers, workspaces } from "../../db/schema/index.js";
@@ -164,7 +164,9 @@ export class NotificationsController {
     return { items, unread: unreadCount };
   }
 
+  /** The caller's own notifications only, so viewers may too. */
   @Post("read")
+  @AllowViewer()
   @HttpCode(200)
   async read(@Ctx() ctx: WorkspaceContext, @Body(zod(z.object({ ids: z.union([z.array(z.uuid()), z.literal("all")]) }))) body: { ids: string[] | "all" }) {
     await this.notifications.markRead(ctx.userId as string, body.ids, ctx.workspaceId);

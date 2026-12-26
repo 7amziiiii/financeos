@@ -4,6 +4,7 @@ import { clientLocale } from "../client-locale";
 import { translate } from "../i18n";
 import { ApiError, type ApiErrorBody, buildQuery, type Query } from "./shared";
 import { PLAN_LIMIT_EVENT, type PlanLimitDetails, type PlanLimitEventDetail } from "./types/billing";
+import { workspaceHeaders } from "./workspace";
 
 type Options = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -15,13 +16,14 @@ type Options = {
 /**
  * Browser-side calls to the same-origin /api proxy, for interactive pieces
  * (uploads, live search, polling). Most reads happen in Server Components.
+ * Each names the workspace on screen; see workspace.ts.
  */
 export async function clientApi<T>(path: string, options: Options = {}): Promise<T> {
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   const response = await fetch(`/api${path}${buildQuery(options.query)}`, {
     method: options.method ?? "GET",
     credentials: "same-origin",
-    headers: options.body !== undefined && !isForm ? { "content-type": "application/json" } : undefined,
+    headers: { ...workspaceHeaders(), ...(options.body !== undefined && !isForm ? { "content-type": "application/json" } : {}) },
     body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
     signal: options.signal,
   });

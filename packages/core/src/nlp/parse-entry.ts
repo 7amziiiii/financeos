@@ -47,6 +47,7 @@ const CURRENCY_WORDS: Array<[RegExp, string]> = [
   [/(€|eur|euro)/i, "EUR"],
   [/(£|gbp|pound)/i, "GBP"],
   [/(₹|inr|rupee|রুপি)/i, "INR"],
+  [/₪|(?<!\p{L})(?:ils|nis|shekels?)(?!\p{L})|شيكل|شواكل|شيقل|شواقل/iu, "ILS"],
 ];
 
 // English keywords need word boundaries ("pay" must not match "Payoneer");
@@ -105,25 +106,79 @@ const ACCOUNT_KEYWORDS: Array<[RegExp, string]> = [
 ];
 
 // A currency word right before or after a number marks it as money:
-// "Tk 1,250.00", "1200 tk", "৫০০ টাকা".
-const CURRENCY_BEFORE = /(?:tk\.?|taka|bdt|usd|us\$|inr|rs\.?|eur|gbp)\s*:?\s*$/i;
-const CURRENCY_AFTER = /^\s*(?:tk\b|tk\.|taka|টাকা|bdt\b|usd\b|dollars?\b|ডলার|inr\b|rupees?\b|eur\b|euros?\b|gbp\b)/iu;
+// "Tk 1,250.00", "1200 tk", "৫০০ টাকা", "30 شيكل". A whole word: "pencils 3" is not ILS 3.
+const ARABIC_CURRENCY = "شيكلا?|شواكل|شيقلا?|شواقل|دولار(?:ا|ات)?|يورو|دينارا?|دنانير";
+const CURRENCY_BEFORE = new RegExp(`(?<![\\p{L}\\p{N}])(?:tk\\.?|taka|bdt|usd|us\\$|inr|rs\\.?|eur|gbp|ils|nis|jod|${ARABIC_CURRENCY})\\s*:?\\s*$`, "iu");
+const CURRENCY_AFTER = new RegExp(
+  `^\\s*(?:tk\\b|tk\\.|taka|টাকা|bdt\\b|usd\\b|dollars?\\b|ডলার|inr\\b|rupees?\\b|eur\\b|euros?\\b|gbp\\b|ils\\b|nis\\b|shekels?\\b|jod\\b|(?:${ARABIC_CURRENCY})(?!\\p{L})|[৳$€£₹₪](?!\\s*\\d))`,
+  "iu",
+);
 // Figures that are not the amount paid: a wallet SMS lists the balance and
-// the fee next to the payment ("Fee Tk 0.00. Balance Tk 3,750.00").
+// the fee next to the payment ("Fee Tk 0.00. Balance Tk 3,750.00"). A whole word: "coffee 20" is a price.
 const NOT_THE_AMOUNT =
-  /(?:balance|bal\.?|fee|charges?|vat|available|avail\.?|limit|ব্যালেন্স|ব্যালান্স|চার্জ|ফি)\s*[:-]?\s*(?:is\s*)?(?:tk\.?|taka|bdt|৳|\$|usd)?\s*[:-]?\s*$/iu;
+  /(?:(?<!\p{L})(?:balance|bal\.?|fee|charges?|vat|available|avail\.?|limit)|ব্যালেন্স|ব্যালান্স|চার্জ|ফি)\s*[:-]?\s*(?:is\s*)?(?:tk\.?|taka|bdt|৳|\$|usd|₪|ils|nis)?\s*[:-]?\s*$/iu;
+// The same words in Arabic also name what was bought ("شحن رصيد 20", "دفعت رسوم 500"),
+// so such a figure is the amount when the note has no other.
+const MAYBE_NOT_THE_AMOUNT = new RegExp(
+  `(?<!\\p{L})[وب]?(?:ال)?(?:رصيد(?:ك|ي|كم)?|رسوم|عمولة)(?:\\s+(?:الحالي|المتبقي|المتاح))?\\s*[:-]?\\s*(?:₪|ils|nis|${ARABIC_CURRENCY})?\\s*[:-]?\\s*$`,
+  "iu",
+);
 
-/**
- * Finds the amount: "15 হাজার", "১৫,০০০", "15k", "1.5 lakh", "৳500", "$20",
- * "Tk 1,250.00". Balances and fees quoted next to it are skipped.
- * Returns major units.
- */
-export function extractAmount(text: string): { value: number; raw: string } | null {
+const MONTH =
+  "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|" +
+  "كانون الثاني|يناير|شباط|فبراير|اذار|مارس|نيسان|ابريل|ايار|مايو|حزيران|يونيو|تموز|يوليو|اب|اغسطس|ايلول|سبتمبر|تشرين الاول|اكتوبر|تشرين الثاني|نوفمبر|كانون الاول|ديسمبر";
+const WEEKDAY = "(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:يوم )?ال(?:سبت|احد|اثنين|ثلاثاء|اربعاء|خميس|جمعة)";
+const MONTH_DAY = "(?:0?[1-9]|[12]\\d|3[01])";
+const YEAR = "(?:,?[\\s-]+(?:19|20)\\d{2})?";
+const word = (pattern: string) => `(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`;
+/** Wording that places a note on a day `detectDate` cannot work out. */
+const OTHER_DATE = new RegExp(
+  [
+    word("(?:\\d{1,3}\\s+)?[\\p{L}]+\\s+ago"),
+    word(`last\\s+(?:night|week|weekend|month|year)|(?:last\\s+|on\\s+)?(?:${WEEKDAY})|the other day`),
+    word("(?:last|on)\\s+(?:mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)"),
+    word(`${MONTH_DAY}(?:st|nd|rd|th)?(?:\\s+of)?[\\s-]+(?:${MONTH})${YEAR}`),
+    word(`(?:${MONTH})[\\s-]+${MONTH_DAY}(?:st|nd|rd|th)?${YEAR}`),
+    word("(?:on\\s+)?the\\s+\\d{1,2}(?:st|nd|rd|th)|on\\s+\\d{1,2}(?:st|nd|rd|th)"),
+    "(?<![\\d/.-])\\d{1,2}[/-]\\d{1,2}(?![\\d/-])",
+    "(?<![\\d/.-])\\d{1,4}[/.-]\\d{1,2}[/.-]\\d{1,4}(?![\\d/-])",
+    word("(?:\\d{1,3}\\s*)?(?:দিন|সপ্তাহ|মাস)\\s*আগে|\\d{1,3}\\s+din\\s+age"),
+    word("قبل\\s+(?:\\d{1,3}\\s+)?(?:يوم|يومين|ايام|اسبوع|اسبوعين|اسابيع|شهر|شهرين|اشهر|شهور|سنة)"),
+    word("ال(?:اسبوع|شهر|سنة|عام) (?:الماضي|الماضية|الفائت|الفائتة)"),
+  ].join("|"),
+  "giu",
+);
+const CLOCK_TIME = /(?<![\p{L}\p{N}])\d{1,2}(?::\d{2})?\s*[ap]\.?m(?!\p{L})|الساعة\s+\d{1,2}(?!\d)/giu;
+/** Right before a number like 2026: it is the year, not money. */
+const YEAR_BEFORE = new RegExp(`(?<!\\p{L})(?:in|of|since|year|${MONTH})\\s+$|(?:في|سنة|عام)\\s+$`, "iu");
+
+type Figure = {
+  value: number;
+  raw: string;
+  marked: boolean;
+  /** The currency symbol or word beside it, when there is one. */
+  mark: string | null;
+  /** The amount only when the note has no better figure: an Arabic balance or fee, or part of a day or an hour. */
+  aside: boolean;
+  /** Never read as the amount: an English fee, or a number that looks like a year. */
+  never: boolean;
+  /** It may be a payment of its own. */
+  payment: boolean;
+};
+
+/** A fee right before the number, written by hand: "school fee 500" may be a payment of its own. "Fee Tk 5.00" is a wallet's. */
+const FEE_BEFORE = /(?:(?<!\p{L})(?:fee|charges?|vat)|চার্জ|ফি|(?<!\p{L})[وب]?(?:ال)?(?:رسوم|عمولة))\s*[:-]?\s*$/iu;
+
+/** Every number in the text that could be money, in order. */
+function moneyFigures(text: string): Figure[] {
   const normalized = normalizeDigits(text);
   // A lookahead instead of \b after the unit: \b does not see Bangla letters.
   const pattern =
-    /(?:[৳$€£₹]\s*)?(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?:\s*(k|thousand|hajar|hazar|হাজার|lakh|lac|lakhs|lacs|লাখ|লক্ষ|crore|cr|কোটি|million|mn|m)(?![\p{L}\p{M}\p{N}]))?/giu;
-  let best: { value: number; raw: string } | null = null;
+    /(?:[৳$€£₹₪]\s*)?(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?:\s*(k|thousand|hajar|hazar|হাজার|lakh|lac|lakhs|lacs|লাখ|লক্ষ|crore|cr|কোটি|million|mn|m)(?![\p{L}\p{M}\p{N}]))?/giu;
+  const figures: Figure[] = [];
+  const spans = (re: RegExp) => Array.from(normalized.matchAll(re), (m) => [m.index, m.index + m[0].length] as const);
+  const references = spans(REFERENCE_PATTERN);
+  const times = [...spans(OTHER_DATE), ...spans(CLOCK_TIME)];
   for (const match of normalized.matchAll(pattern)) {
     const digits = (match[1] ?? "").replace(/,/g, "");
     let value = Number(digits);
@@ -137,18 +192,58 @@ export function extractAmount(text: string): { value: number; raw: string } | nu
     const start = match.index ?? 0;
     const before = normalized.slice(Math.max(0, start - 28), start);
     const after = normalized.slice(start + raw.length, start + raw.length + 12);
-    if (NOT_THE_AMOUNT.test(before)) continue;
-    // Skip what are clearly dates or years ("2026", "26/09") unless marked as money.
-    const marked = /[৳$€£₹]/.test(raw) || Boolean(unit) || CURRENCY_BEFORE.test(before) || CURRENCY_AFTER.test(after);
-    if (!marked && /^(19|20)\d{2}$/.test(digits)) continue;
+    const inside = (list: typeof times) => list.some(([from, to]) => start >= from && start + raw.length <= to);
+    if (inside(references)) continue;
+    const fee = FEE_BEFORE.test(before);
+    const excluded = NOT_THE_AMOUNT.test(before);
+    if (excluded && !fee) continue;
+    const mark = /[৳$€£₹₪]/.exec(raw)?.[0] ?? CURRENCY_BEFORE.exec(before)?.[0] ?? CURRENCY_AFTER.exec(after)?.[0] ?? null;
+    const marked = Boolean(unit) || mark !== null;
+    // "2026" is a year unless marked as money. Away from a date it may still be a payment ("and 2000 for furniture").
+    const year = !marked && /^(19|20)\d{2}$/.test(digits);
+    if (year && YEAR_BEFORE.test(before)) continue;
     // Part of a date or a time ("26/09/2026", "13:45") is not an amount.
     if (!marked && (/[/:.-]$/.test(before) || /^[/:-]\d/.test(after))) continue;
-    if (!best || marked || value > best.value) {
-      best = { value, raw };
-      if (marked) break;
-    }
+    // "2kg", "BGH7K2": part of a word or a code. Arabic joins "and", "for" and "with" to the number ("و20").
+    const glued = !marked && (/(?:[\p{L}\p{M}]{2}|(?![وفبل])[\p{L}\p{M}])$/u.test(before) || /^[\p{L}\p{M}]/u.test(after));
+    const time = !marked && inside(times);
+    const maybe = MAYBE_NOT_THE_AMOUNT.test(before);
+    figures.push({ value, raw, marked, mark, aside: maybe || time, never: excluded || year, payment: !time && !glued && (!maybe || fee) });
   }
-  return best;
+  return figures;
+}
+
+function amountFigure(figures: Figure[]): Figure | null {
+  const all = figures.filter((figure) => !figure.never);
+  const main = all.filter((figure) => !figure.aside);
+  const from = main.length ? main : all;
+  return from.find((figure) => figure.marked) ?? from.reduce<Figure | null>((top, figure) => (top && top.value >= figure.value ? top : figure), null);
+}
+
+/**
+ * Finds the amount: "15 হাজার", "১৫,০০০", "15k", "1.5 lakh", "৳500", "$20",
+ * "Tk 1,250.00", "30 شيكل". The first figure marked as money, or else the
+ * largest one. Balances, fees, days and hours quoted next to it are skipped.
+ * Returns major units.
+ */
+export function extractAmount(text: string): { value: number; raw: string; mark: string | null } | null {
+  const best = amountFigure(moneyFigures(text));
+  return best && { value: best.value, raw: best.raw, mark: best.mark };
+}
+
+/**
+ * What the note says that `parsed` leaves out: a second number that may be
+ * another payment, and a day named in a way the parser does not read (it then
+ * assumed today). The caller asks a model or tells the person.
+ * Arabic text must be in the plain spelling the parser was given.
+ */
+export function unreadParts(text: string, parsed: Pick<ParsedEntry, "dateSource">): { amount: boolean; date: boolean } {
+  const figures = moneyFigures(text);
+  const read = amountFigure(figures);
+  return {
+    amount: read !== null && figures.some((figure) => figure.payment && figure !== read),
+    date: parsed.dateSource === "default" && normalizeDigits(text).search(OTHER_DATE) >= 0,
+  };
 }
 
 function detectCurrency(text: string, fallback: string): string {
@@ -237,11 +332,16 @@ export function parseEntry(
     defaultCurrency?: string;
     /** Names of projects in the business workspace, for "for ClipMesh". */
     projects?: string[];
+    /** Reads currency words this parser does not name itself ("دينار"). */
+    currencyOf?: (mark: string) => string | null;
   },
 ): ParsedEntry {
   const input = text.trim();
   const amountMatch = extractAmount(input);
-  const currency = detectCurrency(input, options.defaultCurrency ?? "BDT");
+  // "75 ILS ($20)": the currency is the one beside the amount that was read.
+  const mark = amountMatch?.mark;
+  const beside = mark ? detectCurrency(mark, "") || options.currencyOf?.(mark) : null;
+  const currency = beside || detectCurrency(input, options.defaultCurrency ?? "BDT");
   const { date, confidence: dateConfidence, source: dateSource } = detectDate(input, options.today);
   const { type, direction, confidence: typeConfidence } = detectType(input);
   const category = detectCategory(input, type);

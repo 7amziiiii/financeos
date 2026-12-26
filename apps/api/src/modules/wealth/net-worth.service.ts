@@ -21,10 +21,10 @@ import { assets, financialAccounts, investments, liabilities, receivables } from
 import { AccountsService } from "../ledger/accounts.service.js";
 import { FxService } from "../ledger/fx.service.js";
 import { type AssetRow, AssetsService, type AssetValuationRow } from "./assets.service.js";
-import { InvestmentsService, type InvestmentValuationRow, type InvestmentWithFlows, investmentValueAsOf } from "./investments.service.js";
+import { InvestmentsService, type InvestmentValuationRow, type InvestmentWithFlows, investmentValueAsOf, valuedAsOf } from "./investments.service.js";
 import { LiabilitiesService, type LiabilityWithFlows, liabilityOutstandingAsOf } from "./liabilities.service.js";
 import { ReceivablesService, type ReceivableWithPayments, receivableRemainingAsOf } from "./receivables.service.js";
-import { RateBook } from "./support.js";
+import { dayOf, RateBook } from "./support.js";
 
 type Component<T> = T & { currency: string };
 
@@ -60,6 +60,7 @@ export type NetWorthPoint = {
 };
 
 type Loaded = {
+  /** Active and archived: an archived account still counts on the days before it was archived. */
   accounts: Array<typeof financialAccounts.$inferSelect>;
   assets: AssetRow[];
   assetValuations: Map<string, AssetValuationRow[]>;
@@ -102,7 +103,7 @@ export class NetWorthService {
       db
         .select()
         .from(financialAccounts)
-        .where(and(eq(financialAccounts.workspaceId, ws), eq(financialAccounts.status, "active"), eq(financialAccounts.includeInNetWorth, true))),
+        .where(and(eq(financialAccounts.workspaceId, ws), eq(financialAccounts.includeInNetWorth, true))),
       db.select().from(assets).where(eq(assets.workspaceId, ws)),
       db.select().from(investments).where(eq(investments.workspaceId, ws)),
       db
@@ -114,10 +115,6 @@ export class NetWorthService {
         .from(receivables)
         .where(and(eq(receivables.workspaceId, ws), ne(receivables.status, "cancelled"))),
     ]);
-    // A credit liability tied to an account in net worth is already that
-    // account's negative balance; counting both would double the debt.
-    const netWorthAccounts = new Set(accountRows.map((row) => row.id));
-    const debts = liabilityRows.filter((row) => !(row.accountId && netWorthAccounts.has(row.accountId)));
     const [assetValuations, investmentsWithFlows, investmentValuations, liabilitiesWithFlows, receivablesWithPayments] = await Promise.all([
       this.assets.allValuations(
         ctx,
@@ -128,7 +125,7 @@ export class NetWorthService {
         ctx,
         investmentRows.map((row) => row.id),
       ),
-      this.liabilities.withFlows(ctx, debts),
+      this.liabilities.withFlows(ctx, liabilityRows),
       this.receivables.withPayments(ctx, receivableRows),
     ]);
     return {
@@ -159,6 +156,8 @@ export class NetWorthService {
     } else {
       const sums = await this.accounts.balances(ctx.workspaceId, asOf);
       for (const account of data.accounts) {
+        // Archiving is the last thing done to an account, so its last change dates it.
+        if (account.status === "archived" && dayOf(account.updatedAt, ctx.timezone) <= asOf) continue;
         const balance = (account.openingDate <= asOf ? account.openingBalance : 0) + (sums.get(account.id)?.total ?? 0);
         components.accounts.push({
           id: account.id,
@@ -211,19 +210,20 @@ export class NetWorthService {
       });
     }
 
+    const movedSinceValued: Array<{ id: string; name: string }> = [];
     for (const item of data.investments) {
-      let result: { value: number; source: "valuation" | "cost_basis"; valuedAt: Day | null } | null;
+      let result: ReturnType<typeof investmentValueAsOf>;
+      const valuations = data.investmentValuations.get(item.row.id) ?? [];
       if (live) {
         if (item.row.status !== "active") continue;
-        const metrics = investmentMetrics({ openingCostBasis: item.row.openingCostBasis, flows: item.flows, currentValue: item.row.currentValue });
-        result =
-          item.row.currentValue === null
-            ? { value: metrics.costBasis, source: "cost_basis", valuedAt: null }
-            : { value: item.row.currentValue, source: "valuation", valuedAt: item.row.valuedAt };
+        const metrics = investmentMetrics({ openingCostBasis: item.row.openingCostBasis, flows: item.flows, currentValue: null });
+        const valued = valuedAsOf(item, valuations, asOf);
+        result = valued ? { ...valued, source: "valuation" } : { value: metrics.costBasis, source: "cost_basis", valuedAt: null, movedSince: false };
       } else {
-        result = investmentValueAsOf(item, data.investmentValuations.get(item.row.id) ?? [], asOf, ctx.timezone);
+        result = investmentValueAsOf(item, valuations, asOf, ctx.timezone);
       }
       if (!result) continue;
+      if (result.movedSince) movedSinceValued.push({ id: item.row.id, name: item.row.name });
       if (result.source === "cost_basis") {
         extra.push({ code: "no_valuation", message: `${item.row.name} has no valuation; it is counted at its cost basis.`, entityId: item.row.id });
       }
@@ -262,7 +262,11 @@ export class NetWorthService {
       });
     }
 
+    // A credit liability tied to an account counted here is already that
+    // account's negative balance; counting both would double the debt.
+    const countedAccounts = new Set(components.accounts.map((account) => account.id));
     for (const item of data.liabilities) {
+      if (item.row.accountId && countedAccounts.has(item.row.accountId)) continue;
       const outstanding = liabilityOutstandingAsOf(item, asOf, ctx.timezone);
       if (outstanding === null || outstanding <= 0) continue;
       if (item.unconverted) {
@@ -320,6 +324,10 @@ export class NetWorthService {
     }));
     const result = computeNetWorth({ accounts: accountsInput, holdings, liabilities: debts, asOf });
 
+    for (const { id, name } of movedSinceValued) {
+      if (result.warnings.some((w) => w.code === "stale_valuation" && w.entityId === id)) continue;
+      extra.push({ code: "stale_valuation", message: `Money moved in or out of ${name} since it was last valued; its value is an estimate.`, entityId: id });
+    }
     const warnings = [...result.warnings, ...extra];
     const byKind: Record<string, number> = {};
     for (const l of components.liabilities) {

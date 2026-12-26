@@ -577,12 +577,13 @@ export class PipelineService {
         .limit(1);
       const counterparty = await this.counterparties.findOrCreate(tx, ctx.workspaceId, record.customer, "customer");
       // Paid and overdue are otherwise derived from payments; the source may settle or cancel it.
+      const settledExternally = record.status === "paid";
       const status =
         record.status === "cancelled"
           ? "cancelled"
           : record.status === "paid"
             ? "paid"
-            : existing && existing.status !== "cancelled" && existing.status !== "paid"
+            : existing && existing.status !== "cancelled" && !existing.settledExternally
               ? existing.status
               : "pending";
       const values = {
@@ -595,6 +596,7 @@ export class PipelineService {
         issueDate: record.issueDate,
         dueDate: record.dueDate ?? null,
         status,
+        settledExternally,
         projectId,
         notes: record.notes ?? null,
       } as const;

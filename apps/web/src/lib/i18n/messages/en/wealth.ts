@@ -89,7 +89,8 @@ export const wealth = {
     deleteNoTransactions: "It and its valuation history are removed. No money moved through it.",
     deleteAndVoid: "Delete and void",
     reopenTitle: "Mark as owned again?",
-    reopenDescription: "The sale date and amount are cleared. Any sale proceeds transaction stays until you void it.",
+    reopenDescription:
+      "The sale date and amount are cleared, and its value goes back to what it was before. Any sale proceeds transaction stays until you void it.",
     markOwned: "Mark as owned",
     cancel: "Cancel",
     viewOwned: "View owned assets",

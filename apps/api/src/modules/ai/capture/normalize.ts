@@ -261,12 +261,14 @@ export function candidatesFromExtraction(output: ExtractionOutput, options: { ba
   });
 }
 
-const CURRENCY_MARK = /[৳$€£₹₪]|\b(tk|taka|bdt|usd|dollars?|eur|gbp|inr|rs|ils|nis)\b|টাকা|ডলার|شيكل|شواكل|شيقل|دولار|يورو|دينار/i;
+const CURRENCY_MARK = /[৳$€£₹₪]|\b(tk|taka|bdt|usd|dollars?|eur|gbp|inr|rs|ils|nis|shekels?|jod)\b|টাকা|ডলার|شيكل|شواكل|شيقل|شواقل|دولار|يورو|دينار|دنانير/i;
 
 /** The deterministic parser's reading of a note, in the same shape. */
-export function candidateFromParsed(parsed: ParsedEntry, text: string): Candidate {
+export function candidateFromParsed(parsed: ParsedEntry, text: string, unread = { amount: false, date: false }): Candidate {
   const notes: string[] = [];
-  if (parsed.dateSource === "default") notes.push("The note has no date; today was assumed.");
+  if (unread.date) notes.push("The note mentions a day that could not be read; today was used. Check the date.");
+  else if (parsed.dateSource === "default") notes.push("The note has no date; today was assumed.");
+  if (unread.amount) notes.push("The note has another number. If it is a second payment, add it too.");
   const paymentMethod = parsed.accountHint ? (ACCOUNT_HINTS[parsed.accountHint] ?? null) : null;
   const marked = CURRENCY_MARK.test(text);
   const walletBdt = paymentMethod !== null && WALLETS.has(paymentMethod);

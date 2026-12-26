@@ -54,6 +54,9 @@ const EXACT: Record<string, string> = {
   "No transaction was found in this file.": "لم نجد معاملة في هذا الملف.",
   "Enter the details from the file by hand.": "اكتب بيانات الملف بنفسك.",
   "The note has no date; today was assumed.": "لم تذكر التاريخ، فاستخدمنا تاريخ اليوم.",
+  "The note mentions a day that could not be read; today was used. Check the date.": "ذكرت يومًا لم نفهمه، فاستخدمنا تاريخ اليوم. تأكد من التاريخ.",
+  "The note has another number. If it is a second payment, add it too.": "يوجد رقم آخر فيما كتبته. إذا كان دفعة ثانية، أضفها أيضًا.",
+  "The pages of this PDF could not be counted. Upload pictures of the pages you need": "لم نستطع معرفة عدد صفحات هذا الملف. ارفع صورًا للصفحات التي تحتاجها",
   "The amount could not be read": "لم نستطع قراءة المبلغ",
   "The model found no transaction in the note": "لم نجد معاملة فيما كتبته",
   "Something went wrong while reading this capture. Try again.": "حدث خطأ أثناء القراءة. حاول مرة أخرى.",
@@ -90,6 +93,10 @@ const PATTERNS: Array<[RegExp, (m: string[]) => string]> = [
     (m) => `الدفع عبر ${METHODS[m[1] as string] ?? m[1]}، ولا يوجد حساب مناسب له في هذا الدفتر.`,
   ],
   [/^The PDF has (\d+) pages; only the first (\d+) were read\.$/, (m) => `عدد صفحات ملف PDF هو ${m[1]}، وقرأنا أول ${m[2]} فقط.`],
+  [
+    /^The PDF has (\d+) pages, and at most (\d+) can be read at once\. Upload a file with fewer pages$/,
+    (m) => `في هذا الملف ${m[1]} صفحة، ونستطيع قراءة ${m[2]} صفحات فقط في المرة الواحدة. ارفع ملفًا بصفحات أقل`,
+  ],
   [
     /^(.+) can't read (images|PDFs)\. Add a model that can in Admin → AI, or enter the details by hand\.$/,
     (m) => `لا يستطيع ${m[1]} قراءة ${m[2] === "PDFs" ? "ملفات PDF" : "الصور"}. أضف نموذجًا آخر من الإدارة ← الذكاء الاصطناعي، أو اكتب البيانات بنفسك.`,

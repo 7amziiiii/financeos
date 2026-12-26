@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+import { takeHandOff } from "./hand-off";
 import { AiAvailabilityNotice, CAPTURE_KIND, Callout, captureTimeAgo, Segmented, StageBadge } from "./shared";
 
 export type CaptureMode = "screenshot" | "receipt" | "text" | "voice";
@@ -216,10 +217,15 @@ export function CaptureView({
     [canWrite, handle, t],
   );
 
-  // `?text=` from the command palette submits once.
+  // A note typed in the command palette is submitted once; one from a link waits in the box.
   useEffect(() => {
     if (autoSubmitted.current || !initialText || initialMode !== "text") return;
     autoSubmitted.current = true;
+    if (!takeHandOff("capture", initialText)) {
+      setMode("text");
+      setText(initialText);
+      return;
+    }
     router.replace("/capture?mode=text", { scroll: false });
     void submitText(initialText, "text");
   }, [initialText, initialMode, router, submitText]);

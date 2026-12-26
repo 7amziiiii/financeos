@@ -90,6 +90,7 @@ export const planningUi = {
     cashAccountMany: "{count} cash accounts",
     cashHint: "{from} – {to} · {status} · {accounts}",
     openingCash: "Opening cash",
+    rowAccountsAdded: "+ Accounts you added",
     rowIncome: "+ Income",
     rowExpenses: "− Expenses",
     rowRefunds: "± Refunds",

@@ -4,6 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { badRequest, DomainError, notFound, tooManyRequests, unauthorized } from "../../common/errors.js";
 import { db } from "../../db/index.js";
 import { integrationConnections, webhookEvents } from "../../db/schema/index.js";
+import { EntitlementsService } from "../billing/entitlements.service.js";
 import { JobsService } from "../system/jobs.service.js";
 import { hit } from "../system/rate-limit.js";
 import { ConnectorRegistry } from "./connectors/registry.js";
@@ -54,6 +55,7 @@ export class WebhooksService implements OnModuleInit {
     @Inject(ConnectorRegistry) private readonly registry: ConnectorRegistry,
     @Inject(SyncService) private readonly sync: SyncService,
     @Inject(JobsService) private readonly jobs: JobsService,
+    @Inject(EntitlementsService) private readonly entitlements: EntitlementsService,
   ) {}
 
   onModuleInit() {
@@ -115,6 +117,9 @@ export class WebhooksService implements OnModuleInit {
       });
       throw unauthorized("Invalid webhook signature");
     }
+
+    // Refused rather than accepted and dropped: the sender sees it (HTTP 402) and can send it again.
+    await this.entitlements.assertIntegrations(connection.workspaceId);
 
     let parsed: ParsedWebhook;
     try {

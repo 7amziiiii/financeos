@@ -131,7 +131,7 @@ export function CommitmentFormDialog({ open, onOpenChange, commitment, onSaved }
     setProjectId(c?.projectId ?? null);
     setLiabilityId(c?.liabilityId ?? null);
     setAutoPay(c?.autoPay ?? false);
-    setReminderOffsets(c?.reminderOffsets?.length ? c.reminderOffsets : null);
+    setReminderOffsets(c?.reminderOffsets ?? null);
     setNotes(c?.notes ?? "");
   }, [open, commitment, isBusiness, workspace.baseCurrency, workspace.timezone]);
 

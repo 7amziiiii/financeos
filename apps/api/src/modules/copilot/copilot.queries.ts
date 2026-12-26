@@ -197,6 +197,7 @@ export class CopilotQueries {
         largest: result.items
           .filter((row) => row.type !== "refund")
           .map((row) => ({
+            id: row.id,
             date: row.date,
             payee: row.counterpartyName ?? row.merchant ?? row.description,
             amount: this.money(ctx, row.amount, row.currency),
@@ -686,6 +687,7 @@ export class CopilotQueries {
         spending: this.money(ctx, result.totals.expense),
         income: this.money(ctx, result.totals.income),
         transactions: result.items.map((row) => ({
+          id: row.id,
           date: row.date,
           type: row.type,
           status: row.status,

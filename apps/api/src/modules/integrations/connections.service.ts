@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { type connectInput, uuidv7 } from "@financeos/core";
 import type { connectionPatch, connectionRecordsQuery } from "@financeos/core/contracts/integrations-extra";
 import { Inject, Injectable } from "@nestjs/common";
@@ -20,7 +21,7 @@ import type { AnyConnector, ValidateResult } from "./connectors/types.js";
 import { maskSecret, randomBase62 } from "./crypto.js";
 import { recordErrorMessage } from "./pipeline.service.js";
 import { type ConnectionRow, connectionInfo, getConnection, loadWorkspace, openCredentials, sealCredentials, sealWebhookSecret, webhookUrl } from "./store.js";
-import { runDetail, runSummary, SyncService } from "./sync.service.js";
+import { PLAN_PAUSED, runDetail, runSummary, SyncService } from "./sync.service.js";
 import { WebhooksService, webhookEventView } from "./webhooks.service.js";
 
 type ConnectInput = z.output<typeof connectInput>;
@@ -88,9 +89,11 @@ export class ConnectionsService {
   }
 
   /** The public shape of a connection. Credentials appear only as "set" flags with a mask. */
-  view(row: ConnectionRow, names: { accountName?: string | null; accountCurrency?: string | null; projectName?: string | null } = {}) {
+  view(row: ConnectionRow, names: { accountName?: string | null; accountCurrency?: string | null; projectName?: string | null } = {}, pausedByPlan = false) {
     const connector = this.registry.get(row.provider);
     const { credentials, readable } = openCredentials(row);
+    const paused = pausedByPlan && row.status !== "disconnected";
+    const health = healthOf(row, connector, readable);
     const fields = connector?.credentialFields ?? [];
     return {
       id: row.id,
@@ -100,7 +103,7 @@ export class ConnectionsService {
       category: connector?.category ?? "custom",
       icon: connector?.icon ?? "plug",
       status: row.status,
-      health: healthOf(row, connector, readable),
+      health: paused && health !== "failing" ? "degraded" : health,
       capabilities: connector?.capabilities ?? { sync: false, webhook: false, import: false, testConnection: false },
       accountId: row.accountId,
       accountName: names.accountName ?? null,
@@ -131,7 +134,7 @@ export class ConnectionsService {
       lastSyncedAt: row.lastSyncedAt,
       lastSuccessAt: row.lastSuccessAt,
       lastErrorAt: row.lastErrorAt,
-      errorMessage: row.errorMessage,
+      errorMessage: paused ? PLAN_PAUSED : row.errorMessage,
       consecutiveFailures: row.consecutiveFailures,
       recordsTotal: row.recordsTotal,
       createdAt: row.createdAt,
@@ -156,13 +159,15 @@ export class ConnectionsService {
 
   private async viewById(ctx: WorkspaceContext, id: string) {
     const [row] = await this.withNames(ctx, eq(integrationConnections.id, id));
-    if (!row) return this.view(await getConnection(ctx, id));
-    return this.view(row.connection, row);
+    const paused = await this.sync.pausedByPlan(ctx.workspaceId);
+    if (!row) return this.view(await getConnection(ctx, id), {}, paused);
+    return this.view(row.connection, row, paused);
   }
 
   async list(ctx: WorkspaceContext) {
     const rows = await this.withNames(ctx);
-    return rows.map((row) => this.view(row.connection, row));
+    const paused = rows.length > 0 && (await this.sync.pausedByPlan(ctx.workspaceId));
+    return rows.map((row) => this.view(row.connection, row, paused));
   }
 
   /** Account and project ids anywhere in the request must belong to this workspace. */
@@ -359,6 +364,8 @@ export class ConnectionsService {
     const rawConfig = patch.config ? mergeConfig(before.config ?? {}, patch.config) : (before.config ?? {});
     const config = parseWith(connector.configSchema, rawConfig, "config") as Record<string, unknown>;
     const credentialsChanged = patch.credentials !== undefined;
+    // Reconnecting is connecting: the plan must include it (HTTP 402 otherwise).
+    if (credentialsChanged) await this.entitlements.assertIntegrations(ctx.workspaceId);
     let credentials: unknown;
     if (credentialsChanged) credentials = parseWith(connector.credentialsSchema, patch.credentials, "credentials");
     else {
@@ -373,6 +380,10 @@ export class ConnectionsService {
 
     const reconnecting = before.status === "disconnected" && credentialsChanged;
     const endpoint = reconnecting && connector.capabilities.webhook ? newWebhookEndpoint() : null;
+    // With other settings or another account behind the credentials, what was read
+    // so far says nothing about what is left: the next sync reads from the
+    // beginning, and records already imported are recognised by their id.
+    const readAgain = credentialsChanged || (patch.config !== undefined && !isDeepStrictEqual(config, before.config ?? {}));
     const changes: Partial<typeof integrationConnections.$inferInsert> = {
       ...(patch.name !== undefined ? { name: patch.name } : {}),
       ...(patch.config !== undefined ? { config } : {}),
@@ -383,6 +394,7 @@ export class ConnectionsService {
       ...(credentialsChanged
         ? { credentialsEncrypted: sealCredentials(id, credentials as Record<string, string>), consecutiveFailures: 0, errorMessage: null }
         : {}),
+      ...(readAgain ? { syncCursor: null } : {}),
       ...(reconnecting ? { status: "connected" as const } : {}),
       ...(endpoint ? { webhookPublicId: endpoint.publicId, webhookSecretEncrypted: sealWebhookSecret(id, endpoint.secret) } : {}),
     };

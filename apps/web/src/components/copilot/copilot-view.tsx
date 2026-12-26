@@ -5,6 +5,7 @@ import { ArrowUp, History, Link2, MessageSquarePlus, Sparkles, Trash2 } from "lu
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { takeHandOff } from "@/components/ai/hand-off";
 import { useApp } from "@/components/app/app-context";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetHeader, SheetPanel, SheetPopup, SheetTitle } from "@/components/ui/sheet";
@@ -48,10 +49,12 @@ export function CopilotView({ list, current, initialQuestion }: { list: CopilotT
   const [threadId, setThreadId] = useState<string | null>(current?.thread.id ?? null);
   const [messages, setMessages] = useState<CopilotMessageView[]>(current?.messages ?? []);
   const [pending, setPending] = useState<Pending | null>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialQuestion ?? "");
   const [historyOpen, setHistoryOpen] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const askedInitial = useRef(false);
+  // Goes up whenever the conversation on screen is left: an answer still on its way belongs to the old one.
+  const conversation = useRef(0);
 
   const scrollToEnd = useCallback(() => {
     requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }));
@@ -61,26 +64,30 @@ export function CopilotView({ list, current, initialQuestion }: { list: CopilotT
     async (text: string) => {
       const message = text.trim();
       if (!message || pending) return;
+      const asked = conversation.current;
       setPending({ id: `pending-${Date.now()}`, content: message });
       setDraft("");
       scrollToEnd();
       try {
         const result = await clientApi<CopilotAskResult>("/copilot/ask", { method: "POST", body: { message, ...(threadId ? { threadId } : {}) } });
+        setThreads((previous) => [result.thread, ...previous.filter((t) => t.id !== result.thread.id)]);
+        if (asked !== conversation.current) return;
         // A "yes" confirms earlier suggestions: their cards change too.
         const changed = new Map((result.updated ?? []).map((m) => [m.id, m]));
         setMessages((previous) => [...previous.map((m) => changed.get(m.id) ?? m), result.question, result.answer]);
         if (changed.size) router.refresh();
-        setThreads((previous) => [result.thread, ...previous.filter((t) => t.id !== result.thread.id)]);
         if (!threadId) {
           setThreadId(result.thread.id);
           window.history.replaceState(null, "", `/ai/copilot?thread=${result.thread.id}`);
         }
       } catch (error) {
         toast.error(errorMessage(error));
-        setDraft(message);
+        if (asked === conversation.current) setDraft(message);
       } finally {
-        setPending(null);
-        scrollToEnd();
+        if (asked === conversation.current) {
+          setPending(null);
+          scrollToEnd();
+        }
       }
     },
     [pending, threadId, scrollToEnd, router],
@@ -90,10 +97,11 @@ export function CopilotView({ list, current, initialQuestion }: { list: CopilotT
     setMessages((previous) => previous.map((m) => (m.id === next.id ? next : m)));
   }, []);
 
+  // A question typed elsewhere in the app is asked at once; one from a link waits in the box.
   useEffect(() => {
     if (initialQuestion && !askedInitial.current) {
       askedInitial.current = true;
-      void ask(initialQuestion);
+      if (takeHandOff("ask", initialQuestion)) void ask(initialQuestion);
     }
   }, [initialQuestion, ask]);
 
@@ -103,15 +111,27 @@ export function CopilotView({ list, current, initialQuestion }: { list: CopilotT
     if (openedWithMessages.current) endRef.current?.scrollIntoView({ block: "end" });
   }, []);
 
+  // The address alone does not empty the screen: after a first answer this is still the same "new conversation" page.
+  const leave = () => {
+    conversation.current += 1;
+    setThreadId(null);
+    setMessages([]);
+    setPending(null);
+    setDraft("");
+    router.push("/ai/copilot");
+  };
+
   const startNew = () => {
     setHistoryOpen(false);
-    if (!threadId && !messages.length) return;
-    router.push("/ai/copilot");
+    if (!threadId && !messages.length && !pending) return;
+    leave();
   };
 
   const open = (id: string) => {
     setHistoryOpen(false);
-    if (id !== threadId) router.push(`/ai/copilot?thread=${id}`);
+    if (id === threadId) return;
+    conversation.current += 1;
+    router.push(`/ai/copilot?thread=${id}`);
   };
 
   const remove = async (id: string) => {
@@ -119,7 +139,7 @@ export function CopilotView({ list, current, initialQuestion }: { list: CopilotT
       await clientApi(`/copilot/threads/${id}`, { method: "DELETE" });
       setThreads((previous) => previous.filter((t) => t.id !== id));
       toast.success(t("planningUi.copilotScreen.conversationDeleted"));
-      if (id === threadId) router.push("/ai/copilot");
+      if (id === threadId) leave();
     } catch (error) {
       toast.error(errorMessage(error));
     }

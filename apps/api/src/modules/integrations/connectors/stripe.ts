@@ -471,7 +471,9 @@ export const stripeConnector = defineConnector<Config, Credentials>({
   async fetch(ctx, params) {
     const nowSeconds = Math.floor(ctx.now.getTime() / 1000);
     const parsed = cursorSchema.safeParse(params.cursor);
-    const state = parsed.success ? parsed.data : { createdGte: nowSeconds - ctx.config.initialDays * 86_400 };
+    // Counted from when it was connected: starting over later must not leave out what came in between.
+    const connectedSeconds = Math.min(nowSeconds, Math.floor(ctx.connection.createdAt.getTime() / 1000));
+    const state = parsed.success ? parsed.data : { createdGte: connectedSeconds - ctx.config.initialDays * 86_400 };
     const query = new URLSearchParams({ limit: String(PAGE_LIMIT), "created[gte]": String(state.createdGte) });
     query.append("expand[]", "data.source");
     if (state.startingAfter) query.set("starting_after", state.startingAfter);

@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { clientApi, errorMessage } from "@/lib/api/client";
+import { openWorkspace } from "@/lib/api/open-workspace";
 import { ApiError } from "@/lib/api/shared";
+import { workspaceHeaders } from "@/lib/api/workspace";
 import { cn } from "@/lib/cn";
 import { formatNumber, isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
@@ -26,7 +28,7 @@ export type DeletionCheck = {
 
 /** Downloads a file from the API, so a refusal shows as a message instead of a broken download. */
 async function downloadFrom(path: string, fallbackName: string, failureMessage: (status: number) => string) {
-  const response = await fetch(`/api${path}`, { credentials: "same-origin" });
+  const response = await fetch(`/api${path}`, { credentials: "same-origin", headers: workspaceHeaders() });
   if (response.status === 401) {
     window.location.href = `/sign-in?expired=1&next=${encodeURIComponent(window.location.pathname)}`;
     return;
@@ -117,12 +119,10 @@ export function DataAccountSettings({ check }: { check: DeletionCheck }) {
   const [opening, setOpening] = useState<string | null>(null);
   const matches = confirmEmail.trim().toLowerCase() === check.email.toLowerCase();
 
-  const openWorkspace = async (workspaceId: string) => {
+  const manageWorkspace = async (workspaceId: string) => {
     setOpening(workspaceId);
     try {
-      await clientApi("/me/active-workspace", { method: "POST", body: { workspaceId } });
-      router.push("/settings/workspace");
-      router.refresh();
+      await openWorkspace(workspaceId, "/settings/workspace");
     } catch (error) {
       toast.error(errorMessage(error));
       setOpening(null);
@@ -197,7 +197,7 @@ export function DataAccountSettings({ check }: { check: DeletionCheck }) {
                         ? t("settingsDetail.singleOtherMember")
                         : t("settingsDetail.otherMembers", { count: formatNumber(w.otherMembers, locale) })}
                     </Badge>
-                    <Button size="xs" variant="outline" loading={opening === w.id} onClick={() => void openWorkspace(w.id)}>
+                    <Button size="xs" variant="outline" loading={opening === w.id} onClick={() => void manageWorkspace(w.id)}>
                       {t("settingsDetail.manage")}
                     </Button>
                   </WorkspaceLine>

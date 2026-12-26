@@ -223,6 +223,16 @@ function typeFrom(value: string | null): TransactionType | null {
   return TYPE_WORDS[word] ?? null;
 }
 
+/** What the source's status says about an invoice. "Unpaid", "partially paid" and "not paid" also contain "paid". */
+function invoiceStatus(value: string | null): "paid" | "cancelled" | "pending" {
+  const words = (value ?? "")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .toLowerCase();
+  if (/paid|settled|closed/.test(words) && !/\bun|\bno[nt](?:\b|paid|settled|closed)|\bpart|\bhalf\b|\bto be\b/.test(words)) return "paid";
+  return /void|cancel/.test(words) ? "cancelled" : "pending";
+}
+
 function directionFrom(value: string | null): "in" | "out" | null {
   if (!value) return null;
   const word = value.toLowerCase().trim();
@@ -290,8 +300,6 @@ export function mapGenericItem(item: unknown, endpoint: Endpoint, connection: Co
         metadata,
       };
     case "receivable": {
-      const statusText = textAt(item, m.status)?.toLowerCase() ?? "";
-      const status = /paid|settled|closed/.test(statusText) ? "paid" : /void|cancel/.test(statusText) ? "cancelled" : "pending";
       const due = m.dueDate ? parseDateValue(getPath(item, m.dueDate), connection.timezone) : null;
       return {
         kind: "receivable",
@@ -303,7 +311,7 @@ export function mapGenericItem(item: unknown, endpoint: Endpoint, connection: Co
         currency,
         issueDate: when.day,
         dueDate: due?.day ?? null,
-        status,
+        status: invoiceStatus(textAt(item, m.status)),
         project,
         metadata,
       };
@@ -452,7 +460,8 @@ export const genericRestConnector = defineConnector<GenericRestConfig, Credentia
     const active = cursorSchema.safeParse(params.cursor);
     const state = active.success
       ? active.data
-      : { endpoint: 0, since: resting.success ? resting.data.lastCompletedAt : (params.since?.toISOString() ?? null), startedAt: ctx.now.toISOString() };
+      : // Without a cursor everything is read: that is how older records are read again after the settings change.
+        { endpoint: 0, since: resting.success ? resting.data.lastCompletedAt : null, startedAt: ctx.now.toISOString() };
     const endpoint = ctx.config.endpoints[state.endpoint];
     if (!endpoint) return { records: [], nextCursor: { lastCompletedAt: state.startedAt }, hasMore: false };
 

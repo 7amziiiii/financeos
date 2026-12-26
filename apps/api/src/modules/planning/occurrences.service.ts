@@ -507,6 +507,8 @@ export class OccurrencesService implements OnModuleInit {
    * Back to scheduled: clears the payment, resolves its price-change item,
    * restores the subscription's expiry and deadline when this renewal moved
    * them, and re-points the commitment at its earliest unsettled occurrence.
+   * A commitment that ended by itself is owed again; one the person ended
+   * stays ended, and the occurrence only stays open to be recorded again.
    */
   private async revert(tx: Executor, ctx: WorkspaceContext, before: OccurrenceRow) {
     const [occurrence] = await tx
@@ -517,10 +519,7 @@ export class OccurrencesService implements OnModuleInit {
     await this.inbox.resolveByKey(ctx.workspaceId, priceChangeKey(before.id), ctx.userId, tx);
 
     let commitment = await this.commitments.get(ctx, before.commitmentId, tx);
-    // Skipping the last date ends the schedule just as paying it does.
-    const wasLast = followingDueDate(scheduleOf(commitment), before.dueDate) === null;
-    if (commitment.status === "ended" && (before.status === "paid" || wasLast)) {
-      // A settled one-off (or final payment) ended the schedule; it is owed again.
+    if (commitment.status === "ended" && (await this.endedByItself(tx, commitment, before))) {
       const [reopened] = await tx
         .update(commitments)
         .set({ status: "active", nextDueDate: before.dueDate })
@@ -574,6 +573,22 @@ export class OccurrencesService implements OnModuleInit {
       }
     }
     return { occurrence: occurrence as OccurrenceRow, commitment, subscription: updatedSubscription ?? null };
+  }
+
+  /**
+   * Whether the schedule simply ran out: no due date follows the last one paid
+   * or skipped. A schedule that ended because its loan was paid off is started
+   * again by the liabilities service once the voided payment is owed again.
+   */
+  private async endedByItself(tx: Executor, commitment: CommitmentRow, reverted: OccurrenceRow): Promise<boolean> {
+    const [latest] = await tx
+      .select({ dueDate: commitmentOccurrences.dueDate })
+      .from(commitmentOccurrences)
+      .where(and(eq(commitmentOccurrences.commitmentId, commitment.id), inArray(commitmentOccurrences.status, ["paid", "skipped"])))
+      .orderBy(desc(commitmentOccurrences.dueDate))
+      .limit(1);
+    const last = latest && latest.dueDate > reverted.dueDate ? latest.dueDate : reverted.dueDate;
+    return followingDueDate(scheduleOf(commitment), last) === null;
   }
 
   /** A voided payment no longer settles its occurrence. */

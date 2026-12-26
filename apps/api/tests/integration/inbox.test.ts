@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { WorkspaceContext } from "../../src/common/context.js";
 import { db } from "../../src/db/index.js";
-import { aiUsage, categories, counterparties, inboxItems, subscriptions, transactions } from "../../src/db/schema/index.js";
+import { aiUsage, categories, commitments, counterparties, inboxItems, subscriptions, transactions } from "../../src/db/schema/index.js";
 import type { ClassifyInput } from "../../src/modules/ai/gateway/types.js";
 import { AiInboxService } from "../../src/modules/ai/inbox/ai-inbox.service.js";
 import { AccountsService } from "../../src/modules/ledger/accounts.service.js";
@@ -221,6 +221,89 @@ describe("the AI Inbox", () => {
     })) as string;
     const both = await inbox.resolveDuplicate(ctx, bothId, { keep: "both" });
     expect(both.voidedTransactionId).toBeNull();
+  });
+
+  const duplicatePair = async (key: string) => {
+    const first = await expense({ amount: 55_000, merchant: "Daraz" });
+    const second = await expense({ amount: 55_000, merchant: "Daraz" });
+    const id = (await items.upsert({
+      workspaceId: ctx.workspaceId,
+      kind: "duplicate",
+      title: "Daraz twice",
+      data: { transactionIds: [first.id, second.id] },
+      dedupeKey: key,
+    })) as string;
+    return { id, first: first.id, second: second.id };
+  };
+  const statusOf = async (id: string) => (await db.select().from(transactions).where(eq(transactions.id, id)))[0]?.status;
+
+  it("never voids both sides of a duplicate", async () => {
+    // Settled, then opened again: one side is gone, so the other cannot go too.
+    const settled = await duplicatePair("again");
+    const kept = await inbox.resolveDuplicate(ctx, settled.id, { keep: "first" });
+    expect(kept.item.actions).not.toContain("reopen");
+    await expect(inbox.act(ctx, settled.id, { action: "reopen" })).rejects.toMatchObject({ status: 409, code: "already_resolved" });
+    // An item reopened before this rule.
+    await db.update(inboxItems).set({ status: "open" }).where(eq(inboxItems.id, settled.id));
+    await expect(inbox.resolveDuplicate(ctx, settled.id, { keep: "second" })).rejects.toMatchObject({ status: 409, code: "kept_transaction_void" });
+    expect(await statusOf(settled.first)).toBe("posted");
+    const open = (await inbox.overview(ctx, {})).items.find((item) => item.id === settled.id);
+    expect(open?.actions).not.toContain("keep_second");
+    expect(open?.actions).toContain("resolve");
+
+    // One side deleted by hand on the transactions page.
+    const byHand = await duplicatePair("by-hand");
+    await ledger.void(ctx, byHand.second, "Deleted");
+    await expect(inbox.resolveDuplicate(ctx, byHand.id, { keep: "second" })).rejects.toMatchObject({ code: "kept_transaction_void" });
+    expect(await statusOf(byHand.first)).toBe("posted");
+    // Keeping the one that is left settles it.
+    expect((await inbox.resolveDuplicate(ctx, byHand.id, { keep: "first" })).item.status).toBe("resolved");
+    expect(await statusOf(byHand.first)).toBe("posted");
+  });
+
+  it("tracks a suggestion once: not from two tabs, not after reopening it", async () => {
+    const id = (await items.upsert({
+      workspaceId: ctx.workspaceId,
+      kind: "recurring_candidate",
+      title: "Netflix monthly",
+      data: { merchant: "Netflix", cadence: "monthly", amount: 120_000, currency: "BDT", nextExpected: addDays(day, 20) },
+      dedupeKey: "recurring:twice",
+    })) as string;
+    const count = async () => (await db.select().from(subscriptions).where(eq(subscriptions.workspaceId, ctx.workspaceId))).length;
+
+    const both = await Promise.allSettled([inbox.track(ctx, id, { kind: "subscription" }), inbox.track(ctx, id, { kind: "subscription" })]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(await count()).toBe(1);
+
+    await expect(inbox.act(ctx, id, { action: "reopen" })).rejects.toMatchObject({ status: 409, code: "already_tracked" });
+    // An item reopened before this rule.
+    await db.update(inboxItems).set({ status: "open" }).where(eq(inboxItems.id, id));
+    await expect(inbox.track(ctx, id, { kind: "commitment" })).rejects.toMatchObject({ code: "already_tracked" });
+    expect(await count()).toBe(1);
+
+    // Once the first one ended, the suggestion may be used again.
+    await db.update(commitments).set({ status: "ended" }).where(eq(commitments.workspaceId, ctx.workspaceId));
+    expect((await inbox.track(ctx, id, { kind: "subscription" })).item.status).toBe("resolved");
+  });
+
+  it("reopens a warning about a payment that is tracked", async () => {
+    const source = (await items.upsert({
+      workspaceId: ctx.workspaceId,
+      kind: "recurring_candidate",
+      title: "Netflix monthly",
+      data: { merchant: "Netflix", cadence: "monthly", amount: 120_000, currency: "BDT", nextExpected: addDays(day, 20) },
+      dedupeKey: "recurring:warned",
+    })) as string;
+    const { commitmentId } = await inbox.track(ctx, source, { kind: "subscription" });
+    const id = (await items.upsert({
+      workspaceId: ctx.workspaceId,
+      kind: "price_change",
+      title: "Netflix costs more",
+      data: { commitmentId, previousAmount: 120_000, newAmount: 130_000 },
+      dedupeKey: "price:netflix",
+    })) as string;
+    await inbox.act(ctx, id, { action: "dismiss" });
+    expect((await inbox.act(ctx, id, { action: "reopen" })).status).toBe("open");
   });
 
   it("tracks a recurring candidate as a subscription linked to the latest charge", async () => {

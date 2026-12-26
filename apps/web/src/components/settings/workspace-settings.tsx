@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { clientApi, errorMessage } from "@/lib/api/client";
+import { openWorkspace } from "@/lib/api/open-workspace";
 import { formatDate, isolateText } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
@@ -167,7 +168,6 @@ export function WorkspaceSettings({ members, invitations }: { members: TeamMembe
 
 function CreateWorkspaceDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useLocale();
-  const router = useRouter();
   const id = useId();
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"personal" | "business">("business");
@@ -180,11 +180,9 @@ function CreateWorkspaceDialog({ open, onOpenChange }: { open: boolean; onOpenCh
     setLimit(null);
     try {
       const workspace = await clientApi<{ id: string }>("/workspaces", { method: "POST", body: { name: name.trim(), kind, baseCurrency: currency } });
-      await clientApi("/me/active-workspace", { method: "POST", body: { workspaceId: workspace.id } });
       toast.success(t("settingsDetail.workspaceCreated", { name: isolateText(name) }));
+      await openWorkspace(workspace.id);
       onOpenChange(false);
-      router.push("/");
-      router.refresh();
     } catch (error) {
       if (isPlanLimit(error)) setLimit(error.message);
       else toast.error(errorMessage(error));

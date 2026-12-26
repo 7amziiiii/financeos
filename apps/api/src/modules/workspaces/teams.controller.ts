@@ -129,7 +129,7 @@ export class InvitationsController {
   @RateLimit("invitation-lookup", 30, 60)
   async lookup(@Req() request: AppRequest, @Query(zod(invitationLookupQuery)) query: { token: string }) {
     // Public, so the session guard did not run: read the session, if any, to say who would accept.
-    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) }).catch(() => null);
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers), query: { disableRefresh: true } }).catch(() => null);
     return this.teams.lookup(query.token, session?.user.id ?? null);
   }
 

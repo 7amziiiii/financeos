@@ -19,6 +19,7 @@ import { cn } from "@/lib/cn";
 import { percentText } from "@/lib/format";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
+import { type SaleMode, saleDefaults } from "./sale-form";
 import {
   AccountSelect,
   ConfirmDialog,
@@ -466,7 +467,7 @@ export function SellDialog({ open, onOpenChange, asset }: { open: boolean; onOpe
   const id = useId();
   const refresh = useRefresh();
   const { workspace, money } = useApp();
-  const [mode, setMode] = useState<"sold" | "disposed">("sold");
+  const [mode, setMode] = useState<SaleMode>("sold");
   const [date, setDate] = useState(today(workspace.timezone));
   const [amount, setAmount] = useState("");
   const [intoAccount, setIntoAccount] = useState(true);
@@ -475,16 +476,24 @@ export function SellDialog({ open, onOpenChange, asset }: { open: boolean; onOpe
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const switchTo = useCallback(
+    (next: SaleMode) => {
+      const defaults = saleDefaults(next, asset);
+      setMode(next);
+      setAmount(defaults.amount);
+      setIntoAccount(defaults.intoAccount);
+    },
+    [asset],
+  );
+
   useEffect(() => {
     if (!open) return;
-    setMode("sold");
+    switchTo("sold");
     setDate(today(workspace.timezone));
-    setAmount(minorToInput(asset.currentValue, asset.currency));
-    setIntoAccount(true);
     setAccountId(null);
     setNote("");
     setError(null);
-  }, [open, asset, workspace.timezone]);
+  }, [open, switchTo, workspace.timezone]);
 
   const minor = amount ? toMinor(amount, asset.currency) : 0;
   const gain = asset.purchasePrice !== null && minor !== null ? minor - asset.purchasePrice : null;
@@ -536,7 +545,7 @@ export function SellDialog({ open, onOpenChange, asset }: { open: boolean; onOpe
           <DialogPanel className="space-y-3">
             <div className="flex gap-1.5">
               {(["sold", "disposed"] as const).map((m) => (
-                <Button key={m} type="button" size="xs" variant={mode === m ? "default" : "outline"} onClick={() => setMode(m)}>
+                <Button key={m} type="button" size="xs" variant={mode === m ? "default" : "outline"} onClick={() => m !== mode && switchTo(m)}>
                   {m === "sold" ? t("wealth.assets.soldIt") : t("wealth.assets.disposedOfIt")}
                 </Button>
               ))}

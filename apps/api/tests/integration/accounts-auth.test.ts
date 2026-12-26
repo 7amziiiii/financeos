@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { auth, authFeatures, authMail } from "../../src/auth/auth.js";
 import { closeDb, db } from "../../src/db/index.js";
 import { platformAuditLogs, sessions, twoFactors, userSettings, users } from "../../src/db/schema/index.js";
+import { env } from "../../src/env.js";
 import type { EmailMessage } from "../../src/modules/system/email.service.js";
 import { resetDatabase } from "./harness.js";
 
@@ -250,6 +251,105 @@ describe("changing email", () => {
   });
 });
 
+describe("changing from a username to a real email", () => {
+  it("asks for the password instead of an approval nobody can receive, then confirms the new address", async () => {
+    const { user } = await signUp("Hamza", "hamza-local@example.test");
+    if (!user) throw new Error("not created");
+    const username = "hamza@financeos.local";
+    await db.update(users).set({ email: username, emailVerified: true }).where(eq(users.id, user.id));
+    const cookie = cookiesFrom(await auth.api.signInEmail({ body: { email: username, password: PASSWORD }, asResponse: true }));
+    sent = [];
+    const newEmail = "hamza-real@example.test";
+    const change = (body: Record<string, unknown>) =>
+      auth.api.changeEmail({ body: { newEmail, callbackURL: "/settings/profile", ...body }, headers: headers(cookie), asResponse: true });
+
+    for (const body of [{}, { currentPassword: "not the password" }]) {
+      await expect(change(body)).rejects.toMatchObject({ statusCode: 400, body: { code: "INVALID_PASSWORD" } });
+    }
+    expect(sent).toHaveLength(0);
+
+    expect((await change({ currentPassword: PASSWORD })).status).toBe(200);
+    expect(sent.map((message) => message.to)).toEqual([newEmail]);
+    const link = linkParams(sent[0]);
+    expect(link.callbackURL).toBe(`/verify-email?status=email-changed&next=${encodeURIComponent("/settings/profile")}`);
+    await auth.api.verifyEmail({ query: { token: link.token, callbackURL: link.callbackURL }, headers: headers(cookie), asResponse: true });
+    const [after] = await db.select().from(users).where(eq(users.id, user.id));
+    expect(after).toMatchObject({ email: newEmail, emailVerified: true });
+    expect((await auth.api.signInEmail({ body: { email: newEmail, password: PASSWORD }, asResponse: true })).status).toBe(200);
+  });
+});
+
+describe("a flood of wrong passwords from strangers", () => {
+  const signIn = (email: string, password: string, cookie = "", ip = `198.51.100.${Math.floor(Math.random() * 250)}`) =>
+    auth.handler(
+      new Request(`${env.APP_URL}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: new URL(env.APP_URL).origin,
+          "x-forwarded-for": ip,
+          ...(cookie ? { cookie } : {}),
+        },
+        body: JSON.stringify({ email, password }),
+      }),
+    );
+  const flood = async (email: string, cookie = "") => {
+    const statuses: number[] = [];
+    for (let n = 0; n < 24; n++) statuses.push((await signIn(email, `guess-${n}`, cookie, `203.0.113.${n}`)).status);
+    return statuses;
+  };
+  /** What the browser keeps after signing out: everything but the session. */
+  const signedOut = (cookie: string) =>
+    cookie
+      .split("; ")
+      .filter((part) => !part.includes("session_"))
+      .join("; ");
+
+  it("does not keep the owner out of a browser they signed in with before", async () => {
+    const owner = await verified("Known Device");
+    const browser = signedOut(cookiesFrom(await signIn(owner.email, PASSWORD)));
+    expect((await flood(owner.email)).slice(-4)).toEqual([429, 429, 429, 429]);
+
+    expect((await signIn(owner.email, PASSWORD, browser)).status).toBe(200);
+    // The owner signing in gave the strangers nothing.
+    expect((await signIn(owner.email, "guess")).status).toBe(429);
+    // A new browser still has to wait, and the known one has the same limit of its own.
+    expect((await signIn(owner.email, PASSWORD)).status).toBe(429);
+    expect((await flood(owner.email, browser)).slice(-4)).toEqual([429, 429, 429, 429]);
+  });
+
+  it("gives no extra guesses with another account's cookie, a forged one, or one from before a password change", async () => {
+    const owner = await verified("Guarded Owner");
+    const stranger = await verified("Stranger");
+    const own = signedOut(cookiesFrom(await signIn(stranger.email, PASSWORD)));
+    const theirs = signedOut(cookiesFrom(await signIn(owner.email, PASSWORD)));
+    const [name = "", value = ""] = [theirs.split("=")[0], own.slice(own.indexOf("=") + 1)];
+    const before = signedOut(cookiesFrom(await signIn(owner.email, PASSWORD)));
+
+    const changed = await auth.api.changePassword({
+      body: { currentPassword: PASSWORD, newPassword: "a second long passphrase" },
+      headers: headers(owner.cookie),
+      asResponse: true,
+    });
+    expect(changed.status).toBe(200);
+    await flood(owner.email);
+    for (const cookie of [`${name}=${value}`, `${name}=made-up.value`, before]) {
+      expect((await signIn(owner.email, "a second long passphrase", cookie)).status).toBe(429);
+    }
+    // The browser that changed the password is known under the new one.
+    expect((await signIn(owner.email, "a second long passphrase", signedOut(cookiesFrom(changed)))).status).toBe(200);
+  });
+
+  it("ends when the owner resets the password from their inbox", async () => {
+    const owner = await verified("Reset Owner");
+    await flood(owner.email);
+    await auth.api.requestPasswordReset({ body: { email: owner.email, redirectTo: "/reset-password" } });
+    const token = new URL(lastEmailTo(owner.email)?.action?.url ?? "").searchParams.get("token") ?? "";
+    await auth.api.resetPassword({ body: { token, newPassword: "a brand new passphrase" } });
+    expect((await signIn(owner.email, "a brand new passphrase")).status).toBe(200);
+  });
+});
+
 describe("platform admin audit", () => {
   it("records admin actions taken through Better Auth with the actor, target and IP", async () => {
     const adminUser = await verified("Platform Admin");
@@ -265,6 +365,7 @@ describe("platform admin audit", () => {
 
     const impersonation = await auth.api.impersonateUser({ body: { userId: other.id }, headers: adminHeaders, asResponse: true });
     expect(impersonation.status).toBe(200);
+
     const asOther = cookiesFrom(impersonation, adminUser.cookie);
     const stopped = await auth.api.stopImpersonating({ headers: headers(asOther), asResponse: true });
     expect(stopped.status).toBe(200);
@@ -292,5 +393,16 @@ describe("platform admin audit", () => {
       .from(users)
       .where(and(eq(users.id, target.id), eq(users.banned, true)));
     expect(banned).toBeDefined();
+  });
+
+  it("ends an administrator's impersonation sessions together with their own", async () => {
+    const boss = await verified("Boss Admin");
+    const second = await verified("Second Admin");
+    const customer = await verified("Customer Person");
+    for (const { id } of [boss, second]) await db.update(users).set({ role: "admin" }).where(eq(users.id, id));
+    await auth.api.impersonateUser({ body: { userId: customer.id }, headers: headers(second.cookie) });
+    expect(await db.$count(sessions, eq(sessions.impersonatedBy, second.id))).toBe(1);
+    await auth.api.revokeUserSessions({ body: { userId: second.id }, headers: headers(boss.cookie) });
+    expect(await db.$count(sessions, eq(sessions.impersonatedBy, second.id))).toBe(0);
   });
 });

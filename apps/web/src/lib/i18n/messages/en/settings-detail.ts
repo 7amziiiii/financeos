@@ -195,6 +195,7 @@ export const settingsDetail = {
     newEmail: "New email",
     emailApprovalDescription: "For your security, we first ask {email} to approve the change, then the new address to confirm it.",
     emailConfirmationDescription: "We send a confirmation link to the new address.",
+    usernameToEmailDescription: "You sign in with a username now. We send a link to this email. After you open it, sign in with the email, not the username.",
     sendConfirmation: "Send confirmation",
     verificationSendFailed: "Could not send the verification email",
     verificationSent: "Verification link sent to {email}",

@@ -53,6 +53,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { clientApi } from "@/lib/api/client";
+import { reloadInto } from "@/lib/api/open-workspace";
 import type { Notification } from "@/lib/api/types";
 import { signOut } from "@/lib/auth-client";
 import { cn } from "@/lib/cn";
@@ -380,7 +381,6 @@ function setTheme(theme: "light" | "dark" | "system") {
 function UserMenu() {
   const { t } = useLocale();
   const { me } = useApp();
-  const router = useRouter();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="rounded-full" aria-label={t("shell.actions.account")} />}>
@@ -426,8 +426,7 @@ function UserMenu() {
         <DropdownMenuItem
           onClick={async () => {
             await signOut();
-            router.push("/sign-in");
-            router.refresh();
+            reloadInto("/sign-in");
           }}
         >
           <LogOut className="size-4" /> {t("shell.actions.signOut")}

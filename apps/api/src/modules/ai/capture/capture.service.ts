@@ -30,7 +30,7 @@ import { AuditService } from "../../system/audit.service.js";
 import { EventsService } from "../../system/events.service.js";
 import { JobsService } from "../../system/jobs.service.js";
 import { InboxService } from "../../system/notify.service.js";
-import { hasArabic, parseEntryText } from "../arabic.js";
+import { hasArabic, parseEntryText, unreadInNote } from "../arabic.js";
 import { AiGateway } from "../gateway/ai.gateway.js";
 import type { ExtractionOutput } from "../gateway/schemas.js";
 import type { ExtractionHints, GatewayResult } from "../gateway/types.js";
@@ -99,7 +99,7 @@ export type DraftMetadata = {
     exact: boolean;
     reasons: string[];
   }>;
-  suggestedWorkspace: CaptureDraftView["suggestedWorkspace"];
+  suggestedWorkspace: ResolvedDraft["suggestedWorkspace"];
   subscription: SubscriptionSuggestion | null;
   ruleIds: string[];
 };
@@ -143,6 +143,16 @@ const SOURCE_FOR: Record<CaptureRow["kind"], TransactionSource> = {
 
 const IMAGE_TYPES = ALLOWED_TYPES.image ?? [];
 const MODEL_IMAGE_TYPE = "image/jpeg" as const;
+
+/** The suggestion as this viewer may see it. Older drafts also stored the workspace's id and name; those are ignored. */
+function suggestedWorkspaceView(
+  stored: DraftMetadata["suggestedWorkspace"] | undefined,
+  own: Array<{ id: string; name: string; kind: "personal" | "business" }>,
+): CaptureDraftView["suggestedWorkspace"] {
+  if (!stored) return null;
+  const target = own.find((workspace) => workspace.kind === stored.kind);
+  return { kind: stored.kind, confidence: stored.confidence, workspaceId: target?.id ?? null, workspaceName: target?.name ?? null };
+}
 
 function cycleLabelAr(cycle: SubscriptionSuggestion["billingCycle"]): string {
   switch (cycle) {
@@ -493,12 +503,16 @@ export class CaptureService implements OnModuleInit {
         defaultCurrency: ctx.baseCurrency,
         projects: hints.projects,
       });
-      const fromParser = candidateFromParsed(parsed, text);
+      const unread = unreadInNote(text, parsed);
+      const fromParser = candidateFromParsed(parsed, text, unread);
       // A clear note needs no model: amount, type and date are certain (a note
-      // without any date means today, which the model could not improve on).
+      // without any date means today, which the model could not improve on),
+      // and nothing in it was left unread.
       // Arabic notes still go to the model first: the parser cannot tell who was paid.
       const clear =
         !hasArabic(text) &&
+        !unread.amount &&
+        !unread.date &&
         parsed.amount !== null &&
         parsed.confidence.amount >= 0.8 &&
         parsed.confidence.type >= 0.8 &&
@@ -555,6 +569,17 @@ export class CaptureService implements OnModuleInit {
     if (capture.kind === "pdf") {
       const pages = countPdfPages(body);
       preprocess = { bytes: body.length, pdfPages: pages };
+      // Every page sent is paid for, whatever the model is told to read: a longer file is not sent at all.
+      if ((pages === null || pages > MAX_PDF_PAGES) && (await this.gateway.availability(ctx)).available) {
+        return this.empty("manual", {
+          fallbackReason:
+            pages === null
+              ? "The pages of this PDF could not be counted. Upload pictures of the pages you need"
+              : `The PDF has ${pages} pages, and at most ${MAX_PDF_PAGES} can be read at once. Upload a file with fewer pages`,
+          preprocess,
+          notes: ["Enter the details from the file by hand."],
+        });
+      }
       result = await this.gateway.extractTransactions(ctx, {
         kind: "pdf",
         data: body,
@@ -578,11 +603,6 @@ export class CaptureService implements OnModuleInit {
         sourceKind: capture.kind,
       });
     }
-    const pageNote =
-      preprocess?.pdfPages && preprocess.pdfPages > MAX_PDF_PAGES
-        ? [`The PDF has ${preprocess.pdfPages} pages; only the first ${MAX_PDF_PAGES} were read.`]
-        : [];
-
     if (result.ok) {
       const candidates = candidatesFromExtraction(result.output, {
         baseCurrency: ctx.baseCurrency,
@@ -593,7 +613,7 @@ export class CaptureService implements OnModuleInit {
         candidates,
         modelOutput: result.output,
         documentType: result.output.documentType,
-        notes: [...pageNote, ...result.output.notes, ...(candidates.length ? [] : ["No transaction was found in this file."])],
+        notes: [...result.output.notes, ...(candidates.length ? [] : ["No transaction was found in this file."])],
         preprocess,
         subscription: buildSubscriptionSuggestion(result.output.subscription, candidates, { text: result.output.notes.join(" "), today }),
       });
@@ -611,7 +631,7 @@ export class CaptureService implements OnModuleInit {
       ...this.fromGateway(result),
       fallbackReason: result.message,
       preprocess,
-      notes: [...pageNote, "Enter the details from the file by hand."],
+      notes: ["Enter the details from the file by hand."],
     });
   }
 
@@ -1102,6 +1122,12 @@ export class CaptureService implements OnModuleInit {
       : [];
     const duplicateById = new Map(duplicateRows.map((row) => [row.id, row]));
 
+    // The uploader's own workspaces are nobody else's business: only they see which one a draft may belong to.
+    const own =
+      ctx.userId && ctx.userId === capture.createdBy && rows.some((row) => (row.metadata as Partial<DraftMetadata>).suggestedWorkspace)
+        ? await this.builder.otherWorkspaces(ctx)
+        : [];
+
     const drafts: CaptureDraftView[] = rows.map((row) => {
       const meta = (row.metadata ?? {}) as Partial<DraftMetadata>;
       return {
@@ -1170,7 +1196,7 @@ export class CaptureService implements OnModuleInit {
             },
           ];
         }),
-        suggestedWorkspace: meta.suggestedWorkspace ?? null,
+        suggestedWorkspace: suggestedWorkspaceView(meta.suggestedWorkspace, own),
         subscription: meta.subscription ?? null,
       };
     });
@@ -1379,11 +1405,10 @@ export class CaptureService implements OnModuleInit {
       let subscription: CaptureConfirmResult["subscription"] = {
         status: "none",
       };
-      const purchaseId =
-        (suggestion ? [...indexOf.entries()].find(([, index]) => index === suggestion.transactionIndex)?.[0] : undefined) ??
-        posted.find((p) => listedIds.includes(p)) ??
-        posted[0] ??
-        null;
+      // A detected one belongs to its own row only: with that row left out there is no purchase to link.
+      const purchaseId = suggestion
+        ? ([...indexOf.entries()].find(([, index]) => index === suggestion.transactionIndex)?.[0] ?? null)
+        : (posted.find((p) => listedIds.includes(p)) ?? posted[0] ?? null);
       if (input.subscription) {
         const details: SubscriptionSuggestion = suggestion ?? {
           provider: input.subscription.provider,
@@ -1400,13 +1425,13 @@ export class CaptureService implements OnModuleInit {
           currency: null,
           confidence: 1,
           source: "heuristic",
-          transactionIndex: 0,
+          transactionIndex: Math.max(0, (purchaseId && indexOf.get(purchaseId)) || 0),
         };
         subscription = await this.createSubscription(ctx, confirmed, details, purchaseId, input.subscription, tx);
       } else if (input.subscription === null) {
         subscription = { status: "declined" };
         await this.inbox.resolveByKey(ctx.workspaceId, `capture-subscription:${capture.id}`, ctx.userId, tx);
-      } else if (suggestion) {
+      } else if (suggestion && purchaseId) {
         subscription = ctx.settings.autoCreateDetectedSubscriptions
           ? await this.createSubscription(ctx, confirmed, suggestion, purchaseId, {}, tx)
           : {

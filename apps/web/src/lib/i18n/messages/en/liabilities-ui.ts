@@ -178,7 +178,8 @@ export const liabilitiesUi = {
     unconvertedMany: "{count} transactions without an exchange rate",
     notes: "Notes",
     cancelTitle: "Cancel this debt?",
-    cancelDescription: "Use this when it was forgiven or written off. It stops counting in net worth; payments already made stay in the ledger.",
+    cancelDescription:
+      "Use this when it was forgiven or written off. It stops counting in net worth and its installments stop; payments already made stay in the ledger.",
     deleteTitle: "Delete {name}?",
     deleteLinkedOne:
       "Its 1 linked transaction is voided too (borrowing, payments and interest), so balances change back. To keep the history, cancel it instead.",
@@ -189,6 +190,7 @@ export const liabilitiesUi = {
     deleted: "Deleted",
     markedCancelled: "Marked as cancelled",
     reopened: "Reopened",
+    reopenedSchedule: "Its installments are still stopped. To start them again, open Commitments and resume them.",
   },
   frequency: {
     once: "One-off",

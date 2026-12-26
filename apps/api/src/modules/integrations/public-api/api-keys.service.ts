@@ -1,12 +1,12 @@
 import type { apiKeyInput, MemberRole } from "@financeos/core";
 import type { ApiKeyScope } from "@financeos/core/contracts/integrations-extra";
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import { contextFor, type WorkspaceContext } from "../../../common/context.js";
 import { assertFound, DomainError } from "../../../common/errors.js";
-import { db } from "../../../db/index.js";
-import { apiKeys, workspaceMembers, workspaces } from "../../../db/schema/index.js";
+import { db, type Executor } from "../../../db/index.js";
+import { apiKeys, users, workspaceMembers, workspaces } from "../../../db/schema/index.js";
 import { EntitlementsService } from "../../billing/entitlements.service.js";
 import { AuditService } from "../../system/audit.service.js";
 import { randomBase62, sha256Hex } from "../crypto.js";
@@ -54,6 +54,30 @@ export function apiKeyView(row: ApiKeyRow) {
 }
 
 /**
+ * Whether the person who made a key still manages its workspace. Only owners
+ * and admins make keys, so a key stops with the role that allowed it.
+ */
+const creatorManages = (role: MemberRole | null) => role === "owner" || role === "admin";
+
+/** Joins a key to its creator's membership of the key's own workspace. */
+const creatorMembership = and(eq(workspaceMembers.workspaceId, apiKeys.workspaceId), eq(workspaceMembers.userId, apiKeys.createdBy));
+
+/**
+ * Revokes the keys someone made in this workspace, in the transaction that
+ * takes away their access: they may still hold a copy of the key itself.
+ */
+export async function revokeKeysOf(exec: Executor, audit: AuditService, ctx: WorkspaceContext, userId: string) {
+  const revoked = await exec
+    .update(apiKeys)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(apiKeys.workspaceId, ctx.workspaceId), eq(apiKeys.createdBy, userId), isNull(apiKeys.revokedAt)))
+    .returning();
+  for (const row of revoked) {
+    await audit.record(exec, ctx, { action: "api_key.revoked", entityType: "api_key", entityId: row.id, before: apiKeyView({ ...row, revokedAt: null }) });
+  }
+}
+
+/**
  * Workspace API keys for the public API. The full key is returned once at
  * creation; only its SHA-256 and a short prefix are stored.
  */
@@ -65,8 +89,14 @@ export class ApiKeysService {
   ) {}
 
   async list(ctx: WorkspaceContext) {
-    const rows = await db.select().from(apiKeys).where(eq(apiKeys.workspaceId, ctx.workspaceId)).orderBy(desc(apiKeys.createdAt));
-    return rows.map(apiKeyView);
+    const rows = await db
+      .select({ key: apiKeys, creatorRole: workspaceMembers.role })
+      .from(apiKeys)
+      .leftJoin(workspaceMembers, creatorMembership)
+      .where(eq(apiKeys.workspaceId, ctx.workspaceId))
+      .orderBy(desc(apiKeys.createdAt));
+    // A key that no longer works must not be listed as active.
+    return rows.map(({ key, creatorRole }) => (creatorManages(creatorRole) ? apiKeyView(key) : { ...apiKeyView(key), status: "revoked" as const }));
   }
 
   async create(ctx: WorkspaceContext, input: z.output<typeof apiKeyInput>) {
@@ -112,15 +142,22 @@ export class ApiKeysService {
     });
   }
 
-  /** The active key a bearer token belongs to, or null. */
+  /**
+   * The active key a bearer token belongs to, or null. Its creator must still
+   * be an owner or admin of the key's workspace, and not be suspended.
+   */
   async authenticate(token: string, now = new Date()): Promise<ApiKeyRow | null> {
     if (!KEY_PATTERN.test(token)) return null;
-    const [row] = await db
-      .select()
+    const [found] = await db
+      .select({ key: apiKeys, creatorRole: workspaceMembers.role, banned: users.banned, banExpires: users.banExpires })
       .from(apiKeys)
+      .leftJoin(users, eq(users.id, apiKeys.createdBy))
+      .leftJoin(workspaceMembers, creatorMembership)
       .where(eq(apiKeys.keyHash, sha256Hex(token)))
       .limit(1);
-    if (!row || apiKeyStatus(row, now) !== "active") return null;
+    if (!found || apiKeyStatus(found.key, now) !== "active" || !creatorManages(found.creatorRole)) return null;
+    if (found.banned && (!found.banExpires || found.banExpires > now)) return null;
+    const row = found.key;
     // At most one write a minute per key for "last used".
     if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() > 60_000) {
       await db.update(apiKeys).set({ lastUsedAt: now }).where(eq(apiKeys.id, row.id));

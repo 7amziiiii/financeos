@@ -4,6 +4,7 @@ import { KeyRound, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useId, useState } from "react";
+import { codeDigits, latinDigits } from "@/components/settings/digits";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -54,7 +55,7 @@ export function TwoFactorForm() {
     const result =
       mode === "totp"
         ? await authClient.twoFactor.verifyTotp({ code: value.replace(/\s/g, ""), trustDevice })
-        : await authClient.twoFactor.verifyBackupCode({ code: value, trustDevice });
+        : await authClient.twoFactor.verifyBackupCode({ code: latinDigits(value), trustDevice });
     if (result.error) {
       setBusy(false);
       setFailure(failureFor(result.error, mode, t));
@@ -91,7 +92,7 @@ export function TwoFactorForm() {
             placeholder="123 456"
             className="font-mono tracking-widest tabular-nums"
             value={code}
-            onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ""))}
+            onChange={(e) => setCode(codeDigits(e.target.value))}
           />
         ) : (
           <Input

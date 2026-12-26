@@ -33,14 +33,17 @@ export function normalizeDigits(text: string): string {
     .replace(/\u066c/g, ",");
 }
 
+/** Western (1,234,567) or Indian (12,34,567) thousands grouping, with any decimals after it. */
+const GROUPED = /^[1-9]\d{0,2}(,\d{2,3})*,\d{3}(\.\d*)?$/;
+
 /**
  * Parses a user-typed major amount ("40,000.50", "৪০০০০", "1,00,000") into
- * minor units. Returns null for anything that is not a plain positive amount.
+ * minor units. Returns null for anything that is not a plain positive amount,
+ * including a comma used as the decimal sign ("12,50").
  */
 export function parseMoneyInput(input: string, currency = "BDT"): number | null {
-  const text = normalizeDigits(input)
-    .trim()
-    .replace(/[,\s_]/g, "");
+  const typed = normalizeDigits(input).replace(/[\s_]/g, "");
+  const text = GROUPED.test(typed) ? typed.replaceAll(",", "") : typed;
   const digits = currencyDecimals(currency);
   const pattern = digits > 0 ? new RegExp(`^\\d+(\\.\\d{1,${digits}})?$`) : /^\d+$/;
   if (!pattern.test(text)) return null;

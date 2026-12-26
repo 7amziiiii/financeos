@@ -1,5 +1,5 @@
 import { addDays, type Day, diffDays, eachDay } from "../dates.ts";
-import { merchantKey, nameSimilarity } from "../text.ts";
+import { merchantKey, nameSimilarity, normalizeName } from "../text.ts";
 
 // ---------------------------------------------------------------------------
 // Duplicate detection
@@ -153,67 +153,134 @@ function median(values: number[]): number {
   return sorted.length % 2 ? (sorted[mid] ?? 0) : Math.round(((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2);
 }
 
+/** One group of charges as a recurring payment, or null when it has no steady, current interval. */
+function recurringPattern(group: RecurringInput[], today: Day): Omit<RecurringCandidate, "key"> | null {
+  const sorted = [...group].sort((a, b) => a.date.localeCompare(b.date));
+  if (sorted.length < 2) return null;
+  const gaps: number[] = [];
+  for (let i = 1; i < sorted.length; i++) {
+    const gap = diffDays((sorted[i - 1] as RecurringInput).date, (sorted[i] as RecurringInput).date);
+    if (gap > 0) gaps.push(gap);
+  }
+  if (!gaps.length) return null;
+
+  let best: { cadence: Cadence; share: number } | null = null;
+  for (const [cadence, spec] of Object.entries(CADENCES) as [Cadence, { days: number; tolerance: number }][]) {
+    const onCadence = gaps.filter((gap) => Math.abs(gap - spec.days) <= spec.tolerance).length;
+    const share = onCadence / gaps.length;
+    if (!best || share > best.share) best = { cadence, share };
+  }
+  if (!best || best.share < 0.7) return null;
+  const needed = best.cadence === "yearly" ? 2 : 3;
+  if (sorted.length < needed) return null;
+
+  const amounts = sorted.map((tx) => tx.amount);
+  const typical = median(amounts);
+  const mean = amounts.reduce((a, b) => a + b, 0) / amounts.length;
+  const deviation = Math.sqrt(amounts.reduce((acc, value) => acc + (value - mean) ** 2, 0) / amounts.length);
+  const variableAmount = mean > 0 && deviation / mean > 0.15;
+  const last = sorted[sorted.length - 1] as RecurringInput;
+  const spec = CADENCES[best.cadence];
+  const nextExpected = addDays(last.date, Math.round(spec.days));
+  // A pattern that stopped long ago is history, not a subscription.
+  if (diffDays(nextExpected, today) > spec.days + spec.tolerance * 2) return null;
+
+  const confidence = Math.min(0.99, Math.round((0.5 + best.share * 0.3 + Math.min(sorted.length, 6) * 0.03 - (variableAmount ? 0.1 : 0)) * 100) / 100);
+  return {
+    merchant: last.merchant,
+    cadence: best.cadence,
+    typicalAmount: typical,
+    lastAmount: last.amount,
+    variableAmount,
+    lastDate: last.date,
+    nextExpected,
+    occurrences: sorted.length,
+    confidence,
+    transactionIds: sorted.map((tx) => tx.id),
+  };
+}
+
+/** The normalized name without the reference codes a bank adds to each charge ("spotify p1a2b3c4"). */
+function groupingName(merchant: string): string {
+  return normalizeName(merchant)
+    .split(" ")
+    .filter((word, index) => index === 0 || word.length < 5 || !(/\d/.test(word) && /\p{L}/u.test(word)))
+    .join(" ");
+}
+
+/** Spellings of one merchant ("openai" and "openai chatgpt") score this or more; two companies sharing a word do not. */
+const SAME_MERCHANT = 0.85;
+
+type MerchantName = { name: string; charges: RecurringInput[]; repeats: boolean };
+
+/**
+ * Splits names that share a first word into merchants. A name joins a merchant
+ * only when it is close to every name already there, so a bare "company" cannot
+ * join two companies. Two names that each repeat on their own stay apart, and a
+ * name whose charges would break a repeating payment's rhythm does not join it.
+ */
+function splitMerchants(names: MerchantName[], today: Day): MerchantName[][] {
+  const merchants: MerchantName[][] = [];
+  const fits = (members: MerchantName[], entry: MerchantName) => {
+    if (!members.every((other) => nameSimilarity(entry.name, other.name) >= SAME_MERCHANT)) return false;
+    const repeating = [...members, entry].filter((member) => member.repeats).length;
+    if (repeating !== 1) return repeating === 0;
+    return (
+      recurringPattern(
+        [...members, entry].flatMap((member) => member.charges),
+        today,
+      ) !== null
+    );
+  };
+  for (const entry of [...names].sort((a, b) => b.charges.length - a.charges.length || a.name.localeCompare(b.name))) {
+    const home = merchants.find((members) => fits(members, entry));
+    if (home) home.push(entry);
+    else merchants.push([entry]);
+  }
+  return merchants;
+}
+
 /**
  * Charges from one merchant at a steady interval. Three or more occurrences
  * (two for yearly) with most gaps on a cadence make a candidate; the amount
  * may vary (a utility bill) and is reported as variable.
  */
 export function detectRecurring(transactions: RecurringInput[], today: Day): RecurringCandidate[] {
-  const groups = new Map<string, RecurringInput[]>();
+  const byFirstWord = new Map<string, Map<string, RecurringInput[]>>();
   for (const tx of transactions) {
     const key = merchantKey(tx.merchant);
     if (!key) continue;
-    const group = groups.get(key) ?? [];
-    group.push(tx);
-    groups.set(key, group);
+    const names = byFirstWord.get(key) ?? new Map<string, RecurringInput[]>();
+    const name = groupingName(tx.merchant);
+    names.set(name, [...(names.get(name) ?? []), tx]);
+    byFirstWord.set(key, names);
   }
 
   const candidates: RecurringCandidate[] = [];
-  for (const [key, group] of groups) {
-    const sorted = [...group].sort((a, b) => a.date.localeCompare(b.date));
-    if (sorted.length < 2) continue;
-    const gaps: number[] = [];
-    for (let i = 1; i < sorted.length; i++) {
-      const gap = diffDays((sorted[i - 1] as RecurringInput).date, (sorted[i] as RecurringInput).date);
-      if (gap > 0) gaps.push(gap);
+  for (const [firstWord, names] of byFirstWord) {
+    const merchants = splitMerchants(
+      [...names].map(([name, charges]) => ({ name, charges, repeats: recurringPattern(charges, today) !== null })),
+      today,
+    );
+    const found: RecurringCandidate[] = [];
+    for (const members of merchants) {
+      const pattern = recurringPattern(
+        members.flatMap((member) => member.charges),
+        today,
+      );
+      if (!pattern) continue;
+      // The key identifies a suggestion between runs: the first word alone, unless several merchants share it.
+      const shortest = members.map((member) => member.name).sort((a, b) => a.length - b.length || a.localeCompare(b))[0] as string;
+      found.push({ ...pattern, key: merchants.length === 1 ? firstWord : shortest });
     }
-    if (!gaps.length) continue;
-
-    let best: { cadence: Cadence; share: number } | null = null;
-    for (const [cadence, spec] of Object.entries(CADENCES) as [Cadence, { days: number; tolerance: number }][]) {
-      const onCadence = gaps.filter((gap) => Math.abs(gap - spec.days) <= spec.tolerance).length;
-      const share = onCadence / gaps.length;
-      if (!best || share > best.share) best = { cadence, share };
+    if (!found.length) {
+      // Text worded differently each time ("rent may", "rent june") is one payment when the amount is steady too.
+      const charges = [...names.values()].flat();
+      // Two charges on one day come from two companies.
+      const together = new Set(charges.map((tx) => tx.date)).size === charges.length ? recurringPattern(charges, today) : null;
+      if (together && !together.variableAmount) found.push({ ...together, key: firstWord });
     }
-    if (!best || best.share < 0.7) continue;
-    const needed = best.cadence === "yearly" ? 2 : 3;
-    if (sorted.length < needed) continue;
-
-    const amounts = sorted.map((tx) => tx.amount);
-    const typical = median(amounts);
-    const mean = amounts.reduce((a, b) => a + b, 0) / amounts.length;
-    const deviation = Math.sqrt(amounts.reduce((acc, value) => acc + (value - mean) ** 2, 0) / amounts.length);
-    const variableAmount = mean > 0 && deviation / mean > 0.15;
-    const last = sorted[sorted.length - 1] as RecurringInput;
-    const spec = CADENCES[best.cadence];
-    const nextExpected = addDays(last.date, Math.round(spec.days));
-    // A pattern that stopped long ago is history, not a subscription.
-    if (diffDays(nextExpected, today) > spec.days + spec.tolerance * 2) continue;
-
-    const confidence = Math.min(0.99, Math.round((0.5 + best.share * 0.3 + Math.min(sorted.length, 6) * 0.03 - (variableAmount ? 0.1 : 0)) * 100) / 100);
-    candidates.push({
-      merchant: last.merchant,
-      key,
-      cadence: best.cadence,
-      typicalAmount: typical,
-      lastAmount: last.amount,
-      variableAmount,
-      lastDate: last.date,
-      nextExpected,
-      occurrences: sorted.length,
-      confidence,
-      transactionIds: sorted.map((tx) => tx.id),
-    });
+    candidates.push(...found);
   }
   return candidates.sort((a, b) => b.confidence - a.confidence);
 }
@@ -387,6 +454,8 @@ export type Forecast = {
 /**
  * Projected balance per day: today's cash, plus scheduled inflows and
  * outflows on their dates, minus the typical day of unscheduled spending.
+ * What is still due today (late payments included) moves before the first
+ * projected day, which is tomorrow.
  * The band widens with √t by the day-to-day variability of that spending.
  * Everything here is an estimate and is labelled as one.
  */
@@ -411,26 +480,29 @@ export function forecastCash(input: {
     byDay.set(event.date, list);
   }
 
-  let balance = input.startBalance;
-  let scheduledIn = 0;
-  let scheduledOut = 0;
+  const scheduled = (date: Day) => {
+    const amounts = (byDay.get(date) ?? []).map((event) => event.amount);
+    return {
+      moneyIn: amounts.reduce((sum, amount) => sum + Math.max(0, amount), 0),
+      moneyOut: amounts.reduce((sum, amount) => sum + Math.max(0, -amount), 0),
+    };
+  };
+
+  const dueToday = scheduled(input.today);
+  let balance = input.startBalance + dueToday.moneyIn - dueToday.moneyOut;
+  let scheduledIn = dueToday.moneyIn;
+  let scheduledOut = dueToday.moneyOut;
   let discretionaryOut = 0;
   const days: ForecastDay[] = [];
-  let lowest = { date: input.today, balance };
+  // Income due today has not arrived yet: it must not hide a balance that is low now.
+  let lowest = { date: input.today, balance: Math.min(input.startBalance, balance) };
   eachDay(addDays(input.today, 1), end).forEach((date, index) => {
-    const events = byDay.get(date) ?? [];
-    let inflow = input.dailyVariableIncome ?? 0;
-    let outflow = input.dailyDiscretionary;
+    const { moneyIn, moneyOut } = scheduled(date);
+    const inflow = (input.dailyVariableIncome ?? 0) + moneyIn;
+    const outflow = input.dailyDiscretionary + moneyOut;
     discretionaryOut += input.dailyDiscretionary;
-    for (const event of events) {
-      if (event.amount >= 0) {
-        inflow += event.amount;
-        scheduledIn += event.amount;
-      } else {
-        outflow += -event.amount;
-        scheduledOut += -event.amount;
-      }
-    }
+    scheduledIn += moneyIn;
+    scheduledOut += moneyOut;
     balance += inflow - outflow;
     const spread = Math.round(input.dailyDeviation * Math.sqrt(index + 1) * 1.28);
     const day = {

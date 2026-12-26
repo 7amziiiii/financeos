@@ -48,6 +48,16 @@ describe("money", () => {
     expect(parseMoneyInput("500", "JPY")).toBe(500);
   });
 
+  it("refuses a comma that is not thousands grouping instead of dropping it", () => {
+    for (const text of ["12,50", "1,5", "0,50", "0,500", "1234,567", "1,5000", "1.234,56", "1 234,50", "12,", ",50", "1,,000"])
+      expect(parseMoneyInput(text, "ILS"), text).toBeNull();
+    expect(parseMoneyInput("0,0025", "BTC")).toBeNull();
+    expect(parseMoneyInput("1,234", "ILS")).toBe(123_400);
+    expect(parseMoneyInput("12,34,567.8", "ILS")).toBe(123_456_780);
+    expect(parseMoneyInput("1,234,567", "ILS")).toBe(123_456_700);
+    expect(parseMoneyInput("1 234.50", "ILS")).toBe(123_450);
+  });
+
   it("round-trips minor units to input text", () => {
     expect(minorToInput(4_000_050, "BDT")).toBe("40000.5");
     expect(minorToInput(1_500_000, "BDT")).toBe("15000");

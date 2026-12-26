@@ -916,7 +916,7 @@ export class CopilotService {
       direction: entry.direction,
       amount: (entry.amount ?? 0) / 10 ** currencyDecimals(entry.currency),
       currency: entry.currency,
-      account: entry.accountHint,
+      account: await this.actions.accountNamedIn(ctx, entry.description, entry.accountHint),
       date: entry.date,
       merchant: entry.merchant,
       category: entry.categoryHint,

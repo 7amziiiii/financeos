@@ -11,19 +11,27 @@ export type ModelPrice = {
   output: number;
   cacheWrite?: number;
   cacheRead?: number;
+  /** The rates of a call whose whole prompt (cached tokens included) is longer than `over` tokens. */
+  longPrompt?: { over: number; input: number; output: number };
 };
 
 export const MODEL_PRICES: Record<string, ModelPrice> = {
-  "claude-opus-5": { input: 5, output: 25 },
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
+  "claude-opus-5": { input: 5, output: 25 },
   "claude-opus-4-8": { input: 5, output: 25 },
   "claude-opus-4-7": { input: 5, output: 25 },
   "claude-opus-4-6": { input: 5, output: 25 },
+  "claude-opus-4-5": { input: 5, output: 25 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1 },
   "claude-sonnet-5": { input: 2, output: 10 },
   "claude-sonnet-4-6": { input: 3, output: 15 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, longPrompt: { over: 100_000, input: 0.5, output: 2.5 } },
   "claude-haiku-4-5": { input: 1, output: 5 },
   "claude-fable-5": { input: 10, output: 50 },
   "claude-fable-5-1": { input: 10, output: 50, cacheRead: 0.25 },
+  "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.2 },
   // OpenAI-compatible providers (list prices; override them in Admin → AI when they change).
   // DeepSeek bills less off-peak; the peak rate keeps budgets from under-counting.
   "deepseek-flash": { input: 0.3, output: 1.2, cacheRead: 0.006 },
@@ -50,12 +58,16 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   "qwen-max": { input: 1.6, output: 6.4 },
 };
 
+/** The model without a vendor prefix or a release date: "claude-haiku-4-5-20251001" is claude-haiku-4-5. */
+export const baseModel = (model: string) => (model.split("/").at(-1) ?? "").replace(/-\d{8}$/, "");
+const listedPrice = (model: string): ModelPrice | undefined => MODEL_PRICES[model] ?? MODEL_PRICES[baseModel(model)];
+
 /** Where a price came from, for the admin screen. */
 export type PriceSource = "custom" | "list" | "free" | "unknown";
 
 /**
  * The price for a model: an admin's override, the list above (OpenRouter-style
- * "vendor/model" ids match on the model part), free for local models, and the
+ * "vendor/model" ids match on the model part, dated ids on the undated name), free for local models, and the
  * most expensive tier when nothing is known.
  */
 export function resolvePrice(
@@ -66,7 +78,7 @@ export function resolvePrice(
     const { input, output, cacheRead } = options.override;
     return { input, output, ...(cacheRead === null || cacheRead === undefined ? {} : { cacheRead }), source: "custom" };
   }
-  const listed = MODEL_PRICES[model] ?? MODEL_PRICES[model.split("/").at(-1) ?? ""];
+  const listed = listedPrice(model);
   if (listed) return { ...listed, source: "list" };
   if (options.local) return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, source: "free" };
   return { ...DEFAULT_PRICE, source: "unknown" };
@@ -76,7 +88,7 @@ export const DEFAULT_PRICE: ModelPrice = { input: 10, output: 50 };
 
 export function priceFor(model: string | null | undefined): ModelPrice {
   if (!model) return DEFAULT_PRICE;
-  return MODEL_PRICES[model] ?? DEFAULT_PRICE;
+  return listedPrice(model) ?? DEFAULT_PRICE;
 }
 
 /** Cost of one call in USD, rounded to the storage precision (6 decimals). */
@@ -84,7 +96,9 @@ export function costUsd(model: string | null | undefined, usage: TokenUsage): nu
   return costFor(priceFor(model), usage);
 }
 
-export function costFor(price: ModelPrice, usage: TokenUsage): number {
+export function costFor(list: ModelPrice, usage: TokenUsage): number {
+  const long = list.longPrompt && usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens > list.longPrompt.over;
+  const price: ModelPrice = long ? (list.longPrompt as ModelPrice) : list;
   const cacheWrite = price.cacheWrite ?? price.input * 1.25;
   const cacheRead = price.cacheRead ?? price.input * 0.1;
   const dollars =

@@ -10,6 +10,7 @@ import {
   type ForecastEvent,
   forecastCash,
   incomeStatement,
+  liabilityOutstanding,
   monthKey,
   percentChange,
   previousRange,
@@ -21,9 +22,21 @@ import { Inject, Injectable } from "@nestjs/common";
 import { and, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { db } from "../../db/index.js";
-import { categories, commitments, financialAccounts, ledgerEntries, liabilities, receivables, transactions } from "../../db/schema/index.js";
+import {
+  categories,
+  commitmentOccurrences,
+  commitments,
+  employees,
+  financialAccounts,
+  ledgerEntries,
+  liabilities,
+  receivables,
+  transactions,
+} from "../../db/schema/index.js";
 import { AccountsService } from "../ledger/accounts.service.js";
 import { FxService } from "../ledger/fx.service.js";
+import { LiabilitiesService, PAYABLE_KINDS } from "../wealth/liabilities.service.js";
+import { ReceivablesService } from "../wealth/receivables.service.js";
 
 const LIQUID_KINDS = ["bank", "cash", "mobile_wallet", "digital_wallet", "payment_processor", "savings"] as const;
 
@@ -52,6 +65,8 @@ export class AnalyticsService {
   constructor(
     @Inject(AccountsService) private readonly accounts: AccountsService,
     @Inject(FxService) private readonly fx: FxService,
+    @Inject(LiabilitiesService) private readonly liabilities: LiabilitiesService,
+    @Inject(ReceivablesService) private readonly receivables: ReceivablesService,
   ) {}
 
   private posted(ctx: WorkspaceContext, range?: Partial<Range>) {
@@ -253,8 +268,28 @@ export class AnalyticsService {
   }
 
   /**
-   * Opening cash + income − expenses − debt payments ± transfers = closing
-   * cash, for liquid accounts (or the given ones) over a range.
+   * Opening balances of accounts opened inside a range, per month, in the base
+   * currency. That money is no ledger entry, so cash flow has to add it itself.
+   */
+  private async accountsAdded(ctx: WorkspaceContext, accounts: Array<typeof financialAccounts.$inferSelect>, range: Range) {
+    const byMonth = new Map<string, number>();
+    let total = 0;
+    for (const account of accounts) {
+      if (!account.openingBalance || account.openingDate < range.from || account.openingDate > range.to) continue;
+      const convert = (on: Day) => this.fx.tryConvert(account.openingBalance, account.currency, ctx.baseCurrency, on, ctx.workspaceId);
+      const base = (await convert(account.openingDate)) ?? (await convert(range.to));
+      if (base === null) continue;
+      total += base;
+      const month = monthKey(account.openingDate);
+      byMonth.set(month, (byMonth.get(month) ?? 0) + base);
+    }
+    return { total, byMonth };
+  }
+
+  /**
+   * Opening cash + accounts added + income − expenses − debt payments ±
+   * transfers = closing cash, for liquid accounts (or the given ones) over a
+   * range.
    */
   async cashFlow(ctx: WorkspaceContext, range: Range, accountIds?: string[]) {
     const accounts = await this.liquidAccounts(ctx, accountIds);
@@ -268,10 +303,12 @@ export class AnalyticsService {
           .where(and(inArray(ledgerEntries.accountId, ids), gte(ledgerEntries.date, range.from), lte(ledgerEntries.date, range.to)))
           .groupBy(transactions.type, transactions.direction)
       : [];
-    const statement = cashFlowStatement(
+    const added = await this.accountsAdded(ctx, accounts, range);
+    const moved = cashFlowStatement(
       opening.total,
       rows.map((row) => ({ type: row.type, direction: row.direction, amount: Number(row.amount) })),
     );
+    const statement = { ...moved, accountsAdded: added.total, closing: moved.closing + added.total };
     const closing = await this.balanceOf(ctx, accounts, range.to);
     return {
       range,
@@ -306,11 +343,42 @@ export class AnalyticsService {
       : [];
     const byMonth = new Map(rows.map((row) => [row.month, row]));
     let balance = (await this.balanceOf(ctx, accounts, addDays(from, -1))).total;
+    const added = await this.accountsAdded(ctx, accounts, { from, to: endOfMonth(today) });
     return eachMonth(from, today).map((month) => {
       const row = byMonth.get(month);
-      balance += Number(row?.net ?? 0);
+      balance += Number(row?.net ?? 0) + (added.byMonth.get(month) ?? 0);
       return { month, moneyIn: Number(row?.moneyIn ?? 0), moneyOut: Number(row?.moneyOut ?? 0), net: Number(row?.net ?? 0), closing: balance };
     });
+  }
+
+  /** Money others still owe, in each receivable's currency (payments in another currency are restated). */
+  async openReceivables(ctx: WorkspaceContext) {
+    const today = todayFor(ctx);
+    const rows = await db
+      .select()
+      .from(receivables)
+      .where(and(eq(receivables.workspaceId, ctx.workspaceId), ne(receivables.status, "cancelled"), eq(receivables.settledExternally, false)));
+    return (await this.receivables.withPayments(ctx, rows))
+      .map(({ row, payments }) => {
+        const paid = payments.reduce((sum, payment) => sum + payment.amount, 0);
+        const state = receivableState({ amount: row.amount, paid, dueDate: row.dueDate, today });
+        return { receivable: row, remaining: state.remaining, overdue: state.state === "overdue" };
+      })
+      .filter((item) => item.remaining > 0);
+  }
+
+  /**
+   * Debts still owed, late ones included, in each debt's currency. The stored
+   * status only tells a cancelled debt apart; the rest follows from the numbers.
+   */
+  async openLiabilities(ctx: WorkspaceContext) {
+    const rows = await db
+      .select()
+      .from(liabilities)
+      .where(and(eq(liabilities.workspaceId, ctx.workspaceId), ne(liabilities.status, "cancelled")));
+    return (await this.liabilities.withFlows(ctx, rows))
+      .map(({ row, flows }) => ({ liability: row, outstanding: liabilityOutstanding(row.openingOutstanding, flows).outstanding }))
+      .filter((item) => item.outstanding > 0);
   }
 
   /**
@@ -338,8 +406,9 @@ export class AnalyticsService {
         endDate: commitment.endDate,
       };
       const dates = dueDatesBetween(schedule, commitment.nextDueDate as Day, end);
-      // A payment already late is still owed: place it today.
-      const overdue = (commitment.nextDueDate as Day) < today ? [today] : [];
+      // A payment already late is still owed: place it today. Late income is
+      // not assumed to arrive today; a week out is fairer.
+      const overdue = (commitment.nextDueDate as Day) < today ? [commitment.direction === "in" ? addDays(today, 7) : today] : [];
       for (const date of [...overdue, ...dates.filter((d) => d >= today)]) {
         const base =
           commitment.currency === ctx.baseCurrency
@@ -364,26 +433,16 @@ export class AnalyticsService {
       }
     }
 
-    const open = await db
-      .select({
-        receivable: receivables,
-        paid: sql<string>`coalesce((select sum(t.amount) from ${transactions} t where t.receivable_id = "receivable"."id" and t.status = 'posted' and t.direction = 'in'), 0)`,
-      })
-      .from(receivables)
-      .where(
-        and(eq(receivables.workspaceId, ctx.workspaceId), ne(receivables.status, "cancelled"), isNotNull(receivables.dueDate), lte(receivables.dueDate, end)),
-      );
-    for (const { receivable, paid } of open) {
-      const state = receivableState({ amount: receivable.amount, paid: Number(paid), dueDate: receivable.dueDate, today });
-      if (state.remaining <= 0) continue;
+    for (const { receivable, remaining } of await this.openReceivables(ctx)) {
+      if (!receivable.dueDate || receivable.dueDate > end) continue;
       const base =
         receivable.currency === ctx.baseCurrency
-          ? state.remaining
-          : await this.fx.tryConvert(state.remaining, receivable.currency, ctx.baseCurrency, today, ctx.workspaceId);
+          ? remaining
+          : await this.fx.tryConvert(remaining, receivable.currency, ctx.baseCurrency, today, ctx.workspaceId);
       if (base === null) continue;
       events.push({
         // Overdue money is not assumed to arrive today; a week out is fairer.
-        date: receivable.dueDate && receivable.dueDate >= today ? receivable.dueDate : addDays(today, 7),
+        date: receivable.dueDate >= today ? receivable.dueDate : addDays(today, 7),
         amount: base,
         label: `${receivable.counterpartyName}: ${receivable.title}`,
         kind: "receivable",
@@ -392,34 +451,15 @@ export class AnalyticsService {
       });
     }
 
-    const payables = await db
-      .select()
-      .from(liabilities)
-      .where(
-        and(
-          eq(liabilities.workspaceId, ctx.workspaceId),
-          eq(liabilities.status, "active"),
-          inArray(liabilities.kind, ["payable", "personal_debt", "business_debt"]),
-          isNotNull(liabilities.dueDate),
-          lte(liabilities.dueDate, end),
-        ),
-      );
     const scheduledLiabilities = new Set(active.map((c) => c.liabilityId).filter(Boolean));
-    for (const payable of payables) {
+    for (const { liability: payable, outstanding } of await this.openLiabilities(ctx)) {
+      if (!PAYABLE_KINDS.includes(payable.kind) || !payable.dueDate || payable.dueDate > end) continue;
       if (scheduledLiabilities.has(payable.id)) continue;
-      const flows = await db
-        .select({
-          amount: sql<string>`coalesce(sum(case when ${transactions.direction} = 'out' then ${transactions.amount} when ${transactions.type} = 'loan' then -${transactions.amount} else 0 end), 0)`,
-        })
-        .from(transactions)
-        .where(and(eq(transactions.liabilityId, payable.id), eq(transactions.status, "posted")));
-      const outstanding = payable.openingOutstanding - Number(flows[0]?.amount ?? 0);
-      if (outstanding <= 0) continue;
       const base =
         payable.currency === ctx.baseCurrency ? outstanding : await this.fx.tryConvert(outstanding, payable.currency, ctx.baseCurrency, today, ctx.workspaceId);
       if (base === null) continue;
       events.push({
-        date: (payable.dueDate as Day) < today ? today : (payable.dueDate as Day),
+        date: payable.dueDate < today ? today : payable.dueDate,
         amount: -base,
         label: payable.name,
         kind: "payable",
@@ -429,7 +469,10 @@ export class AnalyticsService {
     }
 
     // Unscheduled spending: the last 90 days of posted spending that did not
-    // settle a commitment, as a daily rate and its day-to-day spread.
+    // settle a commitment, as a daily rate and its day-to-day spread. An
+    // existing transaction linked to a payment is known only from the
+    // occurrence. A payroll expense is planned when that employee's salary
+    // commitment is active (found by counterparty for older employees).
     const history = await db
       .select({ date: transactions.date, amount: sql<string>`sum(${transactions.baseAmount})` })
       .from(transactions)
@@ -438,6 +481,13 @@ export class AnalyticsService {
           this.posted(ctx, { from: addDays(today, -90), to: addDays(today, -1) }),
           eq(transactions.type, "expense"),
           sql`not (${transactions.metadata} ? 'commitmentId')`,
+          sql`not exists (select 1 from ${commitmentOccurrences} o where o.transaction_id = ${transactions.id})`,
+          sql`not (${transactions.metadata} ? 'payrollRunId' and exists (
+            select 1 from ${commitments} c
+            where c.workspace_id = ${ctx.workspaceId} and c.status = 'active' and c.direction = 'out' and c.kind in ('payroll', 'salary')
+              and (c.counterparty_id = ${transactions.counterpartyId}
+                or c.id = (select e.commitment_id from ${employees} e where e.workspace_id = ${ctx.workspaceId} and e.id::text = ${transactions.metadata}->>'employeeId'))
+          ))`,
           isNull(transactions.liabilityId),
         ),
       )
@@ -456,6 +506,7 @@ export class AnalyticsService {
       dailyDeviation: Math.round(deviation),
     });
     const threshold = ctx.settings.lowCashThreshold ?? 0;
+    const afterToday = events.reduce((sum, event) => (event.date === today ? sum + event.amount : sum), start.total);
     return {
       ...result,
       horizonDays,
@@ -468,13 +519,16 @@ export class AnalyticsService {
         .map((days) => {
           const point = result.days[days - 1];
           const slice = result.days.slice(0, days);
-          const lowest = slice.reduce((min, day) => (day.balance < min.balance ? day : min), slice[0] ?? { date: today, balance: start.total });
+          const lowest = slice.reduce((min, day) => (day.balance < min.balance ? { date: day.date, balance: day.balance } : min), {
+            date: today,
+            balance: Math.min(start.total, afterToday),
+          });
           return {
             days,
             endBalance: point?.balance ?? start.total,
             low: point?.low ?? start.total,
             high: point?.high ?? start.total,
-            lowest: { date: lowest.date, balance: lowest.balance },
+            lowest,
           };
         }),
     };
@@ -501,17 +555,13 @@ export class AnalyticsService {
       .select({ value: sql<number>`count(*)::int` })
       .from(commitments)
       .where(and(eq(commitments.workspaceId, ctx.workspaceId), eq(commitments.status, "active"), lte(commitments.nextDueDate, addDays(today, -1))));
-    const overdueReceivables = await db.execute<{ value: number }>(sql`
-      select count(*)::int as value from ${receivables} r
-      where r.workspace_id = ${ctx.workspaceId} and r.status <> 'cancelled' and r.due_date < ${today}
-        and r.amount > coalesce((select sum(t.amount) from ${transactions} t where t.receivable_id = r.id and t.status = 'posted' and t.direction = 'in'), 0)
-    `);
+    const overdueReceivables = (await this.openReceivables(ctx)).filter((item) => item.overdue);
     return {
       drafts: drafts?.value ?? 0,
       uncategorized: uncategorized?.value ?? 0,
       duplicates: byKind.duplicate ?? 0,
       overdueCommitments: overdueCommitments?.value ?? 0,
-      overdueReceivables: overdueReceivables.rows[0]?.value ?? 0,
+      overdueReceivables: overdueReceivables.length,
       inboxByKind: byKind as Record<string, number>,
     };
   }

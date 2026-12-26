@@ -228,7 +228,7 @@ export class CommitmentsService {
         liabilityId: input.liabilityId ?? null,
         autoPay: input.autoPay,
         status,
-        reminderOffsets: input.reminderOffsets?.length ? input.reminderOffsets : null,
+        reminderOffsets: input.reminderOffsets ?? null,
         notes: input.notes ?? null,
         createdBy: ctx.userId,
       })
@@ -336,7 +336,8 @@ export class CommitmentsService {
       const value = key === "intervalUnit" ? intervalUnit : (merged[key] ?? null);
       return key in defined && value !== before[key];
     });
-    const explicitNext = defined.nextDueDate !== undefined && defined.nextDueDate !== null && defined.nextDueDate !== before.nextDueDate;
+    // The date sent with a new schedule is the one the person saw, even when it did not change.
+    const explicitNext = Boolean(defined.nextDueDate) && (scheduleChanged || defined.nextDueDate !== before.nextDueDate);
 
     const [row] = await tx
       .update(commitments)
@@ -358,7 +359,7 @@ export class CommitmentsService {
         projectId: merged.projectId ?? null,
         liabilityId: merged.liabilityId ?? null,
         autoPay: merged.autoPay,
-        reminderOffsets: merged.reminderOffsets?.length ? merged.reminderOffsets : null,
+        reminderOffsets: merged.reminderOffsets ?? null,
         notes: merged.notes ?? null,
       })
       .where(eq(commitments.id, before.id))
@@ -378,7 +379,7 @@ export class CommitmentsService {
         .where(
           and(eq(commitmentOccurrences.commitmentId, before.id), eq(commitmentOccurrences.status, "scheduled"), isNull(commitmentOccurrences.transactionId)),
         );
-      const next = explicitNext ? (defined.nextDueDate as Day) : await this.nextAfterSettled(tx, current, todayFor(ctx));
+      const next = explicitNext ? (defined.nextDueDate as Day) : await this.nextAfterSettled(tx, before, current, todayFor(ctx));
       if (next) await this.materialise(tx, current, next);
       const [rescheduled] = await tx
         .update(commitments)
@@ -392,8 +393,14 @@ export class CommitmentsService {
     return current;
   }
 
-  /** The first scheduled date after the last paid or skipped one (or from today when none). */
-  private async nextAfterSettled(tx: Executor, row: CommitmentRow, today: Day): Promise<Day | null> {
+  /**
+   * The next due date once a schedule was edited: after the last paid or
+   * skipped one (or from today when none). What was paid already covers the
+   * time until the next due date, so a new frequency starts from that date; a
+   * moved start or end date does not reach back before today unless a payment
+   * was already late.
+   */
+  private async nextAfterSettled(tx: Executor, before: CommitmentRow, row: CommitmentRow, today: Day): Promise<Day | null> {
     const [settled] = await tx
       .select({ dueDate: commitmentOccurrences.dueDate })
       .from(commitmentOccurrences)
@@ -402,7 +409,11 @@ export class CommitmentsService {
       .limit(1);
     const schedule = scheduleOf(row);
     if (!settled) return firstDueDate(schedule, today);
-    return followingDueDate(schedule, settled.dueDate);
+    const afterSettled = addDays(settled.dueDate, 1);
+    if (!before.nextDueDate) return nextDueOnOrAfter(schedule, afterSettled);
+    const cadenceChanged = before.frequency !== row.frequency || before.intervalCount !== row.intervalCount || before.intervalUnit !== row.intervalUnit;
+    const covered = cadenceChanged ? before.nextDueDate : before.nextDueDate >= today ? today : afterSettled;
+    return nextDueOnOrAfter(schedule, maxDay(afterSettled, covered));
   }
 
   async pause(ctx: WorkspaceContext, id: string) {

@@ -21,8 +21,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const [me, workspace, count] = await Promise.all([api<Me>("/me"), api<CurrentWorkspace>("/workspaces/current"), inboxCount()]);
   // New accounts finish first-run setup first (flag set at sign-up; older accounts never have it).
   if ((me.preferences as { onboarded?: boolean }).onboarded === false) return <OnboardingGate>{children}</OnboardingGate>;
+  // Keyed: forms hold what they were opened with, which must not be saved into another workspace.
   return (
-    <AppShell me={me} workspace={workspace} inboxCount={count}>
+    <AppShell key={workspace.id} me={me} workspace={workspace} inboxCount={count}>
       {children}
     </AppShell>
   );

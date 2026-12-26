@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { OpenAiCompatibleProvider, readJson } from "../../src/modules/ai/gateway/openai-compatible.provider.js";
 import { capabilitiesFor } from "../../src/modules/ai/gateway/presets.js";
-import { resolvePrice } from "../../src/modules/ai/gateway/pricing.js";
-import { encryptAiKey, RoutingProvider, resolveAiConfig } from "../../src/modules/ai/gateway/router.provider.js";
+import { costUsd, resolvePrice } from "../../src/modules/ai/gateway/pricing.js";
+import { buildProvider, encryptAiKey, RoutingProvider, resolveAiConfig } from "../../src/modules/ai/gateway/router.provider.js";
 import { AiProviderError, type ExtractionHints } from "../../src/modules/ai/gateway/types.js";
 
 const hints: ExtractionHints = {
@@ -69,6 +69,58 @@ const extraction = {
   },
   notes: [],
 };
+
+describe("the price of a Claude call", () => {
+  const usage = { input_tokens: 1_000_000, output_tokens: 100_000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+  /** What one call costs with this model configured, when `served` answers it. */
+  const cost = async (model: string, prices: { input: number; output: number } | null, served = model) => {
+    const config = await resolveAiConfig({
+      config: { primary: { provider: "anthropic", model, apiKeyEncrypted: encryptAiKey("sk-test", "primary"), prices } },
+      updatedAt: null,
+      updatedBy: null,
+    });
+    if (!config.primary) throw new Error(config.reason ?? "no model");
+    const provider = buildProvider(config.primary, {
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            id: "msg_1",
+            type: "message",
+            role: "assistant",
+            model: served,
+            content: [{ type: "text", text: "Hi" }],
+            stop_reason: "end_turn",
+            usage,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    });
+    return (await provider.generate({ system: "s", prompt: "p" })).costUsd;
+  };
+
+  it("uses the prices saved in Admin", async () => {
+    expect(await cost("claude-made-up-9", { input: 2, output: 10 })).toBeCloseTo(3, 6);
+    expect(await cost("claude-opus-5", { input: 1, output: 2 })).toBeCloseTo(1.2, 6);
+    // The provider may answer with the dated name of the same model.
+    expect(await cost("claude-made-up-9", { input: 2, output: 10 }, "claude-made-up-9-20261001")).toBeCloseTo(3, 6);
+  });
+
+  it("uses the list price of another model that answered instead", async () => {
+    expect(await cost("claude-made-up-9", { input: 2, output: 10 }, "claude-opus-5")).toBeCloseTo(7.5, 6);
+  });
+
+  it("knows the current models and dated names", async () => {
+    expect(await cost("claude-sonnet-5-6", null)).toBeCloseTo(3, 6);
+    expect(await cost("claude-haiku-4-5-20251001", null)).toBeCloseTo(1.5, 6);
+    expect(resolvePrice("claude-haiku-4-5-20251001")).toMatchObject({ input: 1, output: 5, source: "list" });
+  });
+
+  it("charges Haiku 5.5 more for prompts over 100,000 tokens", () => {
+    const tokens = { inputTokens: 100_000, outputTokens: 10_000, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    expect(costUsd("claude-haiku-5-5", tokens)).toBeCloseTo(0.015, 6);
+    expect(costUsd("claude-haiku-5-5", { ...tokens, cacheReadTokens: 100_000 })).toBeCloseTo(0.05 + 0.025 + 0.005, 6);
+  });
+});
 
 type Call = { url: string; headers: Record<string, string>; body: Record<string, unknown> };
 

@@ -16,6 +16,7 @@ import { formatMonth } from "@/lib/format-client";
 import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { BudgetFormDialog } from "./budget-form";
+import { headlineBudgets } from "./budget-headline";
 import { toneForBudget, useQueryNav } from "./shared";
 import { countText } from "./wording";
 
@@ -89,11 +90,8 @@ export function BudgetsView({ list, today }: { list: BudgetList; today: string }
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const measured = list.items.filter((b) => b.inEffect);
-  // Budgets overlap (all spending contains every category), so the headline never adds them all up:
-  // the overall budget when there is one, otherwise the category budgets of one period.
-  const overall = measured.filter((b) => b.scope === "workspace").sort((a, b) => Number(b.period === "monthly") - Number(a.period === "monthly"))[0];
-  const firstCategory = measured.find((b) => b.scope === "category");
-  const headline = overall ? [overall] : measured.filter((b) => b.scope === "category" && b.period === firstCategory?.period);
+  const headline = headlineBudgets(measured);
+  const overall = headline.find((b) => b.scope === "workspace");
   const budgeted = headline.reduce((sum, b) => sum + b.metrics.budget, 0);
   const spent = headline.reduce((sum, b) => sum + b.metrics.actual, 0);
   const headlineHint = overall

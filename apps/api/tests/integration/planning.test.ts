@@ -26,6 +26,7 @@ import { RemindersService } from "../../src/modules/planning/reminders.service.j
 import { SubscriptionsService } from "../../src/modules/planning/subscriptions.service.js";
 import { EventsService } from "../../src/modules/system/events.service.js";
 import { JobsService } from "../../src/modules/system/jobs.service.js";
+import { LiabilitiesService } from "../../src/modules/wealth/liabilities.service.js";
 import { createUser, resetDatabase, service, shutdown, type TestUser } from "./harness.js";
 
 let transactions: TransactionsService;
@@ -404,6 +405,43 @@ describe("subscriptions", () => {
     expect(moved?.id).not.toBe(before?.id);
   });
 
+  it("keeps the renewal date the form shows when only the billing cycle changes", async () => {
+    const form = monthly({ billingCycle: "yearly", purchaseDate: addMonths(T, -11), startDate: addMonths(T, -11), nextRenewalDate: addMonths(T, 1) });
+    const { subscription, commitment } = await subscriptions.create(user.personal, {
+      ...form,
+      recordPurchase: { accountId: card, date: addMonths(T, -11) },
+    });
+    const updated = await subscriptions.update(user.personal, subscription.id, { ...form, billingCycle: "monthly" });
+    expect(updated.nextRenewalDate).toBe(addMonths(T, 1));
+    expect((await occurrencesOf(commitment.id)).map((o) => [o.dueDate, o.status])).toEqual([
+      [addMonths(T, -11), "paid"],
+      [addMonths(T, 1), "scheduled"],
+    ]);
+  });
+
+  it("does not restart a cancelled subscription when an old payment is undone or voided", async () => {
+    const form = monthly({ startDate: addMonths(T, -2), nextRenewalDate: addMonths(T, -2) });
+    const { subscription, commitment } = await subscriptions.create(user.personal, form);
+    const first = await occurrences.payNext(user.personal, commitment.id, { paidOn: addMonths(T, -2) });
+    const second = await occurrences.payNext(user.personal, commitment.id, { paidOn: addMonths(T, -1), force: true });
+    await subscriptions.cancel(user.personal, subscription.id, { effectiveDate: T });
+
+    await occurrences.undo(user.personal, first.occurrence.id);
+    await transactions.void(user.personal, second.transaction.id, "Duplicate");
+    await (await service(EventsService)).dispatchPending();
+
+    expect(await commitmentsService.get(user.personal, commitment.id)).toMatchObject({ status: "ended", nextDueDate: null });
+    expect((await subscriptions.get(user.personal, subscription.id)).status).toBe("cancelled");
+    expect((await occurrencesOf(commitment.id)).filter((o) => o.status === "paid")).toEqual([]);
+    expect((await calendar.upcoming(user.personal, { days: 60, includeOverdue: true })).items).toEqual([]);
+    await reminders.scan(user.personal, T);
+    expect(await db.select().from(notifications).where(eq(notifications.entityId, subscription.id))).toEqual([]);
+
+    // The payment can still be recorded again, for example from the right account.
+    const again = await occurrences.markPaid(user.personal, first.occurrence.id, { paidOn: addMonths(T, -2) });
+    expect(again).toMatchObject({ occurrence: { status: "paid" }, commitment: { status: "ended" } });
+  });
+
   it("reports analytics in the base currency and lists what it cannot convert", async () => {
     await subscriptions.create(user.personal, monthly({ nextRenewalDate: addDays(T, 5), startDate: addDays(T, -26) }));
     await subscriptions.create(user.personal, {
@@ -544,6 +582,111 @@ describe("commitments and payments", () => {
     expect(settled.commitment).toMatchObject({ status: "ended", nextDueDate: null });
     const undone = await occurrences.undo(user.personal, settled.occurrence.id);
     expect(undone.commitment).toMatchObject({ status: "active", nextDueDate: addDays(T, 10) });
+  });
+
+  it("owes an instalment again when it is undone after the whole plan was paid", async () => {
+    const plan = await commitmentsService.create(user.personal, {
+      kind: "custom",
+      name: "Phone instalments",
+      amount: 100_000,
+      currency: "BDT",
+      frequency: "monthly",
+      startDate: addMonths(T, -2),
+      endDate: T,
+      nextDueDate: addMonths(T, -2),
+      accountId: bkash,
+    });
+    await occurrences.payNext(user.personal, plan.id, { paidOn: addMonths(T, -2) });
+    const middle = await occurrences.payNext(user.personal, plan.id, { paidOn: addMonths(T, -1), force: true });
+    const last = await occurrences.payNext(user.personal, plan.id, { paidOn: T, force: true });
+    expect(last.commitment.status).toBe("ended");
+    const undone = await occurrences.undo(user.personal, middle.occurrence.id);
+    expect(undone.commitment).toMatchObject({ status: "active", nextDueDate: addMonths(addMonths(T, -2), 1) });
+  });
+
+  describe("undoing an old installment of a loan that was paid off", () => {
+    const loanWithOnePaid = async () => {
+      const wealth = await service(LiabilitiesService);
+      const loan = await wealth.create(user.personal, {
+        kind: "loan",
+        name: "Car loan",
+        principal: 30_000,
+        currency: "BDT",
+        openingOutstanding: 30_000,
+        startDate: addMonths(T, -2),
+        accountId: bkash,
+        schedule: { amount: 10_000, frequency: "monthly", firstDueDate: T, autoPay: false },
+      });
+      const schedule = loan.commitments[0]?.id as string;
+      const first = await occurrences.payNext(user.personal, schedule, { paidOn: T, force: true });
+      const settle = () => wealth.pay(user.personal, loan.id, { amount: 20_000, accountId: bkash, date: T });
+      return { schedule, first: first.occurrence.id, settle };
+    };
+
+    it("leaves a schedule the person had ended as it was", async () => {
+      const { schedule, first, settle } = await loanWithOnePaid();
+      await commitmentsService.end(user.personal, schedule);
+      await settle();
+      await occurrences.undo(user.personal, first);
+      await (await service(EventsService)).dispatchPending(500);
+      expect(await commitmentsService.get(user.personal, schedule)).toMatchObject({ status: "ended", nextDueDate: null });
+    });
+
+    it("brings back the later installments the payoff had cancelled", async () => {
+      const { schedule, first, settle } = await loanWithOnePaid();
+      await settle();
+      await occurrences.undo(user.personal, first);
+      await (await service(EventsService)).dispatchPending(500);
+      expect(await commitmentsService.get(user.personal, schedule)).toMatchObject({ status: "active", nextDueDate: T });
+      const skipped = await occurrences.skip(user.personal, first);
+      expect(skipped.commitment.nextDueDate).toBe(addMonths(T, 1));
+    });
+  });
+
+  it("never reschedules into dates already covered when the schedule is edited", async () => {
+    const insurance = await commitmentsService.create(user.personal, {
+      kind: "insurance",
+      name: "Insurance",
+      amount: 1_200_000,
+      currency: "BDT",
+      frequency: "yearly",
+      startDate: addMonths(T, -11),
+      nextDueDate: addMonths(T, -11),
+      accountId: bkash,
+    });
+    await occurrences.payNext(user.personal, insurance.id, { paidOn: addMonths(T, -11) });
+    const changed = await commitmentsService.update(user.personal, insurance.id, { frequency: "monthly" });
+    expect(changed.nextDueDate).toBe(addMonths(addMonths(T, -11), 12));
+
+    // Moving the day of the month keeps the coming month rather than skipping it.
+    const rent = await commitmentsService.create(user.personal, {
+      kind: "rent",
+      name: "Rent",
+      amount: 2_500_000,
+      currency: "BDT",
+      frequency: "monthly",
+      startDate: addDays(T, -10),
+      nextDueDate: addDays(T, -10),
+      accountId: bkash,
+    });
+    await occurrences.payNext(user.personal, rent.id, { paidOn: addDays(T, -10) });
+    const moved = await commitmentsService.update(user.personal, rent.id, { startDate: addMonths(addDays(T, 5), -2) });
+    expect(moved.nextDueDate).toBe(addMonths(addMonths(addDays(T, 5), -2), 2));
+
+    // A payment already late stays owed.
+    const gym = await commitmentsService.create(user.personal, {
+      kind: "custom",
+      name: "Gym",
+      amount: 50_000,
+      currency: "BDT",
+      frequency: "quarterly",
+      startDate: addMonths(T, -4),
+      nextDueDate: addMonths(T, -4),
+      accountId: bkash,
+    });
+    await occurrences.payNext(user.personal, gym.id, { paidOn: addMonths(T, -4), force: true });
+    const late = await commitmentsService.update(user.personal, gym.id, { frequency: "monthly" });
+    expect(late.nextDueDate).toBe(addMonths(addMonths(T, -4), 3));
   });
 
   it("reverts the occurrence when its payment is voided or undone", async () => {
@@ -804,6 +947,34 @@ describe("reminders", () => {
       .from(inboxItems)
       .where(eq(inboxItems.id, items[0]?.id as string));
     expect(resolved?.status).toBe("resolved");
+  });
+
+  it("sends no reminders for an item whose reminders were all turned off", async () => {
+    const quiet = { reminderOffsets: [] };
+    const sub = await subscriptions.create(user.personal, monthly({ nextRenewalDate: addDays(T, 1), startDate: T, cancellationDeadline: T, ...quiet }));
+    const once = { currency: "BDT", frequency: "once" as const, accountId: bkash, amount: 1_000 };
+    const due = await commitmentsService.create(user.personal, { ...once, kind: "tax", name: "Tax", startDate: T, ...quiet });
+    const late = await commitmentsService.create(user.personal, { ...once, kind: "tax", name: "Late tax", startDate: addDays(T, -1), ...quiet });
+    const ending = await subscriptions.create(
+      user.personal,
+      monthly({ provider: "Gym", expiryDate: addDays(T, 1), startDate: T, nextRenewalDate: addDays(T, 9), ...quiet }),
+    );
+    await subscriptions.cancel(user.personal, ending.subscription.id, { effectiveDate: addDays(T, 1) });
+
+    await reminders.scan(user.personal, T);
+    expect(await db.select().from(notifications).where(eq(notifications.workspaceId, user.personal.workspaceId))).toEqual([]);
+    // A missed payment is still listed for a decision.
+    const items = await db.select().from(inboxItems).where(eq(inboxItems.kind, "renewal"));
+    expect(items.map((item) => item.entityId)).toEqual([late.id]);
+
+    expect((await commitmentsService.get(user.personal, due.id)).reminderOffsets).toEqual([]);
+    expect((await subscriptions.detail(user.personal, sub.subscription.id)).reminderOffsets).toEqual([]);
+    // Turning the item back to the workspace default brings its reminders back.
+    await commitmentsService.update(user.personal, due.id, { reminderOffsets: null });
+    await reminders.scan(user.personal, T);
+    expect(await sentFor(due.id)).toHaveLength(1);
+    await commitmentsService.update(user.personal, due.id, { reminderOffsets: [] });
+    expect((await commitmentsService.detail(user.personal, due.id)).effectiveReminderOffsets).toEqual([]);
   });
 
   it("runs as a job fanned out per workspace by the scheduler", async () => {

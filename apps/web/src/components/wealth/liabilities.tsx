@@ -906,7 +906,10 @@ export function LiabilityDetailView({ liability }: { liability: LiabilityDetail 
         method: "PATCH",
         body: { status: cancelled ? "cancelled" : "active" },
       });
-      toast.success(cancelled ? t("liabilitiesUi.detail.markedCancelled") : t("liabilitiesUi.detail.reopened"));
+      const stopped = !cancelled && liability.commitments.some((c) => c.status === "ended");
+      toast.success(cancelled ? t("liabilitiesUi.detail.markedCancelled") : t("liabilitiesUi.detail.reopened"), {
+        description: stopped ? t("liabilitiesUi.detail.reopenedSchedule") : undefined,
+      });
       refresh();
     } catch (error) {
       toast.error(errorMessage(error));

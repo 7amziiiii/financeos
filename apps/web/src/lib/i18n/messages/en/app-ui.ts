@@ -116,7 +116,8 @@ export const appUi = {
       removeTitle: "Remove from workspace",
       roleChanged: "Role changed: {name} is now {role}.",
       removeDialogTitle: "Remove {name}?",
-      removeDialogBody: "They lose access to {workspace} right away. Records they added stay in the books. You can invite them again later.",
+      removeDialogBody:
+        "They lose access to {workspace} right away. Records they added stay in the books. Apps connected with a key they made stop working. You can invite them again later.",
       cancel: "Cancel",
       remove: "Remove",
       removedToast: "{name} was removed from {workspace}",
@@ -149,7 +150,7 @@ export const appUi = {
       leaveBody: "You lose access to {workspace}. Records you added stay. An owner or admin can invite you back.",
       leave: "Leave",
       leaveDialogTitle: "Leave {workspace}?",
-      leaveDialogBody: "You lose access right away. To come back, an owner or admin has to invite you again.",
+      leaveDialogBody: "You lose access right away. Apps connected with a key you made stop working. To come back, an owner or admin has to invite you again.",
       leaveConfirm: "Leave workspace",
       leftToast: "You left {workspace}",
       transferDialogBody: "The new owner can manage the plan, members and delete the workspace. You stay as an admin; only they can hand it back.",

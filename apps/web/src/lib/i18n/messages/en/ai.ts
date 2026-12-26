@@ -390,6 +390,7 @@ const ai = {
     dismiss: "Dismiss",
     reopen: "Reopen",
     duplicateRemoved: "Duplicate removed",
+    alreadyDeleted: "already deleted",
     keptBoth2: "Kept both",
     first: "First",
     second: "Second",

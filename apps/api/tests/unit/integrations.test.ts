@@ -295,6 +295,25 @@ describe("stripe mapping", () => {
     expect(second?.nextCursor).toEqual({ createdGte: 1756800000 - 600 });
   });
 
+  it("reads back to before the connection was made when it starts over later", async () => {
+    let from = 0;
+    const http: HttpClient = async (request) => {
+      if (request.url.includes("/balance_transactions")) from = Number(new URL(request.url).searchParams.get("created[gte]"));
+      return jsonResponse(200, { data: [], has_more: false });
+    };
+    const createdAt = new Date("2025-01-01T00:00:00Z");
+    const ctx = {
+      connection: { ...connection, provider: "stripe", createdAt },
+      config,
+      credentials: { secretKey: "rk_test_abcdefghijklmnop" },
+      http,
+      now: new Date("2026-01-01T00:00:00Z"),
+      allowPrivateNetwork: false,
+    };
+    await stripeConnector.fetch?.(ctx, { cursor: null, since: null, trigger: "manual" });
+    expect(from).toBe(createdAt.getTime() / 1000 - config.initialDays * 86_400);
+  });
+
   it("reports a rejected key clearly", async () => {
     const http: HttpClient = async () => jsonResponse(401, { error: { message: "Invalid API Key provided" } });
     const result = await stripeConnector.validate?.({
@@ -382,6 +401,34 @@ describe("custom API connector", () => {
     });
     expect(mapped[2]).toMatchObject({ kind: "transaction", externalId: "c1", type: "expense", amount: 1500, currency: "USD" });
     expect(mapped[3]).toMatchObject({ kind: "transaction", type: "refund", direction: "in", amount: 300 });
+  });
+
+  it.each([
+    ["paid", "paid"],
+    ["PAID", "paid"],
+    ["Fully_Paid", "paid"],
+    ["paid in full", "paid"],
+    ["settled", "paid"],
+    ["Closed", "paid"],
+    ["unpaid", "pending"],
+    ["UNPAID", "pending"],
+    ["partially_paid", "pending"],
+    ["PartiallyPaid", "pending"],
+    ["partial-paid", "pending"],
+    ["Not paid", "pending"],
+    ["notpaid", "pending"],
+    ["nonpaid", "pending"],
+    ["unsettled", "pending"],
+    ["to be paid", "pending"],
+    ["open", "pending"],
+    ["voided", "cancelled"],
+    ["Cancelled", "cancelled"],
+  ])("reads the invoice status %s as %s", (status, expected) => {
+    const invoices = genericRestConnector.configSchema.parse({
+      baseUrl: "https://api.myshop.example",
+      endpoints: [{ path: "/invoices", entity: "receivable", mapping: { externalId: "id", amount: "total", date: "date", status: "status" } }],
+    }).endpoints[0];
+    expect(mapGenericItem({ id: "i1", total: 100, date: "2026-09-10", status }, invoices, connection)).toMatchObject({ kind: "receivable", status: expected });
   });
 
   it("names the missing field when a record does not map", () => {

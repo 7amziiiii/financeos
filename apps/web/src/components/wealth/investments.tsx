@@ -75,7 +75,7 @@ export function InvestmentsView({ list, status }: { list: InvestmentList; status
           endpoint={`/investments/${valuing.id}`}
           name={valuing.name}
           currency={valuing.currency}
-          currentValue={valuing.currentValue ?? valuing.metrics.costBasis}
+          currentValue={valuing.value}
         />
       )}
     </>
@@ -521,6 +521,8 @@ export function FlowDialog({
 
   const minor = toMinor(amount, investment.currency);
   const basis = costBasis ? toMinor(costBasis, investment.currency) : null;
+  // Left empty, the money still invested comes back first; the rest is gain.
+  const released = costBasis ? basis : Math.min(minor ?? 0, investment.metrics.costBasis);
 
   // Receipts uploaded for something that was never recorded are removed again.
   const close = (next: boolean) => {
@@ -605,11 +607,11 @@ export function FlowDialog({
                 />
               </Field>
             )}
-            {direction === "in" && minor !== null && minor > 0 && basis !== null && (
+            {direction === "in" && minor !== null && minor > 0 && released !== null && (costBasis || minor > released) && (
               <p className="rounded-lg bg-muted px-3 py-2 text-sm">
-                {minor - basis >= 0
-                  ? t("holdingsUi.investments.realisedGainLine", { amount: money(Math.abs(minor - basis), investment.currency) })
-                  : t("holdingsUi.investments.realisedLossLine", { amount: money(Math.abs(minor - basis), investment.currency) })}
+                {minor - released >= 0
+                  ? t("holdingsUi.investments.realisedGainLine", { amount: money(Math.abs(minor - released), investment.currency) })
+                  : t("holdingsUi.investments.realisedLossLine", { amount: money(Math.abs(minor - released), investment.currency) })}
               </p>
             )}
             <Field label={t("holdingsUi.investments.note")} htmlFor={`${id}-note`}>
@@ -818,7 +820,7 @@ export function InvestmentDetailView({ investment }: { investment: InvestmentDet
         endpoint={`/investments/${investment.id}`}
         name={investment.name}
         currency={investment.currency}
-        currentValue={investment.currentValue ?? m.costBasis}
+        currentValue={investment.value}
       />
       <ConfirmDialog
         open={deleting}

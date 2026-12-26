@@ -51,6 +51,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/locale-context";
 import { toast } from "@/lib/toast";
 import { Pager } from "./detail-tabs";
+import { keepChoices } from "./import-sheet";
 import { ConfirmDialog, fromTo } from "./shared";
 
 const NONE = "__none__";
@@ -227,6 +228,8 @@ export function ImportWizard({
       {step === "upload" && <UploadStep onUploaded={onUploaded} />}
       {step === "map" && detail && (
         <MapStep
+          // Each upload (another sheet included) starts from its own column guesses.
+          key={detail.batch.id}
           detail={detail}
           detected={detected}
           file={file}
@@ -409,7 +412,8 @@ function MapStep({
     try {
       const upload = await uploadFile(file, sheet);
       await clientApi(`/imports/${batch.id}`, { method: "DELETE" }).catch(() => undefined);
-      onUploaded(upload, file);
+      const chosen = (value: string) => (value === NONE ? "" : value);
+      onUploaded(keepChoices(upload, { accountId, currency: chosen(currency), categoryId: chosen(categoryId), projectId: chosen(projectId) }), file);
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {

@@ -39,7 +39,18 @@ export function detectFormat(filename: string, contentType: string, buffer: Buff
   return "csv";
 }
 
-/** UTF-8 (BOM stripped), UTF-16 from Excel's "Unicode text", or Windows-1252 as a last resort. */
+/**
+ * Whether text read as Windows-1256 really is Arabic. A Western European file
+ * read that way gets a stray Arabic letter inside its words ("Mنller"); an
+ * Arabic one has whole Arabic words.
+ */
+function looksArabic(text: string): boolean {
+  const whole = text.match(/(?<![A-Za-z])\p{Script=Arabic}{2,}(?![A-Za-z])/gu)?.length ?? 0;
+  const stray = text.match(/[A-Za-z]\p{Script=Arabic}|\p{Script=Arabic}[A-Za-z]/gu)?.length ?? 0;
+  return whole > stray;
+}
+
+/** UTF-8 (BOM stripped), UTF-16 from Excel's "Unicode text", or what Excel's plain CSV uses: Windows-1256 on Arabic Windows, else Windows-1252. */
 export function decodeText(buffer: Buffer): string {
   if (buffer[0] === 0xff && buffer[1] === 0xfe) return new TextDecoder("utf-16le").decode(buffer.subarray(2));
   if (buffer[0] === 0xfe && buffer[1] === 0xff) return new TextDecoder("utf-16be").decode(buffer.subarray(2));
@@ -47,7 +58,8 @@ export function decodeText(buffer: Buffer): string {
   const text = utf8.charCodeAt(0) === 0xfeff ? utf8.slice(1) : utf8;
   if (!text.includes("�")) return text;
   try {
-    return new TextDecoder("windows-1252").decode(buffer);
+    const arabic = new TextDecoder("windows-1256").decode(buffer);
+    return looksArabic(arabic) ? arabic : new TextDecoder("windows-1252").decode(buffer);
   } catch {
     return text;
   }

@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { LOCAL_ACCOUNT_DOMAIN } from "@financeos/core";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, createEmailVerificationToken, getSessionFromCtx } from "better-auth/api";
 import { admin, twoFactor } from "better-auth/plugins";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { authAccounts, authRateLimits, rateLimits, sessions, twoFactors, userSettings, users, verifications } from "../db/schema/index.js";
 import { env, requireEmailVerification } from "../env.js";
@@ -106,9 +106,84 @@ const platformAudit = new PlatformAuditService();
  */
 const ACCOUNT_SIGN_IN = { limit: 20, windowSeconds: 15 * 60 };
 
-function signInKey(body: unknown): string | null {
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+const signInKey = (email: string) => `sign-in:${sha256(email.trim().toLowerCase())}`;
+
+function emailIn(body: unknown): string | null {
   const email = (body as { email?: unknown } | undefined)?.email;
-  return typeof email === "string" ? `sign-in:${createHash("sha256").update(email.trim().toLowerCase()).digest("hex")}` : null;
+  return typeof email === "string" ? email : null;
+}
+
+type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
+
+/** The password hash of an account that signs in with a password. */
+async function credentialOf(email: string): Promise<string | null> {
+  const [row] = await db
+    .select({ password: authAccounts.password })
+    .from(authAccounts)
+    .innerJoin(users, eq(users.id, authAccounts.userId))
+    .where(and(eq(users.email, email.trim().toLowerCase()), eq(authAccounts.providerId, "credential")));
+  return row?.password ?? null;
+}
+
+/**
+ * A browser that signed in to this account before keeps a signed cookie, and
+ * its attempts are counted apart: strangers guessing at the account use up
+ * their own tries, not the owner's. The cookie names the password it was
+ * earned with, so it is worth nothing for another account or after the
+ * password changes, and nobody gains extra guesses at a password they don't know.
+ */
+const KNOWN_DEVICE_DAYS = 180;
+const deviceCookie = (ctx: HookContext, email: string) =>
+  ctx.context.createAuthCookie(`known_device_${sha256(email.trim().toLowerCase()).slice(0, 16)}`, { maxAge: KNOWN_DEVICE_DAYS * 86_400 });
+
+async function knownDevice(ctx: HookContext, email: string): Promise<string | null> {
+  const value = await ctx.getSignedCookie(deviceCookie(ctx, email).name, ctx.context.secret);
+  if (!value) return null;
+  const [device, mark] = value.split(".");
+  const credential = await credentialOf(email);
+  return device && credential && mark === sha256(credential) ? device : null;
+}
+
+async function rememberDevice(ctx: HookContext, email: string, device: string = randomUUID()) {
+  const credential = await credentialOf(email);
+  if (!credential) return;
+  const cookie = deviceCookie(ctx, email);
+  await ctx.setSignedCookie(cookie.name, `${device}.${sha256(credential)}`, ctx.context.secret, cookie.attributes);
+}
+
+const attemptsKey = (email: string, device: string | null) => (device ? `sign-in-device:${device}` : signInKey(email));
+
+const isLocalAccount = (email: string) => email.trim().toLowerCase().endsWith(`@${LOCAL_ACCOUNT_DOMAIN}`);
+
+/** What a platform admin looking at someone's account may not change about it. */
+const changesAccount = (path: string) =>
+  path.startsWith("/two-factor/") ||
+  ["/update-user", "/change-email", "/change-password", "/set-password", "/delete-user", "/link-social", "/unlink-account"].includes(path) ||
+  path.startsWith("/revoke-");
+
+/** Admin actions that end an administrator's access, their impersonation sessions included. */
+const ENDS_ADMIN_ACCESS = ["/admin/ban-user", "/admin/set-role", "/admin/revoke-user-sessions"];
+
+/** The last step of changing email: the new address proves it exists. */
+async function sendNewAddressLink(to: string, url: string, locale: Locale) {
+  await authMail.send({
+    to,
+    locale,
+    subject: pick(locale, { en: "Confirm your new email address", ar: "أكّد عنوان بريدك الجديد" }),
+    heading: pick(locale, { en: "Confirm your new email address", ar: "أكّد عنوان بريدك الجديد" }),
+    paragraphs: [
+      pick(locale, {
+        en: `Confirm ${to} as the new sign-in address of your FinanceOS account.`,
+        ar: `أكّد أنك تريد الدخول إلى حسابك في FinanceOS بالبريد ${isolateIn(locale, to)} من الآن.`,
+      }),
+    ],
+    action: { label: pick(locale, { en: "Confirm new email", ar: "أكّد البريد الجديد" }), url: landOn(url, "email-changed") },
+    footnote: pick(locale, {
+      en: "This link expires in 24 hours. Until you confirm, you keep signing in with your current address.",
+      ar: "يعمل هذا الرابط لمدة 24 ساعة. وحتى تؤكد، ادخل ببريدك الحالي.",
+    }),
+  });
 }
 
 type SessionLike = { user: { id: string; email: string }; session: { impersonatedBy?: string | null } } | null | undefined;
@@ -217,6 +292,8 @@ export const auth = betterAuth({
       });
     },
     onPasswordReset: async ({ user }, request) => {
+      // Whoever holds the emailed link owns the account: earlier wrong guesses no longer keep them out.
+      await db.delete(rateLimits).where(eq(rateLimits.key, signInKey(user.email)));
       const locale = await mailLocale(user.id, request);
       await authMail.send({
         to: user.email,
@@ -275,23 +352,7 @@ export const auth = betterAuth({
       const claims = tokenClaims(token);
       const locale = await mailLocale(user.id, request);
       if (claims.updateTo && claims.requestType === "change-email-verification") {
-        await authMail.send({
-          to: claims.updateTo,
-          locale,
-          subject: pick(locale, { en: "Confirm your new email address", ar: "أكّد عنوان بريدك الجديد" }),
-          heading: pick(locale, { en: "Confirm your new email address", ar: "أكّد عنوان بريدك الجديد" }),
-          paragraphs: [
-            pick(locale, {
-              en: `Confirm ${claims.updateTo} as the new sign-in address of your FinanceOS account.`,
-              ar: `أكّد أنك تريد الدخول إلى حسابك في FinanceOS بالبريد ${isolateIn(locale, claims.updateTo)} من الآن.`,
-            }),
-          ],
-          action: { label: pick(locale, { en: "Confirm new email", ar: "أكّد البريد الجديد" }), url: landOn(url, "email-changed") },
-          footnote: pick(locale, {
-            en: "This link expires in 24 hours. Until you confirm, you keep signing in with your current address.",
-            ar: "يعمل هذا الرابط لمدة 24 ساعة. وحتى تؤكد، ادخل ببريدك الحالي.",
-          }),
-        });
+        await sendNewAddressLink(claims.updateTo, url, locale);
         return;
       }
       await authMail.send({
@@ -321,6 +382,17 @@ export const auth = betterAuth({
       // A verified address approves the change first; the new address then confirms it.
       sendChangeEmailConfirmation: async ({ user, newEmail, url }, request) => {
         const locale = await mailLocale(user.id, request);
+        // A username has no inbox to approve from. The password was checked instead (see hooks.before).
+        if (isLocalAccount(user.email)) {
+          const link = new URL(url);
+          const requestType = "change-email-verification";
+          link.searchParams.set(
+            "token",
+            await createEmailVerificationToken(env.BETTER_AUTH_SECRET, user.email, newEmail, VERIFICATION_TTL_SECONDS, { requestType }),
+          );
+          await sendNewAddressLink(newEmail, link.toString(), locale);
+          return;
+        }
         await authMail.send({
           to: user.email,
           locale,
@@ -393,20 +465,48 @@ export const auth = betterAuth({
         });
       }
       if (ctx.path === "/sign-in/email") {
-        const key = signInKey(ctx.body);
+        const email = emailIn(ctx.body);
+        const key = email && attemptsKey(email, await knownDevice(ctx, email));
         if (key && !(await hit(key, ACCOUNT_SIGN_IN.limit, ACCOUNT_SIGN_IN.windowSeconds))) {
           throw new APIError("TOO_MANY_REQUESTS", { message: "Too many attempts for this account. Try again in 15 minutes." });
         }
       }
+      if (changesAccount(ctx.path)) {
+        const current = (await getSessionFromCtx(ctx, { disableRefresh: true })) as SessionLike;
+        if (current?.session.impersonatedBy) {
+          throw new APIError("FORBIDDEN", { message: "You opened someone else's account to look at it. You can't change anything in it." });
+        }
+        // Nobody can approve the change from a username's address, so the password proves who is asking.
+        if (ctx.path === "/change-email" && current && isLocalAccount(current.user.email)) {
+          const password = (ctx.body as { currentPassword?: unknown } | undefined)?.currentPassword;
+          const hash = await credentialOf(current.user.email);
+          if (typeof password !== "string" || !hash || !(await ctx.context.password.verify({ hash, password }))) {
+            throw new APIError("BAD_REQUEST", { message: "Invalid password", code: "INVALID_PASSWORD" });
+          }
+        }
+      }
       // Username addresses belong to accounts the installation creates; nobody can prove they own one.
-      if (ctx.path === "/sign-up/email" && String(ctx.body?.email).trim().toLowerCase().endsWith(`@${LOCAL_ACCOUNT_DOMAIN}`)) {
+      if (ctx.path === "/sign-up/email" && isLocalAccount(String(ctx.body?.email))) {
         throw new APIError("BAD_REQUEST", { message: "Use your own email address to sign up." });
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
-      if (ctx.path === "/sign-in/email" && !(ctx.context.returned instanceof Error)) {
-        const key = signInKey(ctx.body);
-        if (key) await db.delete(rateLimits).where(eq(rateLimits.key, key));
+      const succeeded = !(ctx.context.returned instanceof Error);
+      if (ctx.path === "/sign-in/email" && succeeded) {
+        const email = emailIn(ctx.body);
+        if (email) {
+          const device = await knownDevice(ctx, email);
+          // Only this browser's own mistakes: the owner signing in must not give strangers new guesses.
+          await db.delete(rateLimits).where(eq(rateLimits.key, attemptsKey(email, device)));
+          await rememberDevice(ctx, email, device ?? undefined);
+        }
+      }
+      // The new password makes the old mark worthless; the browser that changed it stays known.
+      const owner = (ctx.context.session as SessionLike)?.user.email;
+      if (ctx.path === "/change-password" && succeeded && owner) await rememberDevice(ctx, owner);
+      const target = (ctx.body as { userId?: unknown } | undefined)?.userId;
+      if (ENDS_ADMIN_ACCESS.includes(ctx.path) && succeeded && typeof target === "string") {
+        await db.delete(sessions).where(eq(sessions.impersonatedBy, target));
       }
       if (!ADMIN_ACTIONS[ctx.path]) return;
       await recordAdminAction({
