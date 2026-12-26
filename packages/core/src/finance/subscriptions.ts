@@ -89,7 +89,7 @@ export type AlertInput = {
  * never sent twice.
  */
 export function renewalAlerts(input: AlertInput, today: Day): RenewalAlert[] {
-  const offsets = input.reminderOffsets?.length ? input.reminderOffsets : DEFAULT_REMINDER_OFFSETS;
+  const offsets = input.reminderOffsets ?? DEFAULT_REMINDER_OFFSETS;
   const alerts: RenewalAlert[] = [];
 
   if (input.dueDate) {

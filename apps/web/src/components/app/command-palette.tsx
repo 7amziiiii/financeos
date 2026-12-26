@@ -3,6 +3,7 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Camera, ClipboardPaste, type LucideIcon, Mic, Plug, Settings, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { handOff } from "@/components/ai/hand-off";
 import { useApp } from "@/components/app/app-context";
 import { openAddTransaction } from "@/components/app/global-actions";
 import { destinations, translateNavLabel } from "@/components/app/nav";
@@ -77,7 +78,10 @@ export function CommandPalette() {
                 hint: t("shell.command.ledgerHint"),
                 icon: Sparkles,
                 keywords: trimmed,
-                run: go(`/ai/copilot?q=${encodeURIComponent(trimmed)}`),
+                run: () => {
+                  handOff("ask", trimmed);
+                  go(`/ai/copilot?q=${encodeURIComponent(trimmed)}`)();
+                },
               },
               {
                 id: "capture",
@@ -85,7 +89,10 @@ export function CommandPalette() {
                 hint: t("shell.command.draftHint"),
                 icon: ClipboardPaste,
                 keywords: trimmed,
-                run: go(`/capture?mode=text&text=${encodeURIComponent(trimmed)}`),
+                run: () => {
+                  handOff("capture", trimmed);
+                  go(`/capture?mode=text&text=${encodeURIComponent(trimmed)}`)();
+                },
               },
             ],
           },

@@ -32,24 +32,27 @@ describe("changes typed in a payroll row", () => {
 });
 
 describe("the currency of an employee", () => {
-  const detail = { id: "rahim", payrollHistory: [] as unknown[] };
+  const detail = { id: "rahim", payrollHistory: [] as Array<{ currency: string | null }> };
+  const salary = { ...detail, payrollHistory: [{ currency: "ILS" }] };
 
-  it("can change for a new employee, or one with no salaries yet", () => {
-    expect(currencyLock(null, { data: undefined, error: null, loading: false })).toEqual({ locked: false, hasSalaries: false });
-    expect(currencyLock("rahim", { data: detail, error: null, loading: false })).toEqual({ locked: false, hasSalaries: false });
+  it("can change for a new employee, or one whose salaries each record their currency", () => {
+    expect(currencyLock(null, { data: undefined, error: null, loading: false })).toEqual({ locked: false, fixed: false });
+    expect(currencyLock("rahim", { data: detail, error: null, loading: false })).toEqual({ locked: false, fixed: false });
+    expect(currencyLock("rahim", { data: salary, error: null, loading: false })).toEqual({ locked: false, fixed: false });
   });
 
-  it("is fixed once a salary is drafted or paid", () => {
-    expect(currencyLock("rahim", { data: { ...detail, payrollHistory: [{}] }, error: null, loading: false })).toEqual({ locked: true, hasSalaries: true });
+  it("is fixed while a salary has no currency of its own", () => {
+    const old = { ...detail, payrollHistory: [{ currency: "ILS" }, { currency: null }] };
+    expect(currencyLock("rahim", { data: old, error: null, loading: false })).toEqual({ locked: true, fixed: true });
   });
 
   it("stays fixed while it is not known whether there are salaries", () => {
-    const unknown = { locked: true, hasSalaries: false };
+    const unknown = { locked: true, fixed: false };
     expect(currencyLock("rahim", { data: undefined, error: null, loading: true })).toEqual(unknown);
     expect(currencyLock("rahim", { data: detail, error: null, loading: true })).toEqual(unknown);
     expect(currencyLock("rahim", { data: detail, error: new Error("offline"), loading: false })).toEqual(unknown);
     // Still holding the employee opened before this one.
     expect(currencyLock("sadia", { data: detail, error: null, loading: false })).toEqual(unknown);
-    expect(currencyLock("sadia", { data: { ...detail, payrollHistory: [{}] }, error: null, loading: false })).toEqual(unknown);
+    expect(currencyLock("sadia", { data: salary, error: null, loading: false })).toEqual(unknown);
   });
 });

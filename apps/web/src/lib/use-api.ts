@@ -9,6 +9,8 @@ type State<T> = { data: T | undefined; error: Error | null; loading: boolean };
 // A tiny per-tab cache so reopening a dialog shows its lists instantly while
 // they refresh in the background.
 const cache = new Map<string, unknown>();
+/** Counts clearings, so an answer asked for before one is not kept after it. */
+let cleared = 0;
 
 export function useApi<T>(path: string | null, query?: Query) {
   const key = path ? `${path}?${JSON.stringify(query ?? {})}` : null;
@@ -23,9 +25,10 @@ export function useApi<T>(path: string | null, query?: Query) {
   const load = useCallback(async () => {
     if (!path || !key) return;
     setState((current) => ({ ...current, loading: true }));
+    const asked = cleared;
     try {
       const data = await clientApi<T>(path, { query: queryRef.current });
-      cache.set(key, data);
+      if (asked === cleared) cache.set(key, data);
       setState({ data, error: null, loading: false });
     } catch (error) {
       setState((current) => ({ ...current, error: error as Error, loading: false }));
@@ -40,5 +43,6 @@ export function useApi<T>(path: string | null, query?: Query) {
 }
 
 export function invalidateApiCache(prefix?: string) {
+  cleared += 1;
   for (const key of cache.keys()) if (!prefix || key.startsWith(prefix)) cache.delete(key);
 }

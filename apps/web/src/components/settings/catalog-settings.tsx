@@ -1,6 +1,6 @@
 "use client";
 
-import type { TransactionType } from "@financeos/core";
+import { minorToInput, parseMoneyInput, type TransactionType } from "@financeos/core";
 import { Archive, FlaskConical, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
@@ -473,7 +473,7 @@ function RuleDialog({
       rule?.conditions.map((c) => ({
         field: c.field,
         operator: c.operator,
-        value: c.field === "amount" ? String(Number(c.value) / 100) : String(c.value),
+        value: c.field === "amount" ? minorToInput(Number(c.value), workspace.baseCurrency) : String(c.value),
       })) ?? [{ field: "merchant", operator: "contains", value: "" }],
     );
     setCategoryId(rule?.actions.categoryId ?? NONE);
@@ -499,10 +499,10 @@ function RuleDialog({
       .map((c) => ({
         field: c.field,
         operator: c.operator,
-        value: c.field === "amount" ? Math.round(Number(latinDigits(c.value).replace(/,/g, "")) * 100) : c.value.trim(),
+        value: c.field === "amount" ? parseMoneyInput(latinDigits(c.value), workspace.baseCurrency) : c.value.trim(),
       }));
     if (!payloadConditions.length) return toast.error(t("settingsDetail.conditionRequired"));
-    if (payloadConditions.some((c) => Number.isNaN(c.value))) return toast.error(t("integrations.connectionForm.enterANumber"));
+    if (payloadConditions.some((c) => c.value === null)) return toast.error(t("integrations.connectionForm.enterANumber"));
     // Actions this form has no field for (type, account, note…) stay as they are.
     const { categoryId: _category, projectId: _project, requireReview: _review, ignore: _ignore, ...otherActions } = rule?.actions ?? {};
     const actions = {
@@ -707,13 +707,14 @@ function RuleTestDialog({
   describe: (rule: Rule) => { conditions: string; actions: string };
 }) {
   const { t } = useLocale();
+  const { workspace } = useApp();
   const [merchant, setMerchant] = useState("");
   const [amount, setAmount] = useState("");
   const [result, setResult] = useState<{ matchedRuleIds: string[] } | null>(null);
 
   const run = async () => {
-    const minor = amount.trim() ? Math.round(Number(latinDigits(amount).replace(/,/g, "")) * 100) : undefined;
-    if (Number.isNaN(minor)) return toast.error(t("integrations.connectionForm.enterANumber"));
+    const minor = amount.trim() ? parseMoneyInput(latinDigits(amount), workspace.baseCurrency) : undefined;
+    if (minor === null) return toast.error(t("integrations.connectionForm.enterANumber"));
     try {
       setResult(
         await clientApi<{ matchedRuleIds: string[] }>("/rules/test", {

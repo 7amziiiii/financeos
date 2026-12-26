@@ -14,7 +14,7 @@ export const settingsDetail = {
     workspaceSaved: "تم حفظ الدفتر",
     businessWorkspace: "دفتر العمل",
     personalWorkspace: "دفتر شخصي",
-    baseCurrencyEffect: "إذا غيّرت العملة الأساسية، فالتغيير للمعاملات الجديدة فقط. المعاملات القديمة تبقى كما هي.",
+    baseCurrencyEffect: "يمكنك تغيير العملة الأساسية فقط قبل تسجيل أي معاملة.",
     save: "حفظ",
     name: "الاسم",
     reportingBaseCurrency: "العملة الأساسية (للمجموع والتقارير)",

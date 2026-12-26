@@ -25,6 +25,8 @@ export type MonthPoint = { month: string; income: number; expenses: number; net:
 
 export type CashFlowStatement = {
   opening: number;
+  /** Opening balances of accounts opened inside the period; reports saved earlier have none. */
+  accountsAdded?: number;
   income: number;
   expenses: number;
   refunds: number;

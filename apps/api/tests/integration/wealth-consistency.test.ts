@@ -98,6 +98,22 @@ describe("loan installment schedules", () => {
     expect((await liabilities.detail(user.personal, loan.id)).outstanding).toBe(10_000);
   });
 
+  it("never takes more than is still owed, and a smaller last installment is not a price change", async () => {
+    const loan = await loanOf(15_000, 10_000);
+    const schedule = loan.commitments[0]?.id as string;
+    await occurrences.payNext(user.personal, schedule, { paidOn: today, force: true });
+    await events.dispatchPending(500);
+    await expect(occurrences.payNext(user.personal, schedule, { paidOn: today, amount: 10_000, force: true })).rejects.toMatchObject({
+      code: "payment_exceeds_outstanding",
+    });
+    // With no amount stated, the installment is what is left.
+    const last = await occurrences.payNext(user.personal, schedule, { paidOn: today, force: true });
+    expect(last.transaction.amount).toBe(5_000);
+    expect(last.priceChange).toBeNull();
+    await events.dispatchPending(500);
+    expect(await liabilities.detail(user.personal, loan.id)).toMatchObject({ outstanding: 0, status: "paid_off" });
+  });
+
   it("ends when the loan is paid off, cancelled or written down to nothing from its own page", async () => {
     const paid = await loanOf(20_000, 10_000);
     const part = await liabilities.pay(user.personal, paid.id, { amount: 5_000, accountId: bank, date: today });

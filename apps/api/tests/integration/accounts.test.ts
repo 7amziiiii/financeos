@@ -442,3 +442,25 @@ describe("first-run setup", () => {
     expect(ownersWorkspace).toMatchObject({ baseCurrency: "BDT", timezone: "Asia/Dhaka" });
   });
 });
+
+describe("the main currency", () => {
+  it("can change until the first transaction is recorded", async () => {
+    const owner = await signUp("Currency Owner");
+    const change = (baseCurrency: string) => call(owner, "PATCH", "/workspaces/current", { body: { baseCurrency } });
+    expect((await change("ILS")).status).toBe(200);
+
+    const bank = await call<{ id: string }>(owner, "POST", "/accounts", {
+      body: { name: "Bank", kind: "bank", currency: "ILS", openingBalance: 0, openingDate: "2026-01-01" },
+    });
+    const made = await call(owner, "POST", "/transactions", {
+      body: { type: "expense", amount: 1000, currency: "ILS", date: "2026-01-05", accountId: bank.body.id },
+    });
+    expect(made.status).toBe(201);
+
+    const refused = await change("USD");
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ error: "base_currency_locked" });
+    // Saving the settings form without changing it still works.
+    expect((await change("ILS")).status).toBe(200);
+  });
+});

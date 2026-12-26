@@ -30,6 +30,7 @@ import { localeFromCookieHeader } from "../../i18n/locale.js";
 import { AccountsService } from "./accounts.service.js";
 import { CategoriesService, CounterpartiesService, ProjectsService, RulesService } from "./catalog.service.js";
 import { FxService } from "./fx.service.js";
+import { HideOtherWorkspace } from "./other-workspace.js";
 import { LocalizeReviewReason } from "./review-reason.ar.js";
 import { TransactionsService } from "./transactions.service.js";
 
@@ -38,7 +39,7 @@ const voidBody = z.object({ reason: z.string().max(200).optional() });
 
 @Controller("transactions")
 @WorkspaceScoped()
-@UseInterceptors(LocalizeReviewReason)
+@UseInterceptors(LocalizeReviewReason, HideOtherWorkspace)
 export class TransactionsController {
   constructor(@Inject(TransactionsService) private readonly service: TransactionsService) {}
 
@@ -185,11 +186,7 @@ export class CounterpartiesController {
   }
 
   @Patch(":id")
-  update(
-    @Ctx() ctx: WorkspaceContext,
-    @Param("id", uuidParam) id: string,
-    @Body(zod(counterpartyUpdate)) input: Partial<z.input<typeof counterpartyInput>>,
-  ) {
+  update(@Ctx() ctx: WorkspaceContext, @Param("id", uuidParam) id: string, @Body(zod(counterpartyUpdate)) input: Partial<z.input<typeof counterpartyInput>>) {
     return this.service.update(ctx, id, input);
   }
 }

@@ -15,7 +15,7 @@ export const settingsDetail = {
     workspaceSaved: "Workspace saved",
     businessWorkspace: "Business workspace",
     personalWorkspace: "Personal workspace",
-    baseCurrencyEffect: "Changing the base currency affects new transactions; existing ones keep the base amount they were recorded with.",
+    baseCurrencyEffect: "You can change the base currency only before you record any transactions.",
     save: "Save",
     name: "Name",
     reportingBaseCurrency: "Base (reporting) currency",

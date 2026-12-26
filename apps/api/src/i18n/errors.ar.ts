@@ -77,6 +77,9 @@ export const ERROR_MESSAGES_AR: Readonly<Record<string, string>> = {
   "This person's role changed meanwhile. Reload and try again.": "تغيّر نوع عضوية هذا الشخص قبل قليل. أعد فتح الصفحة وحاول مرة أخرى.",
   "Ownership changed meanwhile. Reload and try again.": "انتقل الدفتر إلى شخص آخر قبل قليل. أعد فتح الصفحة وحاول مرة أخرى.",
   "You already own this workspace": "أنت صاحب هذا الدفتر",
+  "The main currency can't change once transactions are recorded, because totals would add different currencies together":
+    "لا يمكن تغيير العملة الأساسية بعد تسجيل معاملات، لأن المجاميع ستجمع عملات مختلفة معاً.",
+  "Their earlier salaries have no currency of their own, so the currency can't change": "بعض رواتبه القديمة لا تذكر عملتها، لذلك لا يمكن تغيير العملة.",
   "Your role in this workspace changed meanwhile. Reload and try again.": "تغيّر نوع عضويتك في هذا الدفتر قبل قليل. أعد فتح الصفحة وحاول مرة أخرى.",
   "This person is no longer in the workspace. Reload and try again.": "هذا الشخص لم يعد في الدفتر. أعد فتح الصفحة وحاول مرة أخرى.",
   "You can't open this workspace any more, so nothing was changed. Reload the page.": "لم يعد بإمكانك فتح هذا الدفتر، ولم يتغيّر فيه شيء. أعد فتح الصفحة.",

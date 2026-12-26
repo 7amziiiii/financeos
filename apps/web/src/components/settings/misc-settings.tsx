@@ -1,6 +1,6 @@
 "use client";
 
-import { latinDigitsLocale, SELECTABLE_CURRENCIES, today } from "@financeos/core";
+import { latinDigitsLocale, parseMoneyInput, SELECTABLE_CURRENCIES, today } from "@financeos/core";
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -212,9 +212,10 @@ export function AiSettings({
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
-    const cap = budget.trim() ? Number(latinDigits(budget).replace(/,/g, "")) : null;
+    const cents = budget.trim() ? parseMoneyInput(latinDigits(budget), "USD") : undefined;
     // An unreadable cap would be sent as "no cap".
-    if (cap !== null && !Number.isFinite(cap)) return toast.error(t("integrations.connectionForm.enterANumber"));
+    if (cents === null) return toast.error(t("integrations.connectionForm.enterANumber"));
+    const cap = cents === undefined ? null : cents / 100;
     setBusy(true);
     try {
       await clientApi("/workspaces/current", {

@@ -314,6 +314,7 @@ export const liabilitiesUi = {
     lastPayment: "Last payment",
     notesFact: "Notes",
     stillOwedOf: "still owed of {amount} · {paid} received",
+    paidElsewhere: "Marked as paid in the connected app",
     paymentsHeading: "Payments",
     paymentsIncomeHint: "Income linked to this invoice",
     paymentsLoanHint: "The loan and repayments linked to it",

@@ -266,6 +266,7 @@ export function CashFlowView({ flow, series }: { flow: CashFlow; series: CashFlo
   const q = `from=${flow.range.from}&to=${flow.range.to}`;
   const allRows: Array<{ label: MessageKey; value: number; href?: string; muted?: boolean }> = [
     { label: "planningUi.reportsScreen.openingCash", value: s.opening, muted: true },
+    { label: "planningUi.reportsScreen.rowAccountsAdded", value: s.accountsAdded ?? 0 },
     { label: "planningUi.reportsScreen.rowIncome", value: s.income, href: `/transactions?${q}&type=income` },
     { label: "planningUi.reportsScreen.rowExpenses", value: -s.expenses, href: `/transactions?${q}&type=expense` },
     { label: "planningUi.reportsScreen.rowRefunds", value: s.refunds, href: `/transactions?${q}&type=refund` },

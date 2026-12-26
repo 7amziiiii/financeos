@@ -19,7 +19,7 @@ import { assertFound, badRequest, conflict, DomainError, unprocessable } from ".
 import { db } from "../../../db/index.js";
 import { categories, financialAccounts, importBatches, importRows, projects, transactions, workspaceMembers } from "../../../db/schema/index.js";
 import type { ImportMapping, ImportOptions } from "../../../db/schema/types.js";
-import { CategoriesService, RulesService } from "../../ledger/catalog.service.js";
+import { CategoriesService, foldName, RulesService } from "../../ledger/catalog.service.js";
 import { assertInWorkspace } from "../../ledger/references.js";
 import { TransactionsService } from "../../ledger/transactions.service.js";
 import { ALLOWED_TYPES, StorageService } from "../../storage/storage.service.js";
@@ -384,7 +384,7 @@ export class ImportsService implements OnModuleInit {
     const categoryKinds = new Map((await this.categories.list(ctx, { includeArchived: true })).map((c) => [c.id, c.kind]));
     const byName = new Map<string, string | null>();
     const resolveCategory = async (name: string, kind: "income" | "expense") => {
-      const key = `${kind}:${normalizeName(name)}`;
+      const key = `${kind}:${foldName(name)}`;
       if (!byName.has(key)) byName.set(key, (await this.categories.resolveName(ctx, name, kind))?.id ?? null);
       return byName.get(key) ?? null;
     };

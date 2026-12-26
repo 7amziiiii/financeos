@@ -152,7 +152,7 @@ export const businessUi = {
     inactive: "لا يعمل حاليًا",
     monthlyGrossSalary: "الراتب الشهري قبل الخصومات",
     currency: "العملة",
-    currencyFixedHint: "لهذا الموظف رواتب بهذه العملة، لذلك لا يمكن تغييرها.",
+    currencyFixedHint: "بعض الرواتب القديمة لا تذكر عملتها، لذلك لا يمكن تغيير العملة.",
     paidFromHint: "يجب اختياره قبل تسجيل الرواتب.",
     chooseLater: "سأختاره لاحقًا",
     noAccount: "بلا حساب",

@@ -154,7 +154,7 @@ export const businessUi = {
     inactive: "Inactive",
     monthlyGrossSalary: "Monthly gross salary",
     currency: "Currency",
-    currencyFixedHint: "This employee already has salaries in this currency, so it cannot change.",
+    currencyFixedHint: "Some older salaries do not record their currency, so it cannot change.",
     paidFromHint: "Needed to post payroll.",
     chooseLater: "Choose later",
     noAccount: "No account",

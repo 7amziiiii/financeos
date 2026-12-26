@@ -30,8 +30,14 @@ export async function bootstrapAdmin(log: (message: string) => void): Promise<bo
   // Past the sign-up endpoint on purpose: it may be closed, and its rules are for strangers.
   const hash = await context.password.hash(password);
   const user = await context.internalAdapter.createUser({ email, name: login.split("@")[0] ?? login, emailVerified: true }, { method: "admin" });
-  await context.internalAdapter.linkAccount({ userId: user.id, providerId: "credential", accountId: user.id, password: hash });
-  await db.update(users).set({ role: "admin" }).where(eq(users.id, user.id));
+  try {
+    await context.internalAdapter.linkAccount({ userId: user.id, providerId: "credential", accountId: user.id, password: hash });
+    await db.update(users).set({ role: "admin" }).where(eq(users.id, user.id));
+  } catch (error) {
+    // A user without a password or the admin role would stop the next start from trying again.
+    await db.delete(users).where(eq(users.id, user.id));
+    throw error;
+  }
   log(`Created the first admin account "${login}"`);
   if (password.length < 10) log("That password is short and easy to guess: change it in Settings after signing in");
   return true;

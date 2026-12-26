@@ -6,6 +6,7 @@ import {
   diffDays,
   followingDueDate,
   formatMoney,
+  liabilityOutstanding,
   type PriceChange,
   skipOccurrenceInput,
   type TransactionInput,
@@ -24,16 +25,26 @@ import type { z } from "zod";
 import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { assertFound, conflict, unprocessable } from "../../common/errors.js";
 import { db, type Executor } from "../../db/index.js";
-import { commitmentOccurrences, commitments, counterparties, financialAccounts, subscriptions, transactionAttachments } from "../../db/schema/index.js";
+import {
+  commitmentOccurrences,
+  commitments,
+  counterparties,
+  financialAccounts,
+  liabilities,
+  subscriptions,
+  transactionAttachments,
+  transactions,
+} from "../../db/schema/index.js";
 import { dayAr } from "../../i18n/renewal.js";
 import { FxService } from "../ledger/fx.service.js";
-import { assertInWorkspace } from "../ledger/references.js";
+import { assertInWorkspace, lockRow } from "../ledger/references.js";
 import { type TransactionRow, TransactionsService } from "../ledger/transactions.service.js";
 import { AuditService } from "../system/audit.service.js";
 import { type DomainEvent, EventsService } from "../system/events.service.js";
 import { InboxService } from "../system/notify.service.js";
+import { RateBook, restate } from "../wealth/support.js";
 import { CommitmentsService, PAYMENT_ORIGIN } from "./commitments.service.js";
-import { type CommitmentRow, links, type OccurrenceRow, type SubscriptionRow, scheduleOf, systemContext } from "./planning.shared.js";
+import { type CommitmentRow, links, type OccurrenceRow, runIn, type SubscriptionRow, scheduleOf, systemContext } from "./planning.shared.js";
 
 /** Subscription states a recorded renewal payment moves to "renewed". */
 const RENEWABLE = new Set<SubscriptionRow["status"]>(["trial", "active", "renewal_due", "renewed", "expired"]);
@@ -225,9 +236,42 @@ export class OccurrencesService implements OnModuleInit {
     return this.markPaid(ctx, next.id, raw);
   }
 
-  async markPaid(ctx: WorkspaceContext, id: string, raw: MarkPaidRequest): Promise<MarkPaidResult> {
+  /**
+   * What is still owed on a loan, in `currency`; null when there is no rate to
+   * say. Read here because the liabilities service depends on this module.
+   */
+  private async stillOwed(tx: Executor, ctx: WorkspaceContext, liabilityId: string, currency: string, date: Day): Promise<number | null> {
+    await lockRow(tx, liabilities, ctx.workspaceId, liabilityId);
+    const [liability] = await tx.select().from(liabilities).where(eq(liabilities.id, liabilityId));
+    if (!liability) return null;
+    const rows = await tx
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, ctx.workspaceId),
+          eq(transactions.liabilityId, liabilityId),
+          eq(transactions.status, "posted"),
+          inArray(transactions.type, ["loan", "debt_payment", "expense"]),
+        ),
+      );
+    const rates = new RateBook(this.fx, ctx.workspaceId, tx);
+    const flows: Parameters<typeof liabilityOutstanding>[1] = [];
+    for (const row of rows) {
+      const restated = await restate(row, liability.currency, rates);
+      if (restated) flows.push({ type: row.type as "loan" | "debt_payment" | "expense", direction: row.direction, amount: restated.amount });
+    }
+    const owed = Math.max(0, liabilityOutstanding(liability.openingOutstanding, flows).outstanding);
+    return currency === liability.currency ? owed : this.fx.tryConvert(owed, liability.currency, currency, date, ctx.workspaceId, tx);
+  }
+
+  /**
+   * `exec` joins the caller's transaction. `priceCheck: false` is for payments
+   * that may rightly differ from the commitment, such as pay after deductions.
+   */
+  async markPaid(ctx: WorkspaceContext, id: string, raw: MarkPaidRequest, options: { exec?: Executor; priceCheck?: boolean } = {}): Promise<MarkPaidResult> {
     const input = markPaidRequest.parse(raw);
-    return db.transaction(async (tx) => {
+    return runIn(options.exec, async (tx) => {
       const before = await this.lock(tx, ctx, id);
       if (before.status === "paid") throw conflict("This payment is already recorded", "already_paid", { transactionId: before.transactionId });
       if (before.status === "cancelled") throw conflict("This payment was cancelled", "occurrence_cancelled");
@@ -236,6 +280,8 @@ export class OccurrencesService implements OnModuleInit {
 
       let transaction: TransactionRow;
       let created = false;
+      // A loan's last installment is whatever is left, which is not a new price.
+      let settlesLoan = false;
       if (input.existingTransactionId) {
         transaction = await this.transactions.get(ctx, input.existingTransactionId, tx);
         if (transaction.status === "void") throw conflict("That transaction was voided", "transaction_void");
@@ -261,8 +307,20 @@ export class OccurrencesService implements OnModuleInit {
         }
       } else {
         const currency = input.currency ?? before.currency;
-        const amount = input.amount ?? (currency === before.currency ? before.amount : null);
+        let amount = input.amount ?? (currency === before.currency ? before.amount : null);
         if (amount === null) throw unprocessable(`Enter the amount paid in ${currency}`, "amount_required");
+        if (commitment.kind === "loan_payment" && commitment.liabilityId) {
+          const owed = await this.stillOwed(tx, ctx, commitment.liabilityId, currency, input.paidOn);
+          if (owed !== null && amount >= owed) {
+            settlesLoan = true;
+            if (amount > owed) {
+              if (input.amount !== undefined || owed === 0) {
+                throw unprocessable(`That is more than the ${formatMoney(owed, currency)} still owed`, "payment_exceeds_outstanding");
+              }
+              amount = owed;
+            }
+          }
+        }
         const accountId = input.accountId ?? commitment.accountId;
         await assertInWorkspace(tx, financialAccounts, ctx.workspaceId, [accountId], "Account");
         if (!accountId) throw unprocessable("Choose the account this was paid from", "missing_account");
@@ -325,7 +383,7 @@ export class OccurrencesService implements OnModuleInit {
         .orderBy(desc(commitmentOccurrences.dueDate))
         .limit(1);
       const previousAmount = previous && previous.paidAmount !== null && previous.currency === before.currency ? previous.paidAmount : before.amount;
-      const priceChange = paidAmount === null ? null : detectPriceChange(previousAmount, paidAmount);
+      const priceChange = paidAmount === null || settlesLoan || options.priceCheck === false ? null : detectPriceChange(previousAmount, paidAmount);
 
       const [occurrence] = await tx
         .update(commitmentOccurrences)
@@ -591,30 +649,34 @@ export class OccurrencesService implements OnModuleInit {
     return followingDueDate(scheduleOf(commitment), last) === null;
   }
 
+  /** Puts the payment a voided transaction had settled back to scheduled, in the caller's transaction. */
+  async releaseTransaction(tx: Executor, ctx: WorkspaceContext, transactionId: string): Promise<string | null> {
+    const [linked] = await tx
+      .select({ id: commitmentOccurrences.id })
+      .from(commitmentOccurrences)
+      .where(and(eq(commitmentOccurrences.workspaceId, ctx.workspaceId), eq(commitmentOccurrences.transactionId, transactionId)))
+      .limit(1);
+    if (!linked) return null;
+    const current = await this.lock(tx, ctx, linked.id);
+    if (current.status !== "paid" || current.transactionId !== transactionId) return null;
+    const result = await this.revert(tx, ctx, current);
+    await this.audit.record(tx, ctx, {
+      action: "commitment.payment_reverted",
+      entityType: "commitment_occurrence",
+      entityId: current.id,
+      before: current,
+      after: { ...result.occurrence, voidedTransactionId: transactionId },
+    });
+    return current.id;
+  }
+
   /** A voided payment no longer settles its occurrence. */
   private async onTransactionVoided(event: DomainEvent) {
     const transactionId = typeof event.payload.transactionId === "string" ? event.payload.transactionId : null;
     if (!transactionId || !event.workspaceId) return;
-    const [linked] = await db
-      .select()
-      .from(commitmentOccurrences)
-      .where(and(eq(commitmentOccurrences.workspaceId, event.workspaceId), eq(commitmentOccurrences.transactionId, transactionId)))
-      .limit(1);
-    if (linked?.status !== "paid") return;
     const ctx = await systemContext(event.workspaceId);
     if (!ctx) return;
-    await db.transaction(async (tx) => {
-      const current = await this.lock(tx, ctx, linked.id);
-      if (current.status !== "paid" || current.transactionId !== transactionId) return;
-      const result = await this.revert(tx, ctx, current);
-      await this.audit.record(tx, ctx, {
-        action: "commitment.payment_reverted",
-        entityType: "commitment_occurrence",
-        entityId: current.id,
-        before: current,
-        after: { ...result.occurrence, voidedTransactionId: transactionId },
-      });
-    });
-    this.logger.log(`Occurrence ${linked.id} reverted: transaction ${transactionId} was voided`);
+    const reverted = await db.transaction((tx) => this.releaseTransaction(tx, ctx, transactionId));
+    if (reverted) this.logger.log(`Occurrence ${reverted} reverted: transaction ${transactionId} was voided`);
   }
 }

@@ -11,6 +11,7 @@ import {
   type CategoryRow,
   CounterpartiesService,
   type CounterpartyRow,
+  counterpartyKindFor,
   type ProjectRow,
   ProjectsService,
   RulesService,
@@ -177,7 +178,9 @@ export class DraftBuilder {
     if (candidate.time) set("time", candidate.confidence.time, layer("time"));
     if (candidate.reference) set("reference", candidate.confidence.reference, layer("reference"));
 
-    let counterparty: CounterpartyRow | null = merchant ? await this.counterparties.match(db, ctx.workspaceId, merchant) : null;
+    let counterparty: CounterpartyRow | null = merchant
+      ? await this.counterparties.match(db, ctx.workspaceId, merchant, counterpartyKindFor(type, direction))
+      : null;
 
     // Account: the payment method, then the merchant's usual account, then the only account there is.
     let accountId: string | null = null;
@@ -233,7 +236,10 @@ export class DraftBuilder {
     if (actions.merchant) {
       merchant = actions.merchant;
       set("merchant", 1, "rule");
-      counterparty = await this.counterparties.match(db, ctx.workspaceId, merchant);
+    }
+    // A rule that changes the name or the type changes which contact this can be.
+    if (merchant && (actions.merchant || actions.type)) {
+      counterparty = await this.counterparties.match(db, ctx.workspaceId, merchant, counterpartyKindFor(type, direction));
     }
     if (actions.accountId && snapshot.accounts.some((a) => a.id === actions.accountId)) {
       accountId = actions.accountId;

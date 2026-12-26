@@ -20,7 +20,7 @@ import { counterparties } from "../../db/schema/index.js";
 import { AnalyticsService } from "../analytics/analytics.service.js";
 import { ProjectFinanceService } from "../business/project-finance.service.js";
 import { AccountsService } from "../ledger/accounts.service.js";
-import { CategoriesService, ProjectsService } from "../ledger/catalog.service.js";
+import { CategoriesService, hasNumbersOf, ProjectsService } from "../ledger/catalog.service.js";
 import { TransactionsService } from "../ledger/transactions.service.js";
 import { BudgetsService } from "../planning/budgets.service.js";
 import { PlanningCalendarService } from "../planning/calendar.service.js";
@@ -100,7 +100,9 @@ export class CopilotQueries {
     const all = (await this.categories.list(ctx)).filter((c) => c.kind === kind);
     // Longest name first: "Food & Dining" before "Food".
     return (
-      all.sort((a, b) => b.name.length - a.name.length).find((c) => normalizeName(c.name).length >= 3 && wanted.includes(` ${normalizeName(c.name)} `)) ?? null
+      all
+        .sort((a, b) => b.name.length - a.name.length)
+        .find((c) => normalizeName(c.name).length >= 3 && wanted.includes(` ${normalizeName(c.name)} `) && hasNumbersOf(text, c.name)) ?? null
     );
   }
 
@@ -108,7 +110,7 @@ export class CopilotQueries {
     const wanted = ` ${normalizeName(text)} `;
     const all = await this.projects.list(ctx);
     return (
-      all.find((p) => normalizeName(p.name).length >= 3 && wanted.includes(` ${normalizeName(p.name)} `)) ??
+      all.find((p) => normalizeName(p.name).length >= 3 && wanted.includes(` ${normalizeName(p.name)} `) && hasNumbersOf(text, p.name)) ??
       all.find((p) => p.code && normalizeName(p.code).length >= 2 && wanted.includes(` ${normalizeName(p.code)} `)) ??
       null
     );
@@ -122,7 +124,7 @@ export class CopilotQueries {
       .from(counterparties)
       .where(and(eq(counterparties.workspaceId, ctx.workspaceId), sql`length(${counterparties.name}) >= 3`))
       .limit(2000);
-    return rows.sort((a, b) => b.name.length - a.name.length).find((c) => wanted.includes(` ${normalizeName(c.name)} `)) ?? null;
+    return rows.sort((a, b) => b.name.length - a.name.length).find((c) => wanted.includes(` ${normalizeName(c.name)} `) && hasNumbersOf(text, c.name)) ?? null;
   }
 
   // ------------------------------------------------------------ queries

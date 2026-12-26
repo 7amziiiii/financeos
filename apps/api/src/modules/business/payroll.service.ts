@@ -1,4 +1,15 @@
-import { addMonths, type Day, daysInMonth, employeeUpdate, endOfMonth, payrollItemUpdate, payrollRunInput } from "@financeos/core";
+import {
+  addDays,
+  addMonths,
+  type Day,
+  daysInMonth,
+  employeeUpdate,
+  endOfMonth,
+  monthKey,
+  nextDueOnOrAfter,
+  payrollItemUpdate,
+  payrollRunInput,
+} from "@financeos/core";
 import {
   type EmployeeCreateInput,
   type EmployeePayInput,
@@ -8,17 +19,30 @@ import {
   employeeUnpayInput,
 } from "@financeos/core/contracts/business-extra";
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
+import { and, asc, between, desc, eq, gte, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
 import type { z } from "zod";
 import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { assertFound, badRequest, conflict, unprocessable } from "../../common/errors.js";
 import { db, type Executor } from "../../db/index.js";
-import { commitments, counterparties, employees, financialAccounts, payrollItems, payrollRuns, projects, transactions } from "../../db/schema/index.js";
+import {
+  auditLogs,
+  commitmentOccurrences,
+  commitments,
+  counterparties,
+  employees,
+  financialAccounts,
+  payrollItems,
+  payrollRuns,
+  projects,
+  transactions,
+} from "../../db/schema/index.js";
 import { CounterpartiesService } from "../ledger/catalog.service.js";
 import { FxService } from "../ledger/fx.service.js";
 import { assertInWorkspace, lockRow } from "../ledger/references.js";
-import { TransactionsService } from "../ledger/transactions.service.js";
-import { CommitmentsService } from "../planning/commitments.service.js";
+import { type TransactionRow, TransactionsService } from "../ledger/transactions.service.js";
+import { type CommitmentRow, CommitmentsService } from "../planning/commitments.service.js";
+import { OccurrencesService } from "../planning/occurrences.service.js";
+import { type OccurrenceRow, scheduleOf } from "../planning/planning.shared.js";
 import { AuditService } from "../system/audit.service.js";
 import { assertBusiness, ensureCategory } from "../wealth/support.js";
 
@@ -27,6 +51,16 @@ export type PayrollRunRow = typeof payrollRuns.$inferSelect;
 export type PayrollItemRow = typeof payrollItems.$inferSelect;
 
 const PAYROLL_CATEGORY = { name: "Payroll", kind: "expense" as const, icon: "users", color: "violet" };
+
+/** What a draft row held before its salary was paid on its own; kept on the payment so undoing it can put the row back. */
+type DraftItem = Pick<PayrollItemRow, "gross" | "deductions" | "net" | "currency" | "projectId" | "accountId" | "note">;
+
+function draftOf(item: PayrollItemRow): DraftItem {
+  const { gross, deductions, net, currency, projectId, accountId, note } = item;
+  return { gross, deductions, net, currency, projectId, accountId, note };
+}
+
+const savedDraft = (metadata: unknown): DraftItem | null => (metadata as { draftItem?: DraftItem | null } | null | undefined)?.draftItem ?? null;
 
 /** The first pay day on or after `from`. */
 export function nextPayDate(from: Day, payDay: number): Day {
@@ -50,7 +84,120 @@ export class PayrollService {
     @Inject(CounterpartiesService) private readonly counterparties: CounterpartiesService,
     @Inject(CommitmentsService) private readonly commitments: CommitmentsService,
     @Inject(FxService) private readonly fx: FxService,
+    @Inject(OccurrencesService) private readonly occurrences: OccurrencesService,
   ) {}
+
+  // -------------------------------------------------------- salary commitment
+
+  /** The commitment made for an employee's salary. Those added before it was stored on them have it in the audit log. */
+  private async salaryCommitment(tx: Executor, ctx: WorkspaceContext, employee: EmployeeRow): Promise<CommitmentRow | null> {
+    let id = employee.commitmentId;
+    if (!id) {
+      const [entry] = await tx
+        .select({ after: auditLogs.after })
+        .from(auditLogs)
+        .where(and(eq(auditLogs.workspaceId, ctx.workspaceId), eq(auditLogs.action, "employee.created"), eq(auditLogs.entityId, employee.id)))
+        .limit(1);
+      const found = (entry?.after as { commitmentId?: unknown } | null | undefined)?.commitmentId;
+      id = typeof found === "string" ? found : null;
+    }
+    if (!id) return null;
+    const [row] = await tx
+      .select()
+      .from(commitments)
+      .where(and(eq(commitments.id, id), eq(commitments.workspaceId, ctx.workspaceId)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  /** The unpaid salary payment falling in `period`; null when there is none or it is already recorded. */
+  private async salaryOccurrence(tx: Executor, ctx: WorkspaceContext, commitment: CommitmentRow, period: string): Promise<OccurrenceRow | null> {
+    const from = `${period}-01`;
+    const rows = await tx
+      .select({ occurrence: commitmentOccurrences, transactionStatus: transactions.status })
+      .from(commitmentOccurrences)
+      .leftJoin(transactions, eq(transactions.id, commitmentOccurrences.transactionId))
+      .where(and(eq(commitmentOccurrences.commitmentId, commitment.id), between(commitmentOccurrences.dueDate, from, endOfMonth(from))))
+      .orderBy(asc(commitmentOccurrences.dueDate));
+    const open = rows.find(({ occurrence }) => occurrence.status === "scheduled" || occurrence.status === "skipped");
+    if (open) return open.occurrence;
+    const paid = rows.find(({ occurrence }) => occurrence.status === "paid");
+    if (paid) {
+      // Voided from the transactions page, and Planning has not heard yet.
+      if (paid.transactionStatus !== "void" || !paid.occurrence.transactionId) return null;
+      await this.occurrences.releaseTransaction(tx, ctx, paid.occurrence.transactionId);
+      return paid.occurrence;
+    }
+    if (commitment.status !== "active") return null;
+    const due = nextDueOnOrAfter(scheduleOf(commitment), from);
+    return due && monthKey(due) === period ? this.commitments.materialise(tx, commitment, due) : null;
+  }
+
+  /** Marks that month's salary payment as paid with the salary's expense, so it is not still expected. */
+  private async settleSalary(tx: Executor, ctx: WorkspaceContext, employeeId: string, period: string, transaction: TransactionRow) {
+    const commitment = await this.salaryCommitment(tx, ctx, await this.getEmployee(ctx, employeeId, tx));
+    if (!commitment) return;
+    const occurrence = await this.salaryOccurrence(tx, ctx, commitment, period);
+    if (!occurrence) return;
+    await this.occurrences.markPaid(ctx, occurrence.id, { existingTransactionId: transaction.id, paidOn: transaction.date }, { exec: tx, priceCheck: false });
+  }
+
+  /** Carries changes to an employee's pay, or their leaving or return, to the salary commitment. */
+  private async followSalaryCommitment(tx: Executor, ctx: WorkspaceContext, before: EmployeeRow, after: EmployeeRow) {
+    const original = await this.salaryCommitment(tx, ctx, before);
+    if (!original) return;
+    const today = todayFor(ctx);
+    let commitment = original;
+
+    if (after.salary !== before.salary || after.currency !== before.currency) {
+      commitment = await this.commitments.applyUpdate(tx, ctx, commitment, { amount: after.salary, currency: after.currency });
+    }
+    if (after.payDay !== before.payDay && commitment.status === "active" && commitment.nextDueDate) {
+      // The earliest unpaid month is paid on the new day.
+      const next = nextPayDate(`${monthKey(commitment.nextDueDate)}-01`, after.payDay);
+      if (!commitment.endDate || next <= commitment.endDate) {
+        commitment = await this.commitments.applyUpdate(tx, ctx, commitment, { startDate: next, nextDueDate: next });
+      }
+    }
+
+    const left = after.status === "inactive" && before.status !== "inactive";
+    const rejoined = after.status === "active" && before.status === "inactive";
+    const endMoved = after.endDate !== before.endDate;
+    const endLifted = endMoved && (after.endDate === null || (before.endDate !== null && after.endDate > before.endDate));
+
+    if (commitment.status !== "ended" && (left || endMoved)) {
+      const endDate = after.status === "inactive" ? (after.endDate ?? today) : after.endDate;
+      if (endDate === null) {
+        commitment = await this.commitments.applyUpdate(tx, ctx, commitment, { endDate, nextDueDate: commitment.nextDueDate ?? undefined });
+      } else if (!commitment.nextDueDate || commitment.nextDueDate > endDate) {
+        commitment = await this.commitments.setStatus(tx, ctx, commitment, "ended");
+      } else {
+        // A salary already late is still owed; the schedule ends once it is paid.
+        commitment = await this.commitments.applyUpdate(tx, ctx, commitment, { endDate, nextDueDate: commitment.nextDueDate });
+      }
+    } else if (commitment.status === "ended" && after.status === "active" && (rejoined || endLifted)) {
+      if (await this.hasSalaryDue(tx, commitment, after.endDate, today)) {
+        commitment = await this.commitments.applyUpdate(tx, ctx, commitment, { endDate: after.endDate });
+        commitment = await this.commitments.setStatus(tx, ctx, commitment, "active");
+      }
+    }
+
+    if (commitment !== original) {
+      await this.audit.record(tx, ctx, { action: "commitment.updated", entityType: "commitment", entityId: original.id, before: original, after: commitment });
+    }
+  }
+
+  /** Whether a pay day not yet paid falls between today and `endDate`. */
+  private async hasSalaryDue(tx: Executor, commitment: CommitmentRow, endDate: Day | null, today: Day): Promise<boolean> {
+    const [settled] = await tx
+      .select({ dueDate: commitmentOccurrences.dueDate })
+      .from(commitmentOccurrences)
+      .where(and(eq(commitmentOccurrences.commitmentId, commitment.id), inArray(commitmentOccurrences.status, ["paid", "skipped"])))
+      .orderBy(desc(commitmentOccurrences.dueDate))
+      .limit(1);
+    const from = settled && settled.dueDate >= today ? addDays(settled.dueDate, 1) : today;
+    return nextDueOnOrAfter({ ...scheduleOf(commitment), endDate }, from) !== null;
+  }
 
   // ---------------------------------------------------------------- employees
 
@@ -112,9 +259,11 @@ export class PayrollService {
           gross: payrollItems.gross,
           deductions: payrollItems.deductions,
           net: payrollItems.net,
+          currency: payrollItems.currency,
           transactionId: payrollItems.transactionId,
           paidOn: transactions.date,
           transactionStatus: transactions.status,
+          metadata: transactions.metadata,
         })
         .from(payrollItems)
         .innerJoin(payrollRuns, eq(payrollRuns.id, payrollItems.runId))
@@ -148,7 +297,8 @@ export class PayrollService {
       projectName: row?.projectName ?? null,
       accountName: row?.accountName ?? null,
       counterpartyName: row?.counterpartyName ?? null,
-      payrollHistory: history,
+      // The payment's metadata is only for working out the months.
+      payrollHistory: history.map(({ metadata, ...item }) => item),
       months: this.salaryMonths(ctx, employee, history),
       commitments: schedules,
     };
@@ -161,7 +311,16 @@ export class PayrollService {
   private salaryMonths(
     ctx: WorkspaceContext,
     employee: EmployeeRow,
-    history: Array<{ period: string; net: number; transactionId: string | null; paidOn: Day | null; transactionStatus: string | null; runStatus: string }>,
+    history: Array<{
+      period: string;
+      net: number;
+      currency: string | null;
+      transactionId: string | null;
+      paidOn: Day | null;
+      transactionStatus: string | null;
+      runStatus: string;
+      metadata: unknown;
+    }>,
   ) {
     const current = todayFor(ctx).slice(0, 7);
     const last = employee.endDate && employee.endDate.slice(0, 7) < current ? employee.endDate.slice(0, 7) : current;
@@ -173,11 +332,14 @@ export class PayrollService {
     return months.map((period) => {
       const item = history.find((h) => h.period === period);
       const paid = Boolean(item?.transactionId && item.transactionStatus !== "void");
+      // What paying would use: the drafted row, or what it was before a payment voided since; else the salary.
+      const recorded = !item ? null : paid ? item : item.transactionId ? savedDraft(item.metadata) : item;
+      const row = recorded && (paid || recorded.net > 0) ? recorded : null;
       return {
         period,
         status: paid ? ("paid" as const) : ("unpaid" as const),
-        amount: paid && item ? item.net : employee.salary,
-        currency: employee.currency,
+        amount: row ? row.net : employee.salary,
+        currency: row?.currency ?? employee.currency,
         paidOn: paid ? (item?.paidOn ?? null) : null,
         transactionId: paid ? (item?.transactionId ?? null) : null,
       };
@@ -197,7 +359,6 @@ export class PayrollService {
       const accountId = input.accountId ?? employee.accountId;
       if (!accountId) throw unprocessable(`Choose the account ${employee.name} was paid from`, "missing_account");
       await this.checkRefs(tx, ctx, { accountId });
-      const amount = input.amount ?? employee.salary;
 
       let [run] = await tx
         .select()
@@ -215,7 +376,7 @@ export class PayrollService {
       const payrollRun = assertFound(run, "Payroll run");
 
       const [existing] = await tx
-        .select({ item: payrollItems, transactionStatus: transactions.status })
+        .select({ item: payrollItems, transactionStatus: transactions.status, metadata: transactions.metadata })
         .from(payrollItems)
         .leftJoin(transactions, eq(transactions.id, payrollItems.transactionId))
         .where(and(eq(payrollItems.runId, payrollRun.id), eq(payrollItems.employeeId, employee.id)))
@@ -223,7 +384,22 @@ export class PayrollService {
       if (existing?.item.transactionId && existing.transactionStatus !== "void") {
         throw conflict(`${employee.name} is already paid for ${input.period}`, "already_paid");
       }
-      const values = { gross: amount, deductions: 0, net: amount, accountId, projectId: employee.defaultProjectId, note: input.note ?? null };
+      // The row as it stood before being paid on its own. After a payment voided elsewhere, that payment still knows it.
+      const draft = !existing ? null : existing.item.transactionId ? savedDraft(existing.metadata) : draftOf(existing.item);
+      // A drafted month is paid in the currency it was drafted in.
+      const currency = draft?.currency ?? existing?.item.currency ?? employee.currency;
+      const amount = input.amount ?? (draft && draft.net > 0 ? draft.net : employee.salary);
+      // Paying exactly the drafted net keeps its gross and deductions.
+      const kept = draft && amount === draft.net ? draft : null;
+      const values = {
+        gross: kept?.gross ?? amount,
+        deductions: kept?.deductions ?? 0,
+        net: amount,
+        currency,
+        accountId,
+        projectId: draft ? draft.projectId : employee.defaultProjectId,
+        note: input.note ?? draft?.note ?? null,
+      };
       const [item] = existing
         ? await tx.update(payrollItems).set(values).where(eq(payrollItems.id, existing.item.id)).returning()
         : await tx
@@ -245,10 +421,10 @@ export class PayrollService {
           direction: "out",
           accountId,
           amount,
-          currency: employee.currency,
+          currency,
           date: input.paidOn,
           categoryId,
-          projectId: employee.defaultProjectId,
+          projectId: values.projectId,
           counterpartyId,
           description: `Salary ${input.period}: ${employee.name}`,
           notes: input.note ?? null,
@@ -261,13 +437,15 @@ export class PayrollService {
             payrollRunId: payrollRun.id,
             payrollItemId: payrollItem.id,
             employeeId: employee.id,
-            gross: amount,
-            deductions: 0,
+            gross: values.gross,
+            deductions: values.deductions,
             paidIndividually: true,
+            draftItem: draft,
           },
         },
       );
       await tx.update(payrollItems).set({ transactionId: transaction.id }).where(eq(payrollItems.id, payrollItem.id));
+      await this.settleSalary(tx, ctx, employee.id, input.period, transaction);
       await this.runTotal(tx, ctx, payrollRun);
       await this.audit.record(tx, ctx, {
         action: "payroll.employee_paid",
@@ -291,16 +469,23 @@ export class PayrollService {
         .where(and(eq(payrollRuns.workspaceId, ctx.workspaceId), eq(payrollRuns.period, input.period)))
         .for("update");
       const [row] = await tx
-        .select({ item: payrollItems, run: payrollRuns })
+        .select({ item: payrollItems, run: payrollRuns, metadata: transactions.metadata })
         .from(payrollItems)
         .innerJoin(payrollRuns, eq(payrollRuns.id, payrollItems.runId))
+        .leftJoin(transactions, eq(transactions.id, payrollItems.transactionId))
         .where(and(eq(payrollItems.workspaceId, ctx.workspaceId), eq(payrollItems.employeeId, employee.id), eq(payrollRuns.period, input.period)))
         .limit(1);
       if (!row?.item.transactionId) throw conflict(`${employee.name} has no salary payment for ${input.period}`, "not_paid");
       await this.transactions.void(ctx, row.item.transactionId, `Salary ${input.period} payment undone`, { exec: tx });
+      await this.occurrences.releaseTransaction(tx, ctx, row.item.transactionId);
       // A posted run no longer pays them this month; a draft keeps them in line to be paid.
       if (row.run.status === "posted") await tx.delete(payrollItems).where(eq(payrollItems.id, row.item.id));
-      else await tx.update(payrollItems).set({ transactionId: null }).where(eq(payrollItems.id, row.item.id));
+      else {
+        await tx
+          .update(payrollItems)
+          .set({ ...(await this.restoredDraft(tx, ctx, employee, savedDraft(row.metadata))), transactionId: null })
+          .where(eq(payrollItems.id, row.item.id));
+      }
       await this.runTotal(tx, ctx, row.run);
       await this.audit.record(tx, ctx, {
         action: "payroll.employee_unpaid",
@@ -310,6 +495,28 @@ export class PayrollService {
       });
     });
     return this.employeeDetail(ctx, employeeId);
+  }
+
+  /** A draft row as it was before the payment being undone; the employee's salary when it had none. */
+  private async restoredDraft(tx: Executor, ctx: WorkspaceContext, employee: EmployeeRow, draft: DraftItem | null): Promise<DraftItem> {
+    if (!draft) {
+      const { salary, currency, defaultProjectId, accountId } = employee;
+      return { gross: salary, deductions: 0, net: salary, currency, projectId: defaultProjectId, accountId, note: null };
+    }
+    // Either may have been deleted while the payment held the only copy.
+    const [project] = draft.projectId
+      ? await tx
+          .select({ id: projects.id })
+          .from(projects)
+          .where(and(eq(projects.id, draft.projectId), eq(projects.workspaceId, ctx.workspaceId)))
+      : [];
+    const [account] = draft.accountId
+      ? await tx
+          .select({ id: financialAccounts.id })
+          .from(financialAccounts)
+          .where(and(eq(financialAccounts.id, draft.accountId), eq(financialAccounts.workspaceId, ctx.workspaceId)))
+      : [];
+    return { ...draft, projectId: project?.id ?? null, accountId: account?.id ?? null };
   }
 
   private async checkRefs(tx: Executor, ctx: WorkspaceContext, refs: { projectId?: string | null; accountId?: string | null }) {
@@ -359,6 +566,7 @@ export class PayrollService {
           { exec: tx },
         );
         commitmentId = commitment.id;
+        await tx.update(employees).set({ commitmentId }).where(eq(employees.id, employee.id));
       }
       await this.audit.record(tx, ctx, { action: "employee.created", entityType: "employee", entityId: employee.id, after: { ...employee, commitmentId } });
       return employee.id;
@@ -375,18 +583,22 @@ export class PayrollService {
       const startDate = input.startDate === undefined ? before.startDate : input.startDate;
       const endDate = input.endDate === undefined ? before.endDate : input.endDate;
       if (startDate && endDate && endDate < startDate) throw unprocessable("The end date is before the start date", "invalid_dates");
+      if (input.currency && input.currency !== before.currency) {
+        const [unlabelled] = await tx
+          .select({ id: payrollItems.id })
+          .from(payrollItems)
+          .where(and(eq(payrollItems.employeeId, id), isNull(payrollItems.currency)))
+          .limit(1);
+        if (unlabelled) throw conflict("Their earlier salaries have no currency of their own, so the currency can't change", "currency_locked");
+      }
       const changes: Partial<EmployeeRow> = { ...input };
       if (input.name && input.name !== before.name) {
         changes.counterpartyId = (await this.counterparties.findOrCreate(tx, ctx.workspaceId, input.name, "employee"))?.id ?? before.counterpartyId;
       }
       if (Object.keys(changes).length) await tx.update(employees).set(changes).where(eq(employees.id, id));
-      await this.audit.record(tx, ctx, {
-        action: "employee.updated",
-        entityType: "employee",
-        entityId: id,
-        before,
-        after: await this.getEmployee(ctx, id, tx),
-      });
+      const after = await this.getEmployee(ctx, id, tx);
+      await this.followSalaryCommitment(tx, ctx, before, after);
+      await this.audit.record(tx, ctx, { action: "employee.updated", entityType: "employee", entityId: id, before, after });
     });
     return this.employeeDetail(ctx, id);
   }
@@ -402,9 +614,12 @@ export class PayrollService {
           .update(employees)
           .set({ status: "inactive", endDate: before.endDate ?? todayFor(ctx) })
           .where(eq(employees.id, id));
+        await this.followSalaryCommitment(tx, ctx, before, await this.getEmployee(ctx, id, tx));
         await this.audit.record(tx, ctx, { action: "employee.deactivated", entityType: "employee", entityId: id, before });
         return { deactivated: true };
       }
+      const commitment = await this.salaryCommitment(tx, ctx, before);
+      if (commitment && commitment.status !== "ended") await this.commitments.setStatus(tx, ctx, commitment, "ended");
       await tx.delete(employees).where(eq(employees.id, id));
       await this.audit.record(tx, ctx, { action: "employee.deleted", entityType: "employee", entityId: id, before });
       return { deleted: true };
@@ -430,7 +645,7 @@ export class PayrollService {
         item: payrollItems,
         employeeName: employees.name,
         employeeTitle: employees.title,
-        currency: employees.currency,
+        employeeCurrency: employees.currency,
         counterpartyId: employees.counterpartyId,
         projectName: projects.name,
         accountName: financialAccounts.name,
@@ -447,8 +662,8 @@ export class PayrollService {
       ...row.item,
       employeeName: row.employeeName,
       employeeTitle: row.employeeTitle,
-      /** The employee's salary currency; gross, deductions and net are in it. */
-      currency: row.currency,
+      /** What gross, deductions and net are in, whatever the employee is paid in now. */
+      currency: row.item.currency ?? row.employeeCurrency,
       counterpartyId: row.counterpartyId,
       projectName: row.projectName,
       accountName: row.accountName,
@@ -502,12 +717,14 @@ export class PayrollService {
   /** Net pay of a run's items in the run currency, at the pay date. */
   private async runTotal(tx: Executor, ctx: WorkspaceContext, run: PayrollRunRow) {
     const rows = await tx
-      .select({ net: payrollItems.net, currency: employees.currency })
+      .select({ net: payrollItems.net, currency: payrollItems.currency, employeeCurrency: employees.currency })
       .from(payrollItems)
       .innerJoin(employees, eq(employees.id, payrollItems.employeeId))
       .where(eq(payrollItems.runId, run.id));
     let sum = 0;
-    for (const row of rows) sum += (await this.fx.convert(row.net, row.currency, run.currency, run.payDate, ctx.workspaceId, tx)).amount;
+    for (const row of rows) {
+      sum += (await this.fx.convert(row.net, row.currency ?? row.employeeCurrency, run.currency, run.payDate, ctx.workspaceId, tx)).amount;
+    }
     await tx.update(payrollRuns).set({ totalNet: sum }).where(eq(payrollRuns.id, run.id));
     return sum;
   }
@@ -553,6 +770,7 @@ export class PayrollService {
           gross: employee.salary,
           deductions: 0,
           net: employee.salary,
+          currency: employee.currency,
           projectId: employee.defaultProjectId,
           accountId: employee.accountId,
         })),
@@ -677,6 +895,7 @@ export class PayrollService {
           },
         );
         await tx.update(payrollItems).set({ transactionId: transaction.id }).where(eq(payrollItems.id, item.id));
+        await this.settleSalary(tx, ctx, item.employeeId, run.period, transaction);
         posted.push({ itemId: item.id, transactionId: transaction.id });
       }
       await tx.update(payrollRuns).set({ status: "posted", postedAt: new Date() }).where(eq(payrollRuns.id, runId));
@@ -708,6 +927,7 @@ export class PayrollService {
         // Salaries paid one by one, with their proof, stay paid.
         if (!item.transactionId || (metadata as Record<string, unknown> | null)?.paidIndividually) continue;
         await this.transactions.void(ctx, item.transactionId, `Payroll ${run.period} un-posted`, { exec: tx });
+        await this.occurrences.releaseTransaction(tx, ctx, item.transactionId);
         await tx.update(payrollItems).set({ transactionId: null }).where(eq(payrollItems.id, item.id));
         voided.push(item.transactionId);
       }

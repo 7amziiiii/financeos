@@ -38,7 +38,7 @@ import { assertFound, badRequest, conflict, unprocessable } from "../../../commo
 import { db, type Executor } from "../../../db/index.js";
 import { commitmentOccurrences, commitments, counterparties, inboxItems, transactions } from "../../../db/schema/index.js";
 import type { InboxData } from "../../../db/schema/types.js";
-import { CategoriesService, ProjectsService, RulesService } from "../../ledger/catalog.service.js";
+import { CategoriesService, ProjectsService, pickCategory, pickProject, RulesService } from "../../ledger/catalog.service.js";
 import { type TransactionRow, TransactionsService } from "../../ledger/transactions.service.js";
 import { CommitmentsService } from "../../planning/commitments.service.js";
 import { SubscriptionsService } from "../../planning/subscriptions.service.js";
@@ -583,14 +583,9 @@ export class AiInboxService {
     const memoryById = new Map(memory.map((row) => [row.id, row]));
     const byName = (name: string | null, kind: "expense" | "income") => {
       if (!name) return null;
-      const wanted = normalizeName(name);
-      const other = otherDefaultName(name);
-      const sameKind = categoryRows.filter((c) => c.kind === kind);
-      return (
-        sameKind.find((c) => normalizeName(c.name) === wanted) ??
-        sameKind.find((c) => other !== null && normalizeName(c.name) === normalizeName(other)) ??
-        sameKind.find((c) => normalizeName(c.name).includes(wanted) || wanted.includes(normalizeName(c.name))) ??
-        null
+      return pickCategory(
+        categoryRows.filter((c) => c.kind === kind),
+        name,
       );
     };
 
@@ -700,7 +695,7 @@ export class AiInboxService {
           if (!item || !answer.category) continue;
           const match = byName(answer.category, item.transaction.type === "income" ? "income" : "expense");
           if (!match) continue;
-          const project = answer.project ? (projectRows.find((p) => normalizeName(p.name) === normalizeName(answer.project ?? "")) ?? null) : null;
+          const project = answer.project ? pickProject(projectRows, answer.project) : null;
           item.suggestion = {
             categoryId: match.id,
             categoryName: match.name,

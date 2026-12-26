@@ -325,6 +325,8 @@ export type Receivable = {
   categoryId: string | null;
   source: string;
   notes: string | null;
+  /** Paid according to the connected app, with no payment recorded here. */
+  settledExternally: boolean;
   storedStatus: ReceivableStatus;
   status: ReceivableStatus;
   paid: number;

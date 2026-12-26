@@ -24,6 +24,7 @@ import { copilotMessages, copilotThreads, userSettings } from "../../db/schema/i
 import { asksInArabic, hasArabic, parseEntryText, parseQuestionText, plainArabic } from "../ai/arabic.js";
 import { AiGateway } from "../ai/gateway/ai.gateway.js";
 import { AccountsService } from "../ledger/accounts.service.js";
+import { hasNumbersOf } from "../ledger/catalog.service.js";
 import { AgentMemoryService } from "./agent-memory.service.js";
 import { CopilotActions, ProposalBook } from "./copilot.actions.js";
 import { CopilotQueries, type QueryResult } from "./copilot.queries.js";
@@ -591,7 +592,7 @@ export class CopilotService {
         const wanted = ` ${normalizeName(message)} `;
         const accounts = await this.accounts.list(ctx);
         const named =
-          accounts.find((a) => wanted.includes(` ${normalizeName(a.name)} `)) ??
+          accounts.find((a) => wanted.includes(` ${normalizeName(a.name)} `) && hasNumbersOf(message, a.name)) ??
           accounts.find((a) => a.provider && wanted.includes(` ${normalizeName(a.provider)} `)) ??
           matchBanglaAccount(message, accounts);
         if (named) {

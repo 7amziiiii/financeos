@@ -409,7 +409,7 @@ export function EmployeeFormDialog({
               <Field
                 label={t("businessUi.payroll.currency")}
                 htmlFor={`${id}-currency`}
-                hint={currencyState.hasSalaries ? t("businessUi.payroll.currencyFixedHint") : undefined}
+                hint={currencyState.fixed ? t("businessUi.payroll.currencyFixedHint") : undefined}
               >
                 <CurrencySelect id={`${id}-currency`} value={currency} onChange={setCurrency} disabled={currencyState.locked} />
               </Field>

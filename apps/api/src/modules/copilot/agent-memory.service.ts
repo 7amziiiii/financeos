@@ -5,6 +5,7 @@ import type { WorkspaceContext } from "../../common/context.js";
 import { conflict, notFound } from "../../common/errors.js";
 import { db } from "../../db/index.js";
 import { workspaces } from "../../db/schema/index.js";
+import { foldName } from "../ledger/catalog.service.js";
 import { AuditService } from "../system/audit.service.js";
 
 /**
@@ -30,7 +31,7 @@ export class AgentMemoryService {
       const [row] = await tx.select({ settings: workspaces.settings }).from(workspaces).where(eq(workspaces.id, ctx.workspaceId));
       const settings = row?.settings ?? {};
       const items = settings.agentMemory ?? [];
-      const same = items.find((item) => normalizeName(item.text) === normalizeName(text));
+      const same = items.find((item) => foldName(item.text) === foldName(text));
       if (same) return { item: same, duplicate: true };
       if (items.length >= AGENT_MEMORY_LIMIT) {
         throw conflict(`The assistant can keep ${AGENT_MEMORY_LIMIT} notes. Remove some in Settings → AI first.`, "memory_full");

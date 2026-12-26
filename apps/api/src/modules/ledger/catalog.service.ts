@@ -34,6 +34,36 @@ const numbersIn = (name: string): string[] => normalizeDigits(name).match(/\d+/g
 /** `normalizeName` drops numbers, which are what tells "Audit 2025" from "Audit 2026". */
 export const hasNumbersOf = (name: string, wanted: string) => numbersIn(wanted).every((number) => numbersIn(name).includes(number));
 
+/**
+ * The category a name means. The full name wins; a looser match keeps numbers
+ * significant and is refused when it could be either of two.
+ */
+export function pickCategory<T extends { name: string }>(sameKind: T[], name: string): T | null {
+  const other = otherDefaultName(name);
+  const exact = sameKind.find((c) => foldName(c.name) === foldName(name)) ?? sameKind.find((c) => other !== null && foldName(c.name) === foldName(other));
+  if (exact) return exact;
+  const wanted = normalizeName(name);
+  if (!wanted) return null;
+  const close = sameKind
+    .map((category) => ({ category, key: normalizeName(category.name) }))
+    .filter(({ category, key }) => key && (!numbersIn(category.name).length || hasNumbersOf(category.name, name)));
+  const same = close.filter(({ key }) => key === wanted);
+  if (same.length) return same.length === 1 ? (same[0]?.category ?? null) : null;
+  const [near, another] = close.filter(({ key }) => key.includes(wanted) || wanted.includes(key));
+  // "Phase" alone does not say which of "Phase 1" and "Phase 2" is meant.
+  return near && !(another && numbersIn(near.category.name).length) ? near.category : null;
+}
+
+/** The project a name or code means; none when two fit. */
+export function pickProject<T extends { name: string; code: string | null }>(all: T[], name: string): T | null {
+  const exact = all.find((p) => foldName(p.name) === foldName(name)) ?? all.find((p) => p.code && foldName(p.code) === foldName(name));
+  if (exact) return exact;
+  const wanted = normalizeName(name);
+  if (!wanted) return null;
+  const same = all.filter((p) => [p.name, p.code].some((text) => text && normalizeName(text) === wanted && hasNumbersOf(text, name)));
+  return same.length === 1 ? (same[0] ?? null) : null;
+}
+
 @Injectable()
 export class CategoriesService {
   constructor(@Inject(AuditService) private readonly audit: AuditService) {}
@@ -59,19 +89,7 @@ export class CategoriesService {
   async resolveName(ctx: WorkspaceContext, name: string | null | undefined, kind: "expense" | "income", exec: Executor = db) {
     if (!name) return null;
     const sameKind = (await this.list(ctx, {}, exec)).filter((c) => c.kind === kind);
-    const other = otherDefaultName(name);
-    const exact = sameKind.find((c) => foldName(c.name) === foldName(name)) ?? sameKind.find((c) => other !== null && foldName(c.name) === foldName(other));
-    if (exact) return exact;
-    const wanted = normalizeName(name);
-    if (!wanted) return null;
-    const close = sameKind
-      .map((category) => ({ category, key: normalizeName(category.name) }))
-      .filter(({ category, key }) => key && (!numbersIn(category.name).length || hasNumbersOf(category.name, name)));
-    const same = close.filter(({ key }) => key === wanted);
-    if (same.length) return same.length === 1 ? (same[0]?.category ?? null) : null;
-    const [near, another] = close.filter(({ key }) => key.includes(wanted) || wanted.includes(key));
-    // "Phase" alone does not say which of "Phase 1" and "Phase 2" is meant.
-    return near && !(another && numbersIn(near.category.name).length) ? near.category : null;
+    return pickCategory(sameKind, name);
   }
 
   async create(ctx: WorkspaceContext, raw: z.input<typeof categoryInput>) {
@@ -280,13 +298,7 @@ export class ProjectsService {
 
   async resolveName(ctx: WorkspaceContext, name: string | null | undefined, exec: Executor = db) {
     if (!name) return null;
-    const all = await this.list(ctx, {}, exec);
-    const exact = all.find((p) => foldName(p.name) === foldName(name)) ?? all.find((p) => p.code && foldName(p.code) === foldName(name));
-    if (exact) return exact;
-    const wanted = normalizeName(name);
-    if (!wanted) return null;
-    const same = all.filter((p) => [p.name, p.code].some((text) => text && normalizeName(text) === wanted && hasNumbersOf(text, name)));
-    return same.length === 1 ? (same[0] ?? null) : null;
+    return pickProject(await this.list(ctx, {}, exec), name);
   }
 
   async create(ctx: WorkspaceContext, raw: z.input<typeof projectInput>) {

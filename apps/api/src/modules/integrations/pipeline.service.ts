@@ -1,4 +1,4 @@
-import { formatMoney, isUuid, LedgerError, normalizeName, type TransactionInput, type TransactionType } from "@financeos/core";
+import { formatMoney, isUuid, LedgerError, type TransactionInput, type TransactionType, TYPE_RULES } from "@financeos/core";
 import { type CanonicalRecord, type CanonicalRecordInput, canonicalRecord } from "@financeos/core/contracts/integrations-extra";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { and, eq, sql } from "drizzle-orm";
@@ -9,7 +9,7 @@ import { db, type Executor } from "../../db/index.js";
 import { categories, financialAccounts, projects, receivables, transactions } from "../../db/schema/index.js";
 import type { SyncErrorDetail } from "../../db/schema/types.js";
 import { AccountsService } from "../ledger/accounts.service.js";
-import { CategoriesService, CounterpartiesService, ProjectsService, RulesService } from "../ledger/catalog.service.js";
+import { CategoriesService, CounterpartiesService, counterpartyKindFor, foldName, ProjectsService, RulesService } from "../ledger/catalog.service.js";
 import { TransactionsService } from "../ledger/transactions.service.js";
 import { AuditService } from "../system/audit.service.js";
 import { InboxService } from "../system/notify.service.js";
@@ -229,7 +229,7 @@ class Resolver {
 
   async category(hint: string | null | undefined, kind: "income" | "expense"): Promise<string | null> {
     if (!hint) return null;
-    const key = `${kind}:${normalizeName(hint)}`;
+    const key = `${kind}:${foldName(hint)}`;
     if (!this.categoryByName.has(key)) {
       this.categoryByName.set(key, (await this.services.categories.resolveName(this.scope.ctx, hint, kind))?.id ?? null);
     }
@@ -238,7 +238,7 @@ class Resolver {
 
   async project(hint: string | null | undefined): Promise<string | null> {
     if (!hint) return null;
-    const key = normalizeName(hint);
+    const key = foldName(hint);
     if (!this.projectByName.has(key)) this.projectByName.set(key, (await this.services.projects.resolveName(this.scope.ctx, hint))?.id ?? null);
     return this.projectByName.get(key) ?? null;
   }
@@ -361,7 +361,7 @@ export class PipelineService {
       const candidates = [outcome.actions.categoryId ?? null, await resolver.category(draft.categoryHint, kind)];
       if (!candidates.some(Boolean) && merchant) {
         // Merchant memory: a merchant whose category the user confirmed before.
-        const known = await this.counterparties.match(db, ctx.workspaceId, merchant);
+        const known = await this.counterparties.match(db, ctx.workspaceId, merchant, counterpartyKindFor(type, direction ?? TYPE_RULES[type].defaultDirection));
         candidates.push(known?.defaultCategoryId ?? null);
       }
       for (const candidate of candidates) {

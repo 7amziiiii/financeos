@@ -1,14 +1,14 @@
 import { pagination, workspaceInput, workspaceUpdate } from "@financeos/core";
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Query, Res } from "@nestjs/common";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import type { Response } from "express";
 import { z } from "zod";
 import { contextFor, type SessionUser, type WorkspaceContext } from "../../common/context.js";
-import { assertFound, forbidden } from "../../common/errors.js";
+import { assertFound, conflict, forbidden } from "../../common/errors.js";
 import { AllowViewer, Ctx, CurrentUser, RequireManage, resolveWorkspace, WorkspaceScoped } from "../../common/guards.js";
 import { zod } from "../../common/zod.js";
 import { db } from "../../db/index.js";
-import { userSettings, workspaceMembers, workspaces } from "../../db/schema/index.js";
+import { transactions, userSettings, workspaceMembers, workspaces } from "../../db/schema/index.js";
 import type { UserPreferences } from "../../db/schema/types.js";
 import { EntitlementsService } from "../billing/entitlements.service.js";
 import { AuditService } from "../system/audit.service.js";
@@ -124,6 +124,20 @@ export class WorkspacesController {
       const [before] = await tx.select().from(workspaces).where(eq(workspaces.id, ctx.workspaceId));
       assertFound(before, "Workspace");
       const { settings, kind: _kind, ...rest } = input;
+      // Each transaction keeps its value in the main currency of the day it was
+      // recorded, and totals add those up as they are.
+      if (rest.baseCurrency && rest.baseCurrency !== before?.baseCurrency) {
+        const [recorded] = await tx
+          .select({ id: transactions.id })
+          .from(transactions)
+          .where(and(eq(transactions.workspaceId, ctx.workspaceId), ne(transactions.status, "void")))
+          .limit(1);
+        if (recorded)
+          throw conflict(
+            "The main currency can't change once transactions are recorded, because totals would add different currencies together",
+            "base_currency_locked",
+          );
+      }
       const [row] = await tx
         .update(workspaces)
         .set({ ...rest, ...(settings ? { settings: { ...before?.settings, ...settings } } : {}) })

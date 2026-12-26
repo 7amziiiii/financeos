@@ -272,6 +272,8 @@ export type EmployeeDetail = Employee & {
     gross: number;
     deductions: number;
     net: number;
+    /** What the amounts are in; null on salaries recorded before this was stored. */
+    currency: string | null;
     transactionId: string | null;
   }>;
   /** The last months they were employed, newest first, with whether each salary is paid. */

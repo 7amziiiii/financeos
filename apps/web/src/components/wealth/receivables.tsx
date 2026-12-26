@@ -36,8 +36,6 @@ import {
   useRefresh,
 } from "./shared";
 
-type Translate = ReturnType<typeof useLocale>["t"];
-
 const STATUS_TAB_VALUES: Array<"all" | ReceivableStatus> = ["all", "overdue", "pending", "partially_paid", "paid", "cancelled"];
 const TAB_KEYS = {
   all: "all",
@@ -674,7 +672,7 @@ export function ReceivableDetailView({ receivable }: { receivable: ReceivableDet
   const [cancelling, setCancelling] = useState(false);
   const open = receivable.status !== "paid" && receivable.status !== "cancelled";
   const linked = receivable.transactions.length;
-  const share = receivable.amount > 0 ? Math.round((receivable.paid / receivable.amount) * 100) : 0;
+  const share = receivable.settledExternally ? 100 : receivable.amount > 0 ? Math.round((receivable.paid / receivable.amount) * 100) : 0;
 
   const remove = async () => {
     try {
@@ -716,10 +714,12 @@ export function ReceivableDetailView({ receivable }: { receivable: ReceivableDet
             </p>
             <p className="mt-1 text-3xl font-semibold tabular-nums">{money(receivable.remaining, receivable.currency)}</p>
             <p className="text-xs text-muted-foreground tabular-nums">
-              {t("liabilitiesUi.receivables.stillOwedOf", {
-                amount: money(receivable.amount, receivable.currency),
-                paid: money(receivable.paid, receivable.currency),
-              })}
+              {receivable.settledExternally
+                ? t("liabilitiesUi.receivables.paidElsewhere")
+                : t("liabilitiesUi.receivables.stillOwedOf", {
+                    amount: money(receivable.amount, receivable.currency),
+                    paid: money(receivable.paid, receivable.currency),
+                  })}
             </p>
             <ProgressBar value={share} tone={receivable.status === "overdue" ? "danger" : "good"} className="mt-2" />
             <div className="mt-2">

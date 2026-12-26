@@ -39,6 +39,7 @@ import {
   workspaceMembers,
   workspaces,
 } from "../../db/schema/index.js";
+import { hideOtherWorkspace } from "../ledger/other-workspace.js";
 
 export const EXPORT_FORMAT = "financeos-export";
 export const EXPORT_VERSION = 1;
@@ -221,7 +222,7 @@ export class AccountExportService {
       projects: projectRows,
       rules: ruleRows,
       exchangeRates: rateRows,
-      transactions: transactionRows,
+      transactions: hideOtherWorkspace(transactionRows),
       ledgerEntries: entryRows,
       transactionAttachments: attachmentRows,
       subscriptions: subscriptionRows,

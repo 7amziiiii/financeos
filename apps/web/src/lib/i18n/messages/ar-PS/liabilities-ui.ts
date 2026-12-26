@@ -308,6 +308,7 @@ export const liabilitiesUi = {
     lastPayment: "آخر دفعة",
     notesFact: "ملاحظات",
     stillOwedOf: "باقٍ لك من {amount} · استلمت {paid}",
+    paidElsewhere: "مسجّلة كمدفوعة في التطبيق المربوط",
     paymentsHeading: "الدفعات",
     paymentsIncomeHint: "ما استلمته من هذه الفاتورة",
     paymentsLoanHint: "ما سلّفته وما رجع إليك منه",

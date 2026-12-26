@@ -38,7 +38,7 @@ import { todayFor, type WorkspaceContext } from "../../common/context.js";
 import { plainArabic } from "../ai/arabic.js";
 import type { ToolDefinition } from "../ai/gateway/types.js";
 import { AccountsService } from "../ledger/accounts.service.js";
-import { CategoriesService, ProjectsService, RulesService } from "../ledger/catalog.service.js";
+import { CategoriesService, foldName, hasNumbersOf, ProjectsService, RulesService } from "../ledger/catalog.service.js";
 import { TransactionsService } from "../ledger/transactions.service.js";
 import { BudgetsService } from "../planning/budgets.service.js";
 import { CommitmentsService } from "../planning/commitments.service.js";
@@ -62,7 +62,7 @@ export type Prepared = {
   dependsOn: string[];
   payload: Record<string, unknown>;
 };
-export type Applied = { id: string; label: string; href: string | null };
+export type Applied = { id: string; label: string; href: string | null; held?: boolean };
 type ApplyMeta = { actionId: string; via: "chat" | "mcp" };
 
 /** Words for a kind of account rather than one account's name, and the kinds they mean. */
@@ -113,10 +113,9 @@ export class ProposalBook {
   }
 
   find(kind: CopilotActionKind, name: string, extra?: (action: CopilotAction) => boolean): CopilotAction | undefined {
-    const wanted = normalizeName(name);
+    const wanted = foldName(name);
     return this.actions.find(
-      (action) =>
-        action.kind === kind && action.status === "proposed" && normalizeName(String(action.payload.name ?? "")) === wanted && (!extra || extra(action)),
+      (action) => action.kind === kind && action.status === "proposed" && foldName(String(action.payload.name ?? "")) === wanted && (!extra || extra(action)),
     );
   }
 }
@@ -232,7 +231,8 @@ export class CopilotActions {
       run: async (input: unknown) => {
         const prepared = await this.prepare(ctx, spec.kind, input);
         const applied = await this.apply(ctx, spec.kind, prepared.payload, { actionId: uuidv7(), via: "mcp" });
-        return { done: `${prepared.title}: ${prepared.summary}`, id: applied.id, link: applied.href, warnings: prepared.warnings };
+        const status = applied.held ? "Waiting for the owner to review it in the app; it is not in the books yet." : undefined;
+        return { done: `${prepared.title}: ${prepared.summary}`, id: applied.id, link: applied.href, warnings: prepared.warnings, status };
       },
     }));
   }
@@ -350,9 +350,13 @@ export class CopilotActions {
           inputSchema: z.object({ text: z.string().trim().min(2).max(300) }),
           run: async (input: { text: string }) => {
             const items = await this.memory.list(ctx);
-            const wanted = normalizeName(input.text);
-            const match = items.find((item) => normalizeName(item.text) === wanted) ?? items.find((item) => normalizeName(item.text).includes(wanted));
+            // The full text, numbers included: "rent is 1800" and "rent is 2000" are different notes.
+            const wanted = foldName(input.text);
+            const exact = items.filter((item) => foldName(item.text) === wanted);
+            const found = exact.length ? exact : items.filter((item) => foldName(item.text).includes(wanted));
+            const match = found[0];
             if (!match) throw new Error(`No saved note matches "${input.text}". Saved notes: ${items.map((item) => item.text).join(" | ") || "none"}`);
+            if (found.length > 1 && !exact.length) throw new Error(`Several saved notes match: ${found.map((item) => item.text).join(" | ")}. Ask which one.`);
             await this.memory.remove(ctx, match.id);
             return { removed: match.text };
           },
@@ -391,8 +395,11 @@ export class CopilotActions {
     const wanted = normalizeName(name);
     const pending = book.find("create_account", name);
     if (pending) return { id: { $ref: pending.id } as Id, name: String(pending.payload.name), currency: String(pending.payload.currency) };
-    const exact = all.filter((a) => normalizeName(a.name) === wanted || (a.provider && normalizeName(a.provider) === wanted));
-    const loose = exact.length ? exact : all.filter((a) => normalizeName(a.name).includes(wanted) || wanted.includes(normalizeName(a.name)));
+    // The full name first; looser matches keep numbers significant and never match on nothing.
+    const full = all.filter((a) => foldName(a.name) === foldName(name) || (a.provider && foldName(a.provider) === foldName(name)));
+    const keyed = wanted ? all.filter((a) => normalizeName(a.name) && hasNumbersOf(a.name, name)) : [];
+    const exact = full.length === 1 ? full : keyed.filter((a) => normalizeName(a.name) === wanted || (a.provider && normalizeName(a.provider) === wanted));
+    const loose = exact.length ? exact : keyed.filter((a) => normalizeName(a.name).includes(wanted) || wanted.includes(normalizeName(a.name)));
     if (loose.length === 1 && loose[0]) return { id: loose[0].id as Id, name: loose[0].name, currency: loose[0].currency };
     if (!loose.length) {
       // The starter account under its name in the other language ("Cash", "نقود"), or the only account of the kind named.
@@ -592,7 +599,12 @@ export class CopilotActions {
           metadata: { origin: meta.via === "mcp" ? "mcp" : "copilot", actionId: meta.actionId },
         });
         const t = result.transaction;
-        return { id: t.id, label: `${TYPE_LABELS[t.type]} ${formatMoney(t.amount, t.currency)}`, href: `/transactions?ids=${t.id}&open=${t.id}` };
+        return {
+          id: t.id,
+          label: `${TYPE_LABELS[t.type]} ${formatMoney(t.amount, t.currency)}`,
+          href: `/transactions?ids=${t.id}&open=${t.id}`,
+          held: t.status === "pending",
+        };
       },
     });
 
@@ -674,7 +686,8 @@ export class CopilotActions {
       },
       apply: async (ctx, payload) => {
         const row = await this.transactions.update(ctx, payload.transactionId as string, payload.changes as never);
-        return { id: row.id, label: `${TYPE_LABELS[row.type]} ${formatMoney(row.amount, row.currency)}`, href: `/transactions?ids=${row.id}&open=${row.id}` };
+        const label = `${TYPE_LABELS[row.type]} ${formatMoney(row.amount, row.currency)}`;
+        return { id: row.id, label, href: `/transactions?ids=${row.id}&open=${row.id}`, held: row.status === "pending" };
       },
     });
 
@@ -735,7 +748,7 @@ export class CopilotActions {
       }),
       prepare: async (ctx, input, book, lang) => {
         const kind = input.kind ?? "expense";
-        const existing = (await this.categories.list(ctx)).find((c) => c.kind === kind && normalizeName(c.name) === normalizeName(input.name));
+        const existing = (await this.categories.list(ctx)).find((c) => c.kind === kind && foldName(c.name) === foldName(input.name));
         if (existing) throw new Error(`The ${kind} category "${existing.name}" already exists; use it.`);
         const parent = input.parent ? await this.category(ctx, input.parent, kind, book) : null;
         const ar = lang === "ar";
@@ -773,7 +786,7 @@ export class CopilotActions {
       }),
       prepare: async (ctx, input, _book, lang) => {
         const dayText = dayTextIn(lang);
-        const existing = (await this.accounts.list(ctx, { includeArchived: true })).find((a) => normalizeName(a.name) === normalizeName(input.name));
+        const existing = (await this.accounts.list(ctx, { includeArchived: true })).find((a) => foldName(a.name) === foldName(input.name));
         if (existing) throw new Error(`An account called "${existing.name}" already exists.`);
         const code = this.currencyFor(ctx, input.currency);
         const opening = toMinor(input.openingBalance ?? 0, code);
@@ -830,7 +843,7 @@ export class CopilotActions {
         budget: money.nullish().describe("Optional budget in the workspace currency"),
       }),
       prepare: async (ctx, input, _book, lang) => {
-        const existing = (await this.projects.list(ctx, { includeArchived: true })).find((p) => normalizeName(p.name) === normalizeName(input.name));
+        const existing = (await this.projects.list(ctx, { includeArchived: true })).find((p) => foldName(p.name) === foldName(input.name));
         if (existing) throw new Error(`A project called "${existing.name}" already exists.`);
         const budget = input.budget ? toMinor(input.budget, ctx.baseCurrency) : null;
         const ar = lang === "ar";
